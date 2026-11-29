@@ -34,6 +34,7 @@
 
 import { KONVERSIAN_MARKUP } from './markup.js';
 import { installSesiMachine } from './sesi-machine.js';
+import { fitGambar, isLowRes, LOW_RES_PX } from './gambar-fit.js';
 import { createSesiPointer, bindSesiPointer, bisaDiResume, decideRestore, withSesiParam } from './sesi-pointer.js';
 import { createCariState } from './cari-state.js';
 import { buatPenjagaTutup } from './penjaga-tutup.js';
@@ -1449,6 +1450,18 @@ function setupDropzone(zoneEl, inputEl, onFile) {
 // tapi foto HP/screenshot mentah bisa belasan MB sebagai PNG -- itu yang bikin bucket
 // gratisan cepat penuh, BUKAN file lama (upload selalu nimpa kode.png yang sama).
 const THUMB_UPLOAD_MAX_PX = 900;
+// Dimensi file ASLI (sebelum dikecilkan imageFileToPngBlob). Gagal baca = null: jangan menghalangi upload,
+// pesan galat yang benar tetap datang dari imageFileToPngBlob().
+function readImageSize(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve({ w: img.naturalWidth, h: img.naturalHeight }); };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+let gambarSizeChecking = false; // lagi menunggu konfirmasi "gambar kecil" -> tempel/seret berikutnya diabaikan
 function imageFileToPngBlob(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1508,6 +1521,30 @@ const gambarDropzone = document.getElementById('gambar-dropzone');
 const gambarFileInput = document.getElementById('gambar-file-input');
 const gambarUploadStatus = document.getElementById('gambar-upload-status');
 const gambarBatalBtn = document.getElementById('gambar-batal-btn');
+const gambarMeta = document.getElementById('gambar-meta');
+// Ukuran tampil + info resolusi (aturannya di gambar-fit.js). Dipanggil tiap gambar selesai dimuat -- lewat
+// addEventListener, BUKAN gambarImg.onload, karena properti onload ditimpa di beberapa tempat (preview upload dst.).
+function resetGambarStage() {
+  gambarImg.style.width = '';
+  gambarImg.style.height = '';
+  gambarMeta.hidden = true;
+  gambarMeta.textContent = '';
+  gambarMeta.classList.remove('low');
+}
+function applyGambarStage() {
+  if (!gambarImg.naturalWidth) { gambarMeta.hidden = true; return; }
+  const fit = fitGambar(gambarImg.naturalWidth, gambarImg.naturalHeight);
+  // Gambar kecil diperbesar ke ukuran panggung (maks 3x); object-fit:contain di markup menjaga rasio
+  // walau max-height/max-width CSS ikut membatasi. Gambar besar dibiarkan, CSS yang membatasi.
+  gambarImg.style.width = fit.upscaled ? fit.width + 'px' : '';
+  gambarImg.style.height = fit.upscaled ? fit.height + 'px' : '';
+  gambarMeta.classList.toggle('low', fit.lowRes);
+  gambarMeta.textContent = fit.lowRes
+    ? `Resolusi rendah · ${fit.label} — bisa tampak buram di PDF / Excel. Ganti dengan gambar yang lebih besar.`
+    : fit.label;
+  gambarMeta.hidden = false;
+}
+gambarImg.addEventListener('load', applyGambarStage);
 document.getElementById('gambar-close').addEventListener('click', () => gambarModal.classList.remove('show'));
 gambarModal.addEventListener('click', (e) => { if (e.target === gambarModal) gambarModal.classList.remove('show'); });
 
@@ -1623,6 +1660,7 @@ async function openGambarModal(kode_asli, kode_produk, nama_produk) {
   gambarBusy = false;
   gambarImg.style.opacity = '1';
   gambarImg.style.display = 'none';
+  resetGambarStage(); // gambar produk sebelumnya jangan mewariskan ukuran / label resolusinya
   gambarDropzone.style.display = 'none';
   gambarUploadStatus.style.display = 'none';
   gambarGantiBtn.style.display = 'none';
@@ -1658,6 +1696,7 @@ S.openGambarModal = openGambarModal;
 
 function showGambarDropzone() {
   gambarImg.style.display = 'none';
+  gambarMeta.hidden = true;
   gambarStatus.style.display = 'none';
   gambarUploadStatus.style.display = 'none';
   gambarDropzone.style.display = 'flex';
@@ -1674,6 +1713,7 @@ gambarBatalBtn.addEventListener('click', () => {
   gambarUploadStatus.style.display = 'none';
   gambarImg.style.display = 'block';
   gambarGantiBtn.style.display = 'inline-block';
+  applyGambarStage(); // load tidak menyala lagi untuk gambar yang sama, jadi label resolusi dipasang ulang manual
 });
 
 setupDropzone(gambarDropzone, gambarFileInput, handleGambarFileDropped);
@@ -1734,6 +1774,26 @@ async function handleGambarFileDropped(file) {
   const stillHere = () => myReq === gambarModalReqId && gambarCurrentKodeForUrl === kode;
   const finalFilename = kode + '.png';
   const prevSrc = (gambarHasImage && gambarImg.src && !gambarImg.src.startsWith('blob:')) ? gambarImg.src : ''; // buat rollback kalau upload gagal
+
+  // Gambar terlalu kecil -> kasih tahu SEKARANG (bukan nanti pas PDF/Excel-nya sudah terkirim ke RS). Sengaja cuma
+  // peringatan, bukan blokir: kadang memang itu satu-satunya sumber yang ada. Batal = tidak ada yang berubah.
+  if (gambarSizeChecking) return;
+  gambarSizeChecking = true;
+  let lanjut = true;
+  try {
+    const dim = await readImageSize(file);
+    if (dim && isLowRes(dim.w, dim.h)) {
+      lanjut = await S.showConfirmModal({
+        title: 'Gambar ini kecil',
+        text: `Ukurannya hanya ${dim.w} × ${dim.h} px. Di PDF / Excel lampiran gambarnya akan tampak buram. Disarankan sisi terpanjang minimal ${LOW_RES_PX} px.`,
+        okText: 'Tetap unggah',
+        cancelText: 'Batal',
+      });
+    }
+  } finally {
+    gambarSizeChecking = false;
+  }
+  if (!lanjut || !stillHere()) return; // batal, atau viewer sudah pindah produk selagi menunggu konfirmasi
   gambarBusy = true;
   gambarDropzone.style.display = 'none';
   gambarBatalBtn.style.display = 'none';
