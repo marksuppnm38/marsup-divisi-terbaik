@@ -69,6 +69,8 @@ import { installShortcuts, applyShortcutHints, toggleCheatSheet, isTyping } from
 import { UUID_RE } from '../../route-params.js';
 import { produkPath, isProdukDetailPath, tokenQuery } from './produk-route.js';
 
+import { loadMobileShellCss } from '../../mobile-shell.js';
+import { installCrudMobile } from './mobile.js';
 // supabase-js CDN -> shared/supabase-client.js -> shared/auth-session.js
 // harus berurutan (tiap file bergantung ke global yang dibikin file
 // sebelumnya, sama kayak export-gambar/konversian). xlsx (buat Excel export)
@@ -171,6 +173,9 @@ function ensureStyle() {
   return Promise.all([
     ...blocking.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-crud-produk-style', new URL('./style.css', import.meta.url).href),
+    // Lapisan HP (<=640px): cangkang bersama + kerangka halaman. Wajib setelah style.css (urutan cascade).
+    loadMobileShellCss(),
+    loadLink('page-crud-produk-mobile', new URL('./mobile.css', import.meta.url).href),
   ]);
 }
 
@@ -239,6 +244,7 @@ let _verifiedInflight = null;
 let _verifiedGen = 0;
 
 let mountedContainer = null;
+let _mobileCleanup = null; // header kaca + dock HP (mobile.js)
 let filterPopOutsideClickHandler = null;
 let resizeHandler = null;
 let cmdkKeydownHandler = null;
@@ -283,6 +289,7 @@ let copyKitDestroy = null; // copy.js: tutup popover salin + buang cache saat ha
 let shortcutsDispose = null; // shared/shortcuts.js: lepas listener keydown pintasan + tutup daftar pintasan (?)
 
 // ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
+// 2026-11-29: lapisan HP (<=640px) DESIGN.md: header kaca + [≡] + dock kaca (Products/Sets/AKD/KFA + Lainnya) lewat app/mobile-shell.js + crud-produk/mobile.js/.css; di index.js hanya import, 2 link di ensureStyle, installCrudMobile() setelah markup dipasang, dan cleanup di unmount. switchView()/state view tidak disentuh; pindah view = event pnm:navigate seperti accordion rail — Claude
 // 2026-11-23: edit produk dari DAFTAR (goToProdukEdit / openProdukFromRoute) tampil sebagai HALAMAN detail: .modal-card yang sama dipindah (appendChild) ke #produkPageWrap, modalMode 'page' vs 'overlay'; state machine & form tidak disentuh. Tambah Produk / Edit Info Dasar dari Set / ?edit= tetap modal. shared/shortcuts.js: [data-page-dialog="open"] dihitung dialog — Claude
 // 2026-11-23: modal edit produk UNIT/INSTRUMENT punya URL sendiri /crud-produk/produk/<url_token> (pola sama dengan detail set): goToProdukEdit, openProdukFromRoute, resolveRoute('produk'), modalRoute + releaseProdukUrl di closeModal, Back browser lewat guard "belum disimpan" — Claude
 // 2026-11-17: pintasan keyboard lewat registry shared/shortcuts.js: Ctrl+S / Ctrl+Enter = Simpan di modal Produk/AKD/KFA, "/" fokus kolom cari tiap tab (mengalahkan "/" sidebar di halaman ini), j/k pindah baris list Produk, Alt+Shift+P Tambah Produk, Alt+Shift+F Tambah Filter (+ Esc nutup panelnya), "?" = daftar pintasan; kartu Produk jadi bisa difokus keyboard — Claude
@@ -419,6 +426,7 @@ export async function mount(container, initialSub, initialParam) {
   // baca/tulis ke S buat apa pun yang lintas-file (bukan window global).
   const S = { sb, escapeHtml, pasangGlobal: (target, type, fn, opts) => globalBindings.pasang(target, type, fn, opts) };
   container.innerHTML = CRUD_PRODUK_MARKUP;
+  try { _mobileCleanup = installCrudMobile(container); } catch (err) { console.error('crud-produk: lapisan HP gagal dipasang', err); }
   perfMark('markup-siap');
 
   // ── theme-init: DIHAPUS dari halaman ini. Tema dipasang sekali, sinkron di
@@ -5206,6 +5214,8 @@ export function resume() {
 }
 
 export function unmount() {
+  try { _mobileCleanup?.(); } catch (err) { console.error('crud-produk: cleanup lapisan HP gagal', err); }
+  _mobileCleanup = null;
   // Dipanggil dalam dua keadaan: (1) halaman aktif yang dibongkar (DOM masih terpasang), (2) modul TERPARKIR yang dibuang
   // router (LRU / TTL 30 menit / logout) -- DOM-nya terlepas dan listener global sudah dilepas suspend(). Keduanya harus aman:
   // melepas listener yang sudah lepas tidak error, dan tidak ada query ke elemen DALAM container di sini (sudah terlepas).

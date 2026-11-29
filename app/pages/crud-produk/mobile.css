@@ -1,0 +1,33 @@
+/* ══════════════════════════════════════════════════════════════════════
+   CRUD-PRODUK (Product Manager) — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
+   Cangkang (header kaca, dock, sheet) ada di app/mobile-shell.css; file ini hanya menyesuaikan kerangka halaman
+   supaya muat bersama cangkang itu. Hapus file ini + baris installCrudMobile = kembali ke tampilan sebelumnya.
+   2026-11-29 (DESIGN.md diterapkan ke crud-produk), CAKUPAN SENGAJA SEMPIT: kerangka (tinggi dvh, kepala halaman,
+   ruang dock, target sentuh, input 16px). Isi tabel / kartu produk / modal edit belum didesain ulang -- itu fase
+   berikutnya setelah kerangka ini terbukti di HP asli. — Claude
+   ══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  /* 100vh terpotong saat bar alamat Brave/Chrome naik-turun */
+  #appWrap { height: 100dvh; --gutter: 12px; -webkit-tap-highlight-color: transparent; }
+
+  /* Topbar: tombol "Log Aktivitas" pindah ke sheet Lainnya (mobile.js klik tombol aslinya), "Kembali ke Konversi" jadi ikon */
+  #appWrap #logToggle { display: none; }
+  #appWrap #btnKembaliKonversi { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
+  #appWrap #btnKembaliKonversi i { font-size: 20px; }
+
+  /* Kepala halaman: judul "Product Manager" mengulang breadcrumb di header, jadi dibuang; sisa baris = jumlah + aksi */
+  #appWrap .content-head { padding: 10px var(--gutter) 8px; gap: 8px 12px; }
+  #appWrap .content-title { display: none; }
+  #appWrap .produk-head-actions .btn, #appWrap .content-head .btn { min-height: var(--tap); }
+
+  /* Scroller tiap view diberi ruang sebesar dock: konten bisa digulir DI BAWAH dock kaca, tidak berhenti di tepinya.
+     Selektor .vbody.pad ikut disebut karena style.css memberi padding bawah 28px pada varian itu. */
+  #appWrap .vbody, #appWrap .vbody.pad { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+  #appWrap .vbody > .card-grid { padding-bottom: calc(var(--msh-space, 0px) + 24px); }
+
+  /* Input 16px (cegah auto-zoom Android/Brave saat fokus) + target sentuh 44px untuk cari & filter */
+  #appWrap .top-search input, #appWrap .vtools input[type="text"], #appWrap .vtools select { font-size: 16px; min-height: var(--tap); }
+  #appWrap .top-search .clear-btn { width: var(--tap); height: var(--tap); }
+  #appWrap .vtools .btn-cols, #appWrap .add-filter-btn { min-height: var(--tap); }
+}

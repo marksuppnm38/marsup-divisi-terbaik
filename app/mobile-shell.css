@@ -1,0 +1,108 @@
+/* ══════════════════════════════════════════════════════════════════════
+   MOBILE SHELL BERSAMA (<=640px) — dipakai stok dan crud-produk lewat app/mobile-shell.js.
+   Isi: header kaca + [≡], dock kaca mengambang + lens, sheet Lainnya / Pindah modul.
+   Tampilan = DESIGN.md fase B+C. Semua kelas berawalan `msh-` (konversian tetap memakai `konv-`).
+   Hanya memakai token yang sudah ada di pnm-universal.css (--glass-*, --r-*, --hdr-h, --dock-h, --tap, ...).
+   Hapus file ini + panggilan installMobileShell = kembali ke tampilan lama; desktop/tablet tidak tersentuh.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.msh-dock, .msh-sheet, .msh-menu-btn { display: none; }
+
+@media (max-width: 640px) {
+  :root { --msh-space: calc(var(--dock-h) + var(--dock-gap) + env(safe-area-inset-bottom, 0px)); }
+
+  /* Satu navigasi saja di HP. Murni :has(), tanpa kelas global: modul yang diparkir (DOM terlepas) tidak
+     lagi cocok, jadi rail otomatis kembali di modul lain. */
+  .pw-shell:has(.msh-dock) > #app-nav { display: none; }
+
+  /* ── Header kaca: [≡] + judul halaman | aksi ── */
+  .pw-topbar.msh-top {
+    height: calc(var(--hdr-h) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 8px 0 4px; gap: 4px;
+    position: sticky; top: 0; z-index: 30; border-bottom: 0;
+  }
+  .pw-topbar.msh-top.glass { box-shadow: inset 0 -1px 0 var(--glass-line); }
+  .msh-menu-btn {
+    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+    width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-ctrl); background: none;
+    color: var(--text); font-size: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .msh-menu-btn:active { background: var(--glass-line); }
+  .msh-menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Breadcrumb "Modul /" dibuang di HP: teks induk di-nol-kan, nama halaman (strong) dikembalikan ukurannya */
+  .msh-top .pw-topbar-crumb { font-size: 0; gap: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  .msh-top .pw-topbar-crumb-sep { display: none; }
+  .msh-top .pw-topbar-crumb strong { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .msh-top .pw-topbar-actions { flex: 0 1 auto; min-width: 0; gap: 4px; }
+
+  /* ── Dock kaca mengambang ── */
+  .msh-dock {
+    display: flex; position: fixed; z-index: 50; left: 12px; right: 12px;
+    bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));
+    height: var(--dock-h); padding: 6px; border-radius: var(--r-dock);
+    transition: transform var(--duration-fast) var(--ease-smooth-out), opacity var(--duration-quick);
+  }
+  /* Lens: satu penanda aktif yang meluncur (bukan pill per tombol). Tanpa backdrop-filter sendiri:
+     tidak ada glass di dalam glass. */
+  .msh-lens {
+    position: absolute; top: 6px; bottom: 6px; left: 6px; pointer-events: none;
+    width: calc((100% - 12px) / var(--msh-n, 5)); border-radius: calc(var(--r-dock) - 6px);
+    background: var(--accent-bg); box-shadow: var(--glass-edge);
+    transform: translateX(calc(var(--msh-i, 0) * 100%));
+    transition: transform var(--dur-lens) var(--ease-lens);
+  }
+  .msh-dest {
+    position: relative; z-index: 1; flex: 1 1 0; min-width: 0; border: 0; background: none; cursor: pointer;
+    font-family: inherit; color: var(--text-muted); -webkit-tap-highlight-color: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border-radius: calc(var(--r-dock) - 6px); transition: color var(--duration-quick);
+  }
+  .msh-pill { display: flex; align-items: center; justify-content: center; height: 24px; }
+  .msh-pill .ti { font-size: 22px; }
+  .msh-label { max-width: 100%; padding: 0 2px; font-size: 11px; font-weight: 500; line-height: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .msh-dest.is-active { color: var(--accent-text); }
+  .msh-dest.is-active .msh-label { font-weight: 700; }
+  .msh-dest:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* Dock minggir saat mengetik (keyboard layar tidak boleh ditumpuk dock) dan saat halaman detail / modal terbuka */
+  .pw-shell:has(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):focus, textarea:focus, select:focus) .msh-dock {
+    transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none;
+  }
+  .pw-shell:has(.modal-overlay.open, .modal-overlay.show, .detail-modal-overlay.show, .prod-page-host:not([hidden])) .msh-dock { display: none; }
+
+  /* Toast naik di atas dock */
+  body:has(.msh-dock) #pnm-toasts { bottom: calc(var(--msh-space) + 8px); }
+
+  /* ── Sheet (Lainnya, Pindah modul) ── */
+  .msh-sheet { display: block; position: fixed; inset: 0; z-index: 70; }
+  .msh-sheet[hidden] { display: none; }
+  .msh-scrim { position: absolute; inset: 0; background: var(--overlay); }
+  .msh-box {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: min(78dvh, 640px); overflow-y: auto; outline: 0;
+    background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--glass-shadow);
+    overscroll-behavior: contain; animation: mshUp var(--duration-fast) var(--ease-smooth-out);
+  }
+  /* Kepala menempel; isi sheet menggulir DI BAWAH-nya (satu-satunya tempat kaca di sheet) */
+  .msh-head { position: sticky; top: 0; z-index: 1; padding: 8px 16px 6px; text-align: center; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+  .msh-head.glass { box-shadow: inset 0 -1px 0 var(--glass-line); }
+  .msh-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: 0 auto 8px; }
+  .msh-title { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+  .msh-body { padding: 4px 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .msh-item {
+    width: 100%; min-height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+    border: 0; background: none; border-radius: var(--r-ctrl); cursor: pointer; text-align: left;
+    font-family: inherit; font-size: 15px; font-weight: 500; color: var(--text); -webkit-tap-highlight-color: transparent;
+  }
+  .msh-item .ti { font-size: 22px; color: var(--text-secondary); }
+  .msh-item:active { background: var(--surface-2); }
+  .msh-item.is-current { color: var(--accent-text); background: var(--accent-bg); }
+  .msh-item.is-current .ti { color: var(--accent-text); }
+  .msh-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .msh-sep { height: 1px; margin: 6px 12px; background: var(--border); }
+  @keyframes mshUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .msh-lens, .msh-dest, .msh-dock { transition: none; }
+    .msh-box { animation: none; }
+  }
+}

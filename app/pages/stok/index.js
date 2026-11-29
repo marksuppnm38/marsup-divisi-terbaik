@@ -26,6 +26,8 @@ import { STOK_MARKUP } from './markup.js';
 import { mountKelengkapan, refreshKelengkapan, unmountKelengkapan } from './kelengkapan.js';
 import { mountSiapTayang, refreshSiapTayang, unmountSiapTayang } from './siap-tayang.js';
 
+import { loadMobileShellCss } from '../../mobile-shell.js';
+import { installStokMobile } from './mobile.js';
 // SECURITY FIX: renderSkipTable() and the upload-history table below render
 // `kode_asli` (parsed straight from cells in the Excel file the user
 // uploads) and `fileName` (the uploaded file's own File.name) into
@@ -134,10 +136,14 @@ function ensureStyle() {
   return Promise.all([
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-stok-style', new URL('./style.css', import.meta.url).href),
+    // Lapisan HP (<=640px): cangkang bersama + isi halaman. Wajib setelah style.css (urutan cascade).
+    loadMobileShellCss(),
+    loadLink('page-stok-mobile', new URL('./mobile.css', import.meta.url).href),
   ]);
 }
 
 let mountedContainer = null;
+let _mobileCleanup = null; // header kaca + dock HP (mobile.js)
 let SUPABASE_URL = null;
 let ANON_KEY = null;
 
@@ -162,6 +168,7 @@ export async function mount(container) {
   SUPABASE_URL = window.PNM_SUPABASE_URL;
   ANON_KEY = window.PNM_SUPABASE_ANON_KEY;
   container.innerHTML = STOK_MARKUP;
+  try { _mobileCleanup = installStokMobile(container); } catch (err) { console.error('stok: lapisan HP gagal dipasang', err); }
 
   // theme-init: DIHAPUS dari halaman ini. Toggle stok sudah dihapus (lihat
   // markup.js) dan tema sekarang dipasang global, sinkron di <head>, oleh
@@ -719,6 +726,9 @@ export function unmount() {
   // index.html, which also fixes a flash-of-unstyled-content
   // "jaggy zoom" that removing/reloading it on every navigation was causing.
   document.getElementById('page-stok-style')?.remove();
+  document.getElementById('page-stok-mobile')?.remove();
+  try { _mobileCleanup?.(); } catch (err) { console.error('stok: cleanup lapisan HP gagal', err); }
+  _mobileCleanup = null;
   unmountKelengkapan();
   unmountSiapTayang();
 
