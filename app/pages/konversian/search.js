@@ -10,6 +10,7 @@
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
 import { bacaKetikan } from './search-operator.js';
+import { cariSetMemuat, totalQty } from './cari-diset.js';
 
 export function installSearch(S) {
 // AUTOCOMPLETE — reuses lastResults from runSearch, no separate API call needed.
@@ -376,16 +377,31 @@ async function runSearch(opts) {
   S.emptyEl.style.display = 'none';
   S.metaEl.textContent = '';
   let dataRaw, error;
+  let disetCatatan = [];
   if (opts && opts.reuse && S.rawCache && S.rawCache.q === q) {
-    dataRaw = S.rawCache.data; error = null; // toggle "Tampilkan belum firm": hasil RPC yang sama
+    dataRaw = S.rawCache.data; error = null; disetCatatan = S.rawCache.catatan || []; // toggle "Tampilkan belum firm": hasil RPC yang sama
   } else {
     // Jalur utama = pencarian lama (cepat). Dictionary TIDAK ditunggu: ditambahkan belakangan oleh
     // mergeDictHits() (lihat bawah) — hemat resource & hasil biasa tetap instan.
     // Mode operator: SATU panggilan ke RPC search_produk_operator (kolom hasil sama dengan RPC lama).
-    ({data: dataRaw, error} = modeOp
-      ? await S.rpc('search_produk_operator', { p_query: op.json, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false })
-      : await S.rpc('search_produk_dengan_harga', { q, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false }));
-    if (!error) S.rawCache = { q, data: dataRaw };
+    if (modeOp && op.diset.length) {
+      // `diset:` = "di SET mana saja produk ini ada?" — jalur sendiri (lihat cari-diset.js). Hasil tetap baris SET
+      // dengan kolom yang sama seperti pencarian biasa, jadi seluruh kode di bawah (filter, kartu, paginasi) tidak berubah.
+      const r = await cariSetMemuat(op, {
+        rpc: S.rpc,
+        rest: async (path) => {
+          const res = await S.sesiFetch(path);
+          if (!res.ok) throw new Error(`HTTP ${res.status} (${path.split('?')[0]})`);
+          return res.json();
+        }
+      });
+      dataRaw = r.data; error = r.error; disetCatatan = r.catatan;
+    } else {
+      ({data: dataRaw, error} = modeOp
+        ? await S.rpc('search_produk_operator', { p_query: op.json, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false })
+        : await S.rpc('search_produk_dengan_harga', { q, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false }));
+    }
+    if (!error) S.rawCache = { q, data: dataRaw, catatan: disetCatatan };
     if (S.showNotFirmQ !== q) S.showNotFirmQ = null; // kata kunci baru -> belum firm disembunyikan lagi
   }
   // Produk belum firm (link_v6 ada catatan) disembunyikan dari hasil — lihat S.filterFirm —
@@ -395,6 +411,7 @@ async function runSearch(opts) {
   let data = dataRaw ? (showingNotFirm ? dataRaw : S.filterFirm(dataRaw, S.modeSwasta)) : dataRaw;
   let notFirmCount = (dataRaw && !S.modeSwasta) ? dataRaw.filter(r => !S.isProdukFirm(r)).length : 0;
   let hiddenNote = modeOp ? ' · ' + op.terjemah : ''; // "terjemahan" operator tampil di baris meta
+  if (disetCatatan.length) hiddenNote += ' · ' + disetCatatan.join(' ');
   if (S.onlyVerified && data) {
     const sebelum = data.length;
     data = data.filter(S.isVerified);
@@ -707,6 +724,7 @@ function renderResults(data) {
     const flags = [
       (r.tipe && tipeCampur) ? `<span class="rcard-flag" title="Jenis produk">${tipeLabel}</span>` : '',
       (!S.modeSwasta && !S.isProdukFirm(r)) ? `<span class="rcard-flag is-warn" title="Link V6 masih ada catatan — tidak dipakai buat konversi">Belum firm</span>` : '',
+      (r._diset && r._diset.length) ? `<span class="rcard-flag" title="${S.escapeHtmlAttr(r._diset.map(x => x.itemKode.join(', ') + ' ×' + x.qty).join(' · '))}">Memuat ×${totalQty(r)}</span>` : '',
       r.dict_istilah ? `<span class="rcard-flag is-dict" title="Cocok dengan istilah di Dictionary: ${S.escapeHtmlAttr(r.dict_istilah)}"><i class="ti ti-book-2"></i>Dictionary</span>` : ''
     ].join('');
 
