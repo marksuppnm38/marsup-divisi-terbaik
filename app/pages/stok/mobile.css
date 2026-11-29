@@ -1,0 +1,30 @@
+/* ══════════════════════════════════════════════════════════════════════
+   STOK — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
+   Cangkang (header kaca, dock, sheet) ada di app/mobile-shell.css; file ini hanya menata isi halaman.
+   Hapus file ini + baris installStokMobile = kembali ke tampilan sebelumnya. Desktop/tablet tidak tersentuh.
+   2026-11-29 (DESIGN.md diterapkan ke stok): kartu rapat, target sentuh >=44px, ruang untuk dock. — Claude
+   ══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  #app-root { -webkit-tap-highlight-color: transparent; }
+
+  /* Halaman menggulir DI BAWAH header kaca dan dock; ruang bawah = tinggi dock supaya kartu terakhir tidak tertutup */
+  #app #app-root main { padding: 12px 12px calc(var(--msh-space, 0px) + 16px); gap: 12px; }
+  /* Lompat dari dock: kartu berhenti tepat di bawah header, bukan di belakangnya */
+  #app-root section.card { scroll-margin-top: calc(var(--hdr-h) + env(safe-area-inset-top, 0px) + 12px); }
+
+  #app-root .card { padding: 14px; border-radius: var(--r-card); }
+  #app-root .card-head { margin-bottom: 10px; gap: 8px; }
+  #app-root .card-head-actions { width: 100%; margin-left: 0; }
+  #app-root .card-head-actions .mini-btn { flex: 1 1 0; justify-content: center; }
+
+  /* Target sentuh >=44px (di desktop 30-32px) */
+  #app-root .mini-btn { min-height: 40px; padding: 0 12px; border-radius: var(--r-ctrl); font-size: 13px; }
+  #app-root .btn-primary-lg, #app-root .btn-secondary { height: var(--tap); border-radius: var(--r-ctrl); font-size: 14px; }
+  #app-root .dropzone { min-height: 96px; padding: 16px; border-radius: var(--r-ctrl); }
+  #app-root .file-row .mini-btn { min-width: var(--tap); }
+
+  /* Baris status sinkron: satu blok rapat di atas kartu pertama */
+  #app-root .sync-line { gap: 2px 14px; font-size: 12px; }
+  #app-root .precheck { gap: 6px 20px; }
+}
