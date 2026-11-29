@@ -2990,6 +2990,10 @@ function endClipResize(e) {
 // Dipanggil suspend(): gesture drag yang masih berjalan dihentikan (lebar terakhir tetap disimpan), supaya
 // listener pointermove/up di document tidak tinggal hidup di modul lain.
 S.abortClipResize = () => { if (clipDragPointerId !== null) endClipResize(); };
+// unmount() (TTL / LRU / logout / pindah modul tanpa keep-alive) yang kejadian SELAGI drag: tanpa ini listener
+// pointermove/up di document tertinggal, dan document.body.style.userSelect tetap 'none' di modul lain
+// (teks tidak bisa diseleksi). Jalan lewat _globalOffs, yang dieksekusi unmount() sebelum registry dibuang.
+_globalOffs.push(() => { try { S.abortClipResize(); } catch (err) { console.warn('unmount konversian: abort drag gagal', err); } });
 if (clipResizeHandle) {
   clipResizeHandle.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return; // klik kanan/tengah bukan resize
