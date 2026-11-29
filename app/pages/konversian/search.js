@@ -11,6 +11,7 @@
 import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat, totalQty } from './cari-diset.js';
+import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
 
 export function installSearch(S) {
 // AUTOCOMPLETE — reuses lastResults from runSearch, no separate API call needed.
@@ -235,6 +236,7 @@ function syncMetaView(shown, hiddenReady) {
 
 // SEARCH
 let searchSeq = 0;
+const terbaru = createTerbaruSaja(); // pembatal request pencarian sebelumnya (lihat terbaru-saja.js)
 // Baris meta di atas hasil: "N produk ditemukan (M produk belum firm disembunyikan) [Tampilkan]".
 // Opsi tampilkan cuma berlaku untuk query yang sama (S.showNotFirmQ) — cari kata lain, balik
 // disembunyikan lagi, biar produk belum firm gak nyangkut tampil terus tanpa disadari.
@@ -359,6 +361,7 @@ async function runSearch(opts) {
   else if (opts && opts.reuse && S.corrected && S.corrected.from === qInput) q = S.corrected.to;
   else S.corrected = null;
   const mySeq = ++searchSeq; // request lama yang telat balik nanti diabaikan, bukan nimpa hasil yang lebih baru
+  const signal = terbaru.mulai(); // ...dan request jaringannya DIBATALKAN (bukan cuma diabaikan): ketik cepat tidak menumpuk RPC berat
   // OPERATOR (| ATAU, -kata KECUALI, "frasa", spek:kata) — dibaca di sini; ketikan biasa (adaOperator=false)
   // lewat jalur lama persis seperti sebelumnya. Hanya ketikan asli yang dibaca (bukan hasil koreksi typo).
   const op = (q === qInput) ? bacaKetikan(qInput) : null;
@@ -385,13 +388,14 @@ async function runSearch(opts) {
     // Jalur utama = pencarian lama (cepat). Dictionary TIDAK ditunggu: ditambahkan belakangan oleh
     // mergeDictHits() (lihat bawah) — hemat resource & hasil biasa tetap instan.
     // Mode operator: SATU panggilan ke RPC search_produk_operator (kolom hasil sama dengan RPC lama).
+    try {
     if (modeOp && (op.diset.length || op.notDiset.length)) {
       // `diset:` = "di SET mana saja produk ini ada?" — jalur sendiri (lihat cari-diset.js). Hasil tetap baris SET
       // dengan kolom yang sama seperti pencarian biasa, jadi seluruh kode di bawah (filter, kartu, paginasi) tidak berubah.
       const r = await cariSetMemuat(op, {
-        rpc: S.rpc,
+        rpc: (nama, params) => S.rpc(nama, params, { signal }),
         rest: async (path) => {
-          const res = await S.sesiFetch(path);
+          const res = await S.sesiFetch(path, { signal });
           if (!res.ok) throw new Error(`HTTP ${res.status} (${path.split('?')[0]})`);
           return res.json();
         }
@@ -399,8 +403,14 @@ async function runSearch(opts) {
       dataRaw = r.data; error = r.error; disetCatatan = r.catatan;
     } else {
       ({data: dataRaw, error} = modeOp
-        ? await S.rpc('search_produk_operator', { p_query: op.json, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false })
-        : await S.rpc('search_produk_dengan_harga', { q, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false }));
+        ? await S.rpc('search_produk_operator', { p_query: op.json, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false }, { signal })
+        : await S.rpc('search_produk_dengan_harga', { q, p_tipe: S.selectedTipe, only_akd: S.onlyAkd, only_kfa: false }, { signal }));
+    }
+    } catch (err) {
+      // Dibatalkan oleh pencarian yang lebih baru (atau kotak cari dikosongkan) = bukan error: pencarian pengganti yang
+      // mengurus layar. Error sungguhan (jaringan, 401) tetap dilempar seperti sebelumnya.
+      if (isAbort(err) || mySeq !== searchSeq) return;
+      throw err;
     }
     if (!error) S.rawCache = { q, data: dataRaw, catatan: disetCatatan };
     if (S.showNotFirmQ !== q) S.showNotFirmQ = null; // kata kunci baru -> belum firm disembunyikan lagi
@@ -987,6 +997,7 @@ function renderPagination(totalItems) {
 // RESET
 function reset() {
   searchSeq++;
+  terbaru.batalkan(); // pencarian yang masih di jaringan tidak ada gunanya lagi
   if (!restoringCari && S.cariState) S.cariState.clear(); // kotak cari sengaja dikosongkan = tidak ada yang perlu dihidupkan lagi
   S.resultsEl.innerHTML = '';
   S.paginationEl.innerHTML = '';

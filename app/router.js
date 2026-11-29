@@ -61,6 +61,7 @@ import { KONVERSIAN_SUBNAV } from './pages/konversian/subnav.js';
 import { splitRest, isValidParam } from './route-params.js';
 // Daftar modul (sumber yang sama dengan sidebar): dipakai landingModule() untuk memilih modul pertama yang boleh dibuka akun ini.
 import { MODULES } from './pages/home/markup.js';
+import { judulHalaman } from './judul-halaman.js';
 import { isModuleAllowed, firstAllowedSub, SUBNAV, ADMIN_SUBNAV } from './pages/nav/perm-view.js';
 
 const ROUTES = {
@@ -158,6 +159,7 @@ const navContainer = document.getElementById('app-nav');
 let currentPage = null; // the mounted module, so we can call .unmount()
 let currentModule = null; // which top-level module id currentPage is (separate from route's module -- see render())
 let routingEnabled = false; // false while the gate is showing (logged out / not yet authed)
+const judulParkir = new Map(); // id modul -> document.title saat ditinggalkan (dipulihkan kalau modul terparkir dipasang lagi)
 let currentMounted = false; // true hanya setelah mount() halaman aktif selesai (jalur setSubroute tidak boleh menyentuh halaman setengah jadi)
 let renderSeq = 0; // penanda render terbaru: render() lama yang tertinggal (klik nav cepat) harus berhenti, bukan ikut mount
 let hasResolvedInitialRoute = false; // lihat LAST_ROUTE_KEY di atas -- cuma render() PERTAMA yang boleh substitusi path kosong
@@ -660,9 +662,15 @@ async function render() {
   // lagi lewat resume() -- TANPA mount(), jadi filter/scroll/seleksi/modal/draft persis seperti ditinggalkan.
   // Modul tujuan DIAMBIL dulu sebelum halaman aktif diparkir: memarkir yang aktif bisa menyingkirkan
   // modul tujuan lewat LRU (kalau kebetulan ia yang bersih tertua), tepat sebelum mau dipasang lagi.
+  // JUDUL TAB: ditulis cuma saat PINDAH modul (klik sub-menu di modul yang sama lewat jalur setSubroute di atas tidak
+  // menyentuhnya). Judul modul yang ditinggalkan dicatat apa adanya: modul punya hak menulis judulnya sendiri (Konversian
+  // memakai nama RS sesi aktif), jadi saat modul terparkir dipasang lagi judul itu yang dipulihkan, bukan judul dasar.
+  if (currentModule && currentModule !== module) judulParkir.set(currentModule, document.title);
   const parkedTarget = parkingLot.take(module);
   parkOrUnmountCurrent();
   if (parkedTarget && resumeParked(module, parkedTarget)) {
+    document.title = judulParkir.get(module) || judulHalaman(module, MODULES);
+    judulParkir.delete(module);
     // Rute yang diminta sama dengan saat diparkir (kasus normal: klik modul -> lastUrl): tidak ada yang
     // perlu dilakukan. Beda (klik sub-item lain, back/forward): arahkan seperti modul yang sudah ter-mount.
     if (!sameRouteValue(sub, activeRoute.sub) || !sameRouteValue(param, activeRoute.param)) {
@@ -670,6 +678,10 @@ async function render() {
     }
     return;
   }
+  // Mount segar: judul dasar modul DIPASANG SEBELUM modulnya dimuat, karena Konversian menangkap document.title
+  // sebagai judul dasarnya (S.APP_TITLE_BASE) begitu chunk-nya dievaluasi.
+  document.title = judulHalaman(module, MODULES);
+  judulParkir.delete(module);
   const skelTimer = scheduleSkeleton(mySeq);
 
   let mod;

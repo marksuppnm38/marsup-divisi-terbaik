@@ -944,10 +944,12 @@ const modalSub = document.getElementById('modal-sub');
 // 2026-11-25 (hotfix): body respons BOLEH kosong. RPC yang return void dijawab PostgREST tanpa isi, dan res.json() di
 // atasnya melempar "Unexpected end of JSON input" walau penulisan ke DB sudah berhasil (kelihatan sebagai gagal simpan pagu
 // total). Body non-JSON (mis. halaman 404 HTML) sekarang jadi error terbaca (HTTP status + potongan isi), bukan SyntaxError.
-async function rpc(fn, params) {
+// opts.signal (AbortSignal, opsional): pembatalan request (lihat terbaru-saja.js). Dibatalkan = melempar AbortError, bukan {error}.
+async function rpc(fn, params, opts) {
   const res = await sesiFetch(`rpc/${fn}`, {
     method: 'POST',
-    body: JSON.stringify(params)
+    body: JSON.stringify(params),
+    ...(opts && opts.signal ? { signal: opts.signal } : {})
   });
   const raw = await res.text();
   let data = null, bisaParse = true;

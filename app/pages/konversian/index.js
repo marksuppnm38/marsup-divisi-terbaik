@@ -36,6 +36,7 @@ import { KONVERSIAN_MARKUP } from './markup.js';
 import { installSesiMachine } from './sesi-machine.js';
 import { createSesiPointer, bindSesiPointer, bisaDiResume, decideRestore, withSesiParam } from './sesi-pointer.js';
 import { createCariState } from './cari-state.js';
+import { buatPenjagaTutup } from './penjaga-tutup.js';
 import { createGlobalBindings } from '../crud-produk/siklus-hidup.js'; // registry listener document/window yang bisa dilepas/dipasang lagi (keep-alive)
 import { installRealtime } from './realtime.js';
 import { installClipboard } from './clipboard.js';
@@ -370,6 +371,7 @@ let _suspended = false;
 // Pintu suspend()/resume()/isDirty() level modul ke closure mount() yang aktif (pola sama dengan _syncSesiUrl);
 // di-null di unmount(). Modul yang belum selesai mount / sudah dibongkar: isDirty() false, suspend/resume no-op.
 let _lifecycle = null;
+let _penjagaTutup = null; // handler beforeunload (F5 / tutup tab) selagi ada tulisan sesi yang belum sampai ke server
 // Elemen yang menempel ke document.body (bukan container), jadi TIDAK ikut dipindah router ke fragment.
 // suspend() mencabutnya dari body dan menyimpannya di sini; resume() memasangnya lagi (listener + isinya utuh).
 let _bodyParked = [];
@@ -6016,6 +6018,12 @@ S.convManualSearch = convManualSearch;
   }
 
   _lifecycle = { suspend: suspendKonversian, resume: resumeKonversian, isDirty: isDirtyKonversian };
+  // Peringatan F5 / tutup tab HANYA saat isDirtyKonversian() (lihat penjaga-tutup.js). Sengaja dipasang langsung ke window,
+  // BUKAN lewat S.onGlobal / _bindings: itu dilepas saat modul diparkir, padahal tulisan yang menggantung tetap harus
+  // dilindungi dari F5 selagi Konversian terparkir (pola yang sama dengan tetapSaatDraft di crud-produk). Dilepas di unmount().
+  if (_penjagaTutup) window.removeEventListener('beforeunload', _penjagaTutup);
+  _penjagaTutup = buatPenjagaTutup(isDirtyKonversian);
+  window.addEventListener('beforeunload', _penjagaTutup);
 
   switchSubTab(initialSub || 'cari');
 }
@@ -6044,6 +6052,7 @@ export function unmount() {
   // pindah modul bukan alasan melupakan sesi (itulah gunanya pointer).
   _mountGen++;
   _syncSesiUrl = null;
+  if (_penjagaTutup) { window.removeEventListener('beforeunload', _penjagaTutup); _penjagaTutup = null; }
   _lifecycle = null; // unmount() boleh jalan SETELAH suspend() dan saat DOM terlepas (TTL / LRU / logout): semua langkah di bawah harus tahan itu
   _suspended = false;
   _bodyParked = []; // elemen <body> yang dicabut suspend() ikut dibuang (mereka tidak lagi ada di dokumen)
