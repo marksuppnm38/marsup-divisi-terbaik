@@ -34,6 +34,7 @@
 
 import { KONVERSIAN_MARKUP } from './markup.js';
 import { installSesiMachine } from './sesi-machine.js';
+import { createSesiPointer, bindSesiPointer, bisaDiResume, decideRestore, withSesiParam } from './sesi-pointer.js';
 import { installRealtime } from './realtime.js';
 import { installClipboard } from './clipboard.js';
 import { installProdukKatalog } from './produk-katalog.js';
@@ -358,7 +359,16 @@ let _switchSubTab = null;
 // mount() crash di tengah jalan (registry-nya di level modul, bukan di bridge).
 let _globalOffs = [];
 
+// Angka "generasi" mount. Naik di awal mount() DAN di unmount(), jadi closure lama bisa tanya
+// "aku masih mount yang berlaku?" (myMountGen === _mountGen). Dipakai restore sesi + sinkron URL:
+// keduanya async / dipicu event, dan bisa kebangun SESUDAH user pindah modul. Tanpa ini mereka
+// bisa nulis ?sesi= ke URL modul lain, atau subscribe realtime di modul yang sudah dibongkar.
+let _mountGen = 0;
+// Pintu setSubroute() (level modul) ke syncSesiUrl() milik mount() yang aktif; di-null di unmount().
+let _syncSesiUrl = null;
+
 export async function mount(container, initialSub) {
+  const myMountGen = ++_mountGen;
   const S = {}; // shared cross-module state (hasil pecahan konversian/index.js)
   // Pasang listener ke document/window DAN daftarkan pelepasnya buat unmount().
   // Pakai ini (bukan addEventListener langsung) buat semua listener global baru.
@@ -369,6 +379,15 @@ export async function mount(container, initialSub) {
     _globalOffs.push(off);
     return off;
   };
+  // Pointer "sesi yang lagi kupegang di tab ini" (lihat sesi-pointer.js buat alasan sessionStorage
+  // + uid akun). Dibikin SEDINI mungkin di sini, bukan dekat installSesiMachine: listener auth di
+  // bawah memakainya, dan itu lebih awal di mount() daripada pemasangan mesin sesi.
+  // Akses window.sessionStorage sendiri bisa melempar (mode privat tertentu) → dibungkus.
+  const sesiPointer = createSesiPointer({
+    storage: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+    getUid: () => S.currentUser && S.currentUser.id,
+  });
+  S.sesiPointer = sesiPointer;
   // Konversi Berjalan: kartu mana yang lagi "Lihat isi"-nya kebuka + cache isi per
   // sesi (dibuang kalau updated_at/jumlah item berubah) — biar re-render list
   // (Realtime, refresh) gak nutup isi yang lagi dibaca dan gak fetch ulang terus.
@@ -1068,7 +1087,7 @@ async function getFreshToken() {
 }
 S.getFreshToken = getFreshToken;
 function showApp() {
-  openSesiFromUrlIfAny();
+  restoreSesiIfAny();
   loadSalesOptions();
   restoreNavContext();
   sweepOnOpen();
@@ -1110,16 +1129,29 @@ async function loadSalesOptions() {
     // koneksi gagal / token belum siap — biarkan, field tetap bisa dipakai manual
   }
 }
-// Kalau app dibuka lewat link yang dikirim dari tombol "Minta Bantuan" (format
-// ?sesi=<id>), langsung pindah ke tab Konversi Berjalan dan buka sesinya —
-// biar temen yang klik link gak perlu cari-cari manual dulu.
-function openSesiFromUrlIfAny() {
+// Pasang lagi sesi yang tadinya kepegang, saat mount segar. Dua sumber (keputusan di
+// decideRestore(), sesi-pointer.js):
+//  - ?sesi=<id> di URL: link "Minta Bantuan" WhatsApp, balik dari crud-produk (?resume=1), atau URL hasil
+//    F5 (syncSesiUrl menulisnya). Perilaku LAMA dipertahankan: dibuka apa pun statusnya, gagal = toast.
+//  - pointer sessionStorage (kita pindah modul lalu balik, kena TTL/LRU keep-alive): auto-resume DIAM-DIAM,
+//    cuma sesi 'berjalan' yang di-resume, basi = pointer dibuang tanpa suara (lihat openSesi({restore})).
+// Sub-tab: URL yang sudah punya sub (/konversian/cari) atau pointer → tetap di tempat, sesi cuma dipasang
+// ke panel kanan. Cuma URL polos tanpa sub (/konversian?sesi=...) yang lewat jalan lama: mampir ke tab sesi
+// (ujungnya openSesi() menendang ke 'cari'), biar temen yang klik link gak perlu cari-cari manual dulu.
+function restoreSesiIfAny() {
+  if (myMountGen !== _mountGen) return; // showApp() jalan sesudah await auth; user bisa sudah pindah modul
   const params = new URLSearchParams(window.location.search);
-  const sesiId = params.get('sesi');
-  if (!sesiId) return;
-  if (window.innerWidth <= 860 && typeof S.switchTab === 'function') S.switchTab('search');
-  switchSubTab('sesi');
-  openSesi(sesiId);
+  const plan = decideRestore({
+    urlSesi: params.get('sesi'),
+    storedSesi: sesiPointer.read(),
+    initialSub,
+  });
+  if (!plan.id) return;
+  if (!plan.stayOnSub) {
+    if (window.innerWidth <= 860 && typeof S.switchTab === 'function') S.switchTab('search');
+    switchSubTab('sesi');
+  }
+  openSesi(plan.id, { restore: plan.source === 'pointer', stay: plan.stayOnSub });
 }
 function buildSesiShareUrl(id) {
   return `${window.location.origin}${window.location.pathname}?sesi=${encodeURIComponent(id)}`;
@@ -1188,6 +1220,10 @@ const __konvAuthUnsub = PNMAuth.onAuthStateChange((event, session) => {
     if (session) S.stokAccessToken = session.access_token;
     syncRealtimeAuth();
   }
+  // Logout (termasuk dari tab lain, atau 401 → showGate): pointer sesi akun ini jangan terbawa ke
+  // akun berikutnya di tab yang sama. Ini cuma separuh pengamannya: listener ini mati begitu modul
+  // di-unmount, jadi logout dari modul lain ditangkap oleh uid yang ikut disimpan di pointer.
+  if (event === 'SIGNED_OUT') sesiPointer.clear();
 });
 S.__konvAuthUnsub = __konvAuthUnsub;
 
@@ -3216,6 +3252,30 @@ S.btnConvCopyGambar = btnConvCopyGambar;
 S.convRows = [];
 
   installSesiMachine(S); // WAJIB sebelum installClipboard: S.currentSesiId jadi accessor milik mesin ini
+
+  // ── Pointer sesi (lapis 2 keep-alive, lihat sesi-pointer.js) ─────────────────────────────────
+  // Tulis ?sesi=<id> ke URL (replaceState: bukan navigasi baru, gak memicu render() router, path/hash
+  // gak disentuh). Gunanya F5 dan address bar yang jujur; jalur utamanya tetap pointer sessionStorage.
+  //  - onlyAdd: dipakai setSubroute(): klik sub-menu sidebar = pushState ke path polos, jadi ?sesi= ke-drop
+  //    dan perlu ditulis lagi. Sengaja TIDAK pernah membuang di jalur itu: ?sesi= yang lagi menunggu
+  //    openSesi() (link WhatsApp, fase masih idle) jangan sampai hilang sebelum sempat dipakai.
+  //  - Dua pengaman: generasi mount (event async yang kebangun sesudah unmount jangan nyentuh URL modul
+  //    lain) dan path (hanya di bawah /konversian).
+  function syncSesiUrl({ onlyAdd = false } = {}) {
+    if (myMountGen !== _mountGen) return;
+    if (!/^\/konversian(\/|$)/.test(window.location.pathname)) return;
+    const aktif = S.sesi.phase === 'active' ? S.sesi.id : null;
+    if (onlyAdd && !aktif) return;
+    const next = withSesiParam(window.location.search, aktif);
+    if (next === window.location.search) return;
+    try {
+      window.history.replaceState(window.history.state, '', window.location.pathname + next + window.location.hash);
+    } catch (err) { console.warn('konversian: gagal sinkron ?sesi= ke URL', err); }
+  }
+  _syncSesiUrl = () => syncSesiUrl({ onlyAdd: true });
+  // Mesin sesi sudah punya hook on(); aturan fase → pointer ada di bindSesiPointer() (sesi-pointer.js, dites).
+  bindSesiPointer(S.sesi, sesiPointer, syncSesiUrl);
+
   installClipboard(S);
   installProdukKatalog(S); // satu pintu baca/tulis baris produk + pasang ke Clipboard; dipakai Auto-Match, Cari SET, saran Dictionary
   installSearch(S); // mesin pencarian produk (dulu numpang di clipboard.js) — cuma definisi + wiring, gak ada kerja saat install
@@ -3225,7 +3285,7 @@ S.convRows = [];
 // NAVIGATION LAYER — konversian.html <-> crud-produk.html
 // Murni URL query param, gak pakai sessionStorage sama sekali — ternyata
 // ?sesi=<id> buat resume sesi konversi UDAH ADA (dipakai fitur share link
-// WhatsApp, lihat openSesiFromUrlIfAny() di atas), jadi tinggal numpang
+// WhatsApp, lihat restoreSesiIfAny() di atas), jadi tinggal numpang
 // pola yang sama, bukan bikin mekanisme baru. Nggak butuh Vite/router,
 // nggak ubah cara deploy — tetap static file kayak sekarang.
 // ══════════════════════════════════════════
@@ -3253,7 +3313,7 @@ async function restoreNavContext() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('resume') !== '1') return;
 
-  // ?sesi= (kalau ada) udah otomatis ke-handle sama openSesiFromUrlIfAny()
+  // ?sesi= (kalau ada) udah otomatis ke-handle sama restoreSesiIfAny()
   // yang dipanggil showApp() — di sini cuma mastiin door-nya Konversi dulu,
   // soalnya default door pas fresh load itu 'cari' (lihat class awal
   // #app-root di HTML), dan subtab-row disembunyikan total di door itu.
@@ -5090,12 +5150,23 @@ async function deleteSesi(id, nama, btn) {
   }
 }
 
-async function openSesi(id) {
+// opts (cuma diisi restoreSesiIfAny(); klik kartu / Buka & Record memanggil tanpa opts = perilaku lama):
+//  - restore: auto-resume dari pointer sessionStorage. Beda dengan buka biasa: VALIDASI DULU baru sentuh layar
+//    (sesi hilang / ditolak RLS / sudah selesai = pointer dibuang, TANPA toast, layar tetap seperti mount
+//    segar), dan gagal apa pun juga diam. Auto-resume itu bonus yang tidak diminta user, jadi tidak boleh
+//    bikin error muncul atau layar loncat.
+//  - stay: jangan pindahkan user ke sub 'cari' / tab clipboard HP; cuma pasang sesi ke panel kanan.
+async function openSesi(id, opts) {
+  const restore = !!(opts && opts.restore);
+  const stay = !!(opts && opts.stay);
   try {
-    resetChecklistUI(); // buang checklist Permintaan RS dari sesi sebelumnya (kalau ada) dulu
-    if (typeof S.switchDoor === 'function') S.switchDoor('konversi'); // buka sesi = jelas-jelas mau lanjut kerjaan konversi
+    if (restore && S.sesi.phase !== 'idle') return; // user keburu kerja di sesi lain selagi mount
+    if (!restore) {
+      resetChecklistUI(); // buang checklist Permintaan RS dari sesi sebelumnya (kalau ada) dulu
+      if (typeof S.switchDoor === 'function') S.switchDoor('konversi'); // buka sesi = jelas-jelas mau lanjut kerjaan konversi
+    }
     // encodeURIComponent(id): `id` di sini bisa datang dari ?sesi=... di URL (link share
-    // WhatsApp, lihat openSesiFromUrlIfAny()) -- link yang dibikin orang lain, bukan dari
+    // WhatsApp, lihat restoreSesiIfAny()) -- link yang dibikin orang lain, bukan dari
     // DB. Tanpa di-encode, string berisi karakter PostgREST filter (mis. `&or=(...)`) bisa
     // menyisipkan kondisi tambahan ke query yang jalan pakai token si korban.
     const idSafe = encodeURIComponent(id);
@@ -5106,7 +5177,17 @@ async function openSesi(id) {
     if (!sesiRes.ok || !itemsRes.ok) throw new Error('Gagal memuat sesi dari server');
     const [sesiRows, items] = await Promise.all([sesiRes.json(), itemsRes.json()]);
     const sesi = sesiRows[0];
-    if (!sesi) throw new Error('Sesi tidak ditemukan (mungkin sudah dihapus/selesai)');
+    // User pindah modul selagi fetch jalan: modul ini sudah dibongkar, jangan attach / subscribe realtime
+    // ke layar yang gak ada (channel-nya bakal yatim, dan "online" di sesi itu padahal orangnya sudah pergi).
+    if (myMountGen !== _mountGen) return;
+    if (restore) {
+      // Cuma sesi 'berjalan' yang di-resume diam-diam (yang selesai tetap bisa dibuka dari daftar).
+      if (!bisaDiResume(sesi)) { sesiPointer.clear(); return; }
+      if (S.sesi.phase !== 'idle') return; // user keburu bikin / buka sesi lain selagi fetch
+      // Baru sekarang layar disentuh (di jalur biasa dua baris ini ada di awal fungsi).
+      resetChecklistUI();
+      if (typeof S.switchDoor === 'function') S.switchDoor('konversi');
+    } else if (!sesi) throw new Error('Sesi tidak ditemukan (mungkin sudah dihapus/selesai)');
 
     S.sesi.attach(sesi); // fase active/closed ngikut sesi.status
     S.currentButuhBantuan = !!sesi.butuh_bantuan;
@@ -5126,15 +5207,33 @@ async function openSesi(id) {
     S.setClipHeaderCollapsed(!!S.inpRs.value.trim(), false);
     S.updateClipHeaderCompact();
     S.setSesiSavedStatus('Sesi dimuat ✓');
-    goSubTab('cari');
-    if (window.innerWidth <= 860 && typeof S.switchTab === 'function') S.switchTab('clip');
+    const mobile = window.innerWidth <= 860 && typeof S.switchTab === 'function';
+    if (!stay) {
+      goSubTab('cari');
+      if (mobile) S.switchTab('clip');
+    } else {
+      // switchDoor('konversi') (perlu: pintu 'cari' menyembunyikan panel clipboard, jadi tanpa itu sesi yang
+      // di-resume gak kelihatan) sudah membuka panel clipboard dan, di HP, menaruh user di tab clipboard.
+      // Tapi user dibiarkan di sub yang lagi dibuka, jadi dua efek itu dikembalikan seperti switchSubTab():
+      // Riwayat/Project sengaja menutup clipboard (lagi baca arsip); di HP tetap di tab Cari Produk.
+      if (activeSubTab === 'riwayat' || activeSubTab === 'project') setClipClosed(true, true);
+      if (mobile) S.switchTab('search');
+    }
 
     // Permintaan RS yang nempel di sesi ini (kalau ada) ikut dimuat & ditampilin,
     // jadi siapa pun yang buka sesi ini liat daftar permintaannya — bukan cuma
     // orang yang pertama nyatetnya.
     await S.loadChecklistForSesi(sesi.id);
+    if (myMountGen !== _mountGen) return; // dibongkar selagi checklist dimuat: jangan subscribe (lihat catatan di atas)
     if (typeof S.subscribeToSesiRealtime === 'function') S.subscribeToSesiRealtime(S.currentSesiId);
   } catch (err) {
+    if (restore) {
+      // Diam. Pointer cuma dibuang kalau sesinya memang belum terpegang; kalau sudah ter-attach lalu ada
+      // langkah akhir yang gagal, sesinya TETAP kepegang dan pointer-nya harus tetap ada.
+      if (myMountGen === _mountGen && String(S.sesi.id) !== String(id)) sesiPointer.clear();
+      console.warn('konversian: auto-resume sesi gagal', err);
+      return;
+    }
     S.showToast('Gagal membuka sesi: ' + err.message, 'error');
   }
 }
@@ -5800,9 +5899,17 @@ S.convManualSearch = convManualSearch;
  * yang sama persis di crud-produk/index.js buat pola yang identik. */
 export function setSubroute(sub) {
   _switchSubTab?.(sub || 'cari');
+  // Klik sub-menu sidebar / goSubTab() = pushState ke path polos, jadi ?sesi= di address bar ke-drop.
+  // Ditulis lagi di sini (render() memanggil ini SETELAH pushState). Cuma menambah, tidak pernah membuang.
+  _syncSesiUrl?.();
 }
 
 export function unmount() {
+  // Paling awal: sejak baris ini, restore sesi / sinkron URL milik mount ini yang masih menggantung
+  // (fetch belum kelar, event async) tahu dirinya sudah basi. Pointer SENGAJA tidak disentuh di sini:
+  // pindah modul bukan alasan melupakan sesi (itulah gunanya pointer).
+  _mountGen++;
+  _syncSesiUrl = null;
   try { _mobileNavCleanup?.(); } catch (err) { console.error('unmount konversian: mobile nav cleanup gagal', err); }
   _mobileNavCleanup = null;
   // Lepas semua listener global yang didaftarkan lewat S.onGlobal (paste, klik
