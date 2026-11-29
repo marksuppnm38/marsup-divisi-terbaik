@@ -3408,6 +3408,14 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #lampiran-modal .lp-img { width: 76px; text-align: center !important; }
 #lampiran-modal .lp-img img { display: block; width: 56px; height: 56px; object-fit: contain; margin: 0 auto; }
 #lampiran-modal .lp-img-wait { color: var(--text-muted); font-size: 11px; }
+/* Gambar bisa diklik -> viewer gambar penuh (sama dengan ikon mata di kartu produk). */
+#lampiran-modal .lp-img-btn {
+  display: block; width: 100%; margin: 0; padding: 2px 0; border: 0; border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; cursor: zoom-in;
+  transition: background .12s ease;
+}
+#lampiran-modal .lp-img-btn:hover { background: var(--lb-soft); }
+#lampiran-modal .lp-img-btn:focus-visible { outline: 2px solid var(--lb); outline-offset: 1px; }
 #lampiran-modal .lp-table tfoot td { padding: 11px 8px; border-top: 2px solid var(--lb); font-size: 13px; font-weight: 650; }
 #lampiran-modal .lp-foot-label { text-align: right; color: var(--text-secondary); }
 
