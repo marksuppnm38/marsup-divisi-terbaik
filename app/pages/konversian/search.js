@@ -958,6 +958,7 @@ function renderPagination(totalItems) {
       renderResults(S.lastResults);
       const sc = S.panelBodyCari.querySelector('.pane-scroll');
       if (sc) sc.scrollTop = 0;
+      S.panelBodyCari.closest('.panel-search')?.scrollTo?.({ top: 0 }); // HP: seluruh panel yang digulir (mobile.css), pagination ada di akhir daftar
     });
   });
 }
