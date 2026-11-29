@@ -1227,7 +1227,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
     </div>
     <div id="gambar-body" style="min-width:220px;max-width:70vw;max-height:70vh;display:flex;align-items:center;justify-content:center">
       <div id="gambar-status" style="font-size:13px;color:var(--text-muted);padding:24px 0">Memuat gambar…</div>
-      <img id="gambar-img" src="" alt="Gambar produk" style="display:none;max-width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--border)"/>
+      <img id="gambar-img" src="" alt="Gambar produk" style="display:none;max-width:100%;max-height:70vh;object-fit:contain;border-radius:8px;border:1px solid var(--border)"/>
       <div id="gambar-dropzone" class="dropzone" style="display:none;width:280px">
         <input type="file" id="gambar-file-input" accept="image/*" hidden/>
         <i class="ti ti-cloud-upload dropzone-icon"></i>
@@ -1235,6 +1235,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
         <div class="dropzone-sub">Foto dari WA, HP, atau folder — atau tinggal copy gambar terus paste (Ctrl+V) di sini, langsung diunggah jadi gambar produk ini.</div>
       </div>
     </div>
+    <div id="gambar-meta" class="gambar-meta" hidden></div>
     <button id="gambar-batal-btn" class="modal-ganti-btn" style="display:none;margin-top:10px">← Batal, pakai gambar saat ini</button>
     <div id="gambar-upload-status" class="dropzone-status" style="display:none"></div>
   </div>

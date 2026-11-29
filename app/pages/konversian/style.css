@@ -3416,6 +3416,10 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 }
 #lampiran-modal .lp-img-btn:hover { background: var(--lb-soft); }
 #lampiran-modal .lp-img-btn:focus-visible { outline: 2px solid var(--lb); outline-offset: 1px; }
+/* Viewer gambar produk: baris resolusi di bawah gambar; .low = peringatan resolusi rendah. */
+#gambar-modal .gambar-meta { margin-top: 10px; font-size: 12px; line-height: 1.4; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#gambar-modal .gambar-meta[hidden] { display: none; }
+#gambar-modal .gambar-meta.low { color: var(--warn-text); background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 8px; padding: 6px 10px; }
 #lampiran-modal .lp-table tfoot td { padding: 11px 8px; border-top: 2px solid var(--lb); font-size: 13px; font-weight: 650; }
 #lampiran-modal .lp-foot-label { text-align: right; color: var(--text-secondary); }
 
