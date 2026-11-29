@@ -60,6 +60,51 @@
   #app-root #btn-permintaan .toggle-btn-label { display: none; }
   #app-root #btn-permintaan .toggle-btn-count { position: absolute; top: 2px; right: 2px; }
 
+  /* ══ Rapikan tumpang-tindih + padatnya Permintaan RS (umpan balik uji HP) ══ */
+
+  /* Header: presence jadi titik kecil di sudut tombol [≡] (bukan item ke-4 yang menjepit judul) */
+  #app-root .pw-topbar .rt-live { position: absolute; left: 34px; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 2; pointer-events: none; padding: 0; background: none; border: 0; }
+  /* Pill sesi idle: \"Mulai sesi baru\" -> \"Sesi baru\" (teks asli ditulis realtime.js, jadi diganti lewat CSS) */
+  #app-root #session-indicator.empty #session-indicator-text { font-size: 0; }
+  #app-root #session-indicator.empty #session-indicator-text::after { content: "Sesi baru"; font-size: 13px; }
+  #app-root .pw-topbar .session-indicator { max-width: 46vw; }
+  /* Tombol \"+ Sesi baru\" di Konversi Berjalan sama persis dengan pill di header */
+  #app-root .sesi-new-pill { display: none; }
+
+  /* Kartu sesi (Konversi Berjalan): tombol WhatsApp + hapus tidak lagi menimpa judul / keluar kartu */
+  #app-root .sesi-delete-btn { top: 10px; right: 10px; width: 40px; height: 40px; }
+  #app-root .sesi-wa-btn { top: 10px !important; right: 56px !important; width: 40px !important; height: 40px !important; }
+  #app-root #panel-body-sesi .rc-head,
+  #app-root #panel-body-sesi .rcard-top { padding-right: 100px; }
+
+  /* Strip header Clipboard: identitas sesi + ⋯ + tutup saja (Keluar / Selesaikan Sesi ada di menu ⋯, lihat mobile.js) */
+  #app-root .clip-sesi-exit { display: none; }
+  #app-root .clip-strip-actions .clip-more-menu .clip-more-item { height: var(--tap); min-height: var(--tap); font-size: 14px; gap: 12px; }
+  #app-root .clip-strip-actions .clip-more-menu .clip-more-item i { font-size: 18px; }
+  #app-root .clip-strip-actions .clip-more-menu .clip-sesi-btn { width: 100%; padding: 0 10px; border: 0; background: transparent; justify-content: flex-start; }
+  #app-root #sesi-save-status { display: none; }
+
+  /* Tab Clipboard: segmen berlabel (ikon + angka saja dulu tidak terbaca artinya) */
+  #app-root .clip-tab-row { display: flex; gap: 4px; padding: 6px 12px 0; overflow: visible; }
+  #app-root .clip-tab-row > .clip-tab-btn { flex: 1 1 0; min-width: 0; min-height: var(--tap); justify-content: center; gap: 6px; padding: 0 6px; }
+  #app-root .clip-tab-btn > i { display: none; }
+  #app-root .clip-tab-btn .clip-tab-label { display: inline; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #app-root .clip-tab-btn.active .clip-tab-label { font-weight: 700; }
+
+  /* Ringkasan Kebutuhan RS: satu blok rapat. Status \"Diperbarui\" dibuang (tombol muat ulang tetap ada), + Section jadi ikon */
+  #app-root .kb-head { flex-wrap: wrap; gap: 4px 8px; padding: 8px 12px; }
+  #app-root .kb-refresh-status { display: none; }
+  #app-root .kb-head-btns { margin-left: auto; gap: 4px; }
+  #app-root .kb-add-section-btn { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
+  #app-root .kb-add-section-btn i { font-size: 18px; }
+  #app-root .kb-head-btns .kb-collapse-btn { width: var(--tap); height: var(--tap); }
+  #app-root #clip-stage-label:empty, #app-root .clip-stage-label:empty { display: none; }
+
+  /* Footer Clipboard: petunjuk kecil di tiap langkah dibuang di HP; hanya aksi */
+  #app-root .conv-step-hint { display: none; }
+  #app-root .clip-output-mode-label { font-size: 12px; }
+  #app-root .clip-footer { padding-top: 8px; }
+
   /* ---- Tab lama (2 tombol) digantikan bar bawah 5 tujuan ---- */
   #app-root .mobile-tabs { display: none !important; }
 
