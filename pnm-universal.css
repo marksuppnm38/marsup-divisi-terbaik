@@ -1,4 +1,5 @@
 /* ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
+   2026-11-29: token --glass-*/--r-*/--hdr-h/--dock-h/--ease-lens + primitif .glass (+ fallback) ditambah setelah blok tema (DESIGN.md fase A). Aditif, tampilan lama tidak berubah. — Claude
    2026-08-13: fix .modal-overlay yang dulu didefinisikan 2x (konversian pakai
    .show/solid-bg/z-999/center, crud-produk pakai .open/blur/z-60/top-align) —
    sama-sama nyasar selector .modal-overlay, jadi diam-diam saling menang di
@@ -203,6 +204,42 @@ html[data-theme="dark"]{
   --shadow-lg:0 4px 20px rgba(0,0,0,.4);
 }
 html[data-theme="light"]{ color-scheme: light; }
+
+/* ═══ GLASS (DESIGN.md fase A — aditif, tidak mengubah token lama) ═══
+   Kaca hanya untuk lapisan kontrol (header, dock, sheet). Konten tetap solid.
+   Dipakai dulu oleh konversian/mobile.css (<=640px); di desktop tidak ada yang memakai. */
+:root{
+  --glass-tint:rgba(255,255,255,.72);
+  --glass-tint-2:rgba(255,255,255,.58);
+  --glass-blur:blur(20px) saturate(1.5);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px rgba(255,255,255,.4);
+  --glass-shadow:0 8px 28px rgba(16,24,40,.12),0 1px 2px rgba(16,24,40,.08);
+  --glass-line:rgba(16,24,40,.08);
+  --r-dock:32px;--r-sheet:24px;--r-card:16px;--r-ctrl:12px;--r-pill:999px;
+  --hdr-h:52px;--dock-h:64px;--dock-gap:10px;--tap:44px;
+  --ease-lens:cubic-bezier(.34,1.25,.64,1);
+  --dur-lens:320ms;
+}
+html[data-theme="dark"]{
+  --glass-tint:rgba(28,28,30,.66);
+  --glass-tint-2:rgba(44,44,46,.55);
+  --glass-blur:blur(22px) saturate(1.3);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.05);
+  --glass-shadow:0 10px 30px rgba(0,0,0,.45);
+  --glass-line:rgba(255,255,255,.07);
+}
+.glass{
+  background:var(--glass-tint);
+  -webkit-backdrop-filter:var(--glass-blur);
+          backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-edge),var(--glass-shadow);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .glass{background:var(--surface);box-shadow:0 0 0 1px var(--border),var(--glass-shadow)}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){
+  .glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 /* NOTE: the old @media(prefers-color-scheme:dark) fallback that targeted
    html:not([data-theme])/body:not([data-theme]) has been removed on purpose.
    It was silently overriding explicit data-theme once <html> lacked the
