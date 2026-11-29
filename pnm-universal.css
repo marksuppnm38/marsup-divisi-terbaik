@@ -1,5 +1,5 @@
 /* ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
-   2026-11-29: token --glass-*/--r-*/--hdr-h/--dock-h/--ease-lens + primitif .glass (+ fallback) ditambah setelah blok tema (DESIGN.md fase A). Aditif, tampilan lama tidak berubah. — Claude
+   2026-11-29: token --glass-* , --r-* , --hdr-h , --dock-h , --ease-lens + primitif .glass (+ fallback) ditambah setelah blok tema (DESIGN.md fase A). Aditif, tampilan lama tidak berubah. — Claude
    2026-08-13: fix .modal-overlay yang dulu didefinisikan 2x (konversian pakai
    .show/solid-bg/z-999/center, crud-produk pakai .open/blur/z-60/top-align) —
    sama-sama nyasar selector .modal-overlay, jadi diam-diam saling menang di
