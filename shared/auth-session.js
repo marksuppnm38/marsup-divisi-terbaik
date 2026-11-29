@@ -40,7 +40,13 @@ const PNMAuth = (() => {
   const PERM_COLS_FULL = 'role, is_superuser, boleh_hapus, boleh_hapus_sesi, modul_tersembunyi';
   const PERM_COLS_LEGACY = 'role, is_superuser, boleh_hapus';
 
-  async function loadPerms(email) {
+  // SATU query ke allowed_users untuk dua keperluan sekaligus: whitelist (ada baris atau tidak) dan izin
+  // (isi baris). Dulu auth-gate menembak dua query serial ke tabel yang sama saat boot.
+  //   { ok: true,  row: {...} }  -> terdaftar
+  //   { ok: true,  row: null }   -> query sukses, email TIDAK ada di allowed_users (belum terdaftar)
+  //   { ok: false, row: null }   -> query gagal (jaringan/timeout/RLS): BUKAN bukti email tidak terdaftar
+  // Efek samping: menyetel izin yang dibaca can()/canView()/isAdmin() (row bila ok, selain itu null).
+  async function fetchAkses(email) {
     _perms = null;
     const key = String(email || '').toLowerCase();
     try {
@@ -48,10 +54,20 @@ const PNMAuth = (() => {
       if (error) {
         ({ data, error } = await sb.from('allowed_users').select(PERM_COLS_LEGACY).eq('email', key).maybeSingle());
       }
-      if (error) { console.warn('[PNMAuth.loadPerms] gagal, UI tidak membatasi (DB tetap menegakkan):', error.message); return null; }
+      if (error) { console.warn('[PNMAuth.fetchAkses] gagal:', error.message); return { ok: false, row: null, error }; }
       _perms = data || null;
-    } catch (e) { console.warn('[PNMAuth.loadPerms]', e); }
-    return _perms;
+      return { ok: true, row: _perms };
+    } catch (e) {
+      console.warn('[PNMAuth.fetchAkses]', e);
+      return { ok: false, row: null, error: e };
+    }
+  }
+
+  // Kontrak lama dipertahankan (dipakai pengaturan/drawer.js + tes izin): mengembalikan baris izin, atau null
+  // bila gagal ATAU tidak ada baris. Pemanggil yang perlu membedakan keduanya memakai fetchAkses().
+  async function loadPerms(email) {
+    const { row } = await fetchAkses(email);
+    return row;
   }
 
   function can(action) {
@@ -126,7 +142,7 @@ const PNMAuth = (() => {
     return session;
   }
 
-  return { login, logout, getSession, getUser, getAccessToken, onAuthStateChange, requireAuth, loadPerms, can, canView, isAdmin, perms: () => _perms };
+  return { login, logout, getSession, getUser, getAccessToken, onAuthStateChange, requireAuth, loadPerms, fetchAkses, can, canView, isAdmin, perms: () => _perms };
 })();
 
 window.PNMAuth = PNMAuth;

@@ -355,3 +355,70 @@ test('copySources: semua akun selain diri sendiri (tak peka huruf besar/kecil), 
   assert.deepEqual(pr.copySources(rows, 'a@X.id').map((r) => r.email), ['b@x.id', 'c@x.id']);
   assert.deepEqual(pr.copySources([], 'a@x.id'), []);
 });
+
+// ════════════════════════════════════════════════════════════════════════════════════════════
+// PNMAuth.fetchAkses: SATU query untuk whitelist + izin (boot auth). Kode asli lewat vm, supabase palsu.
+// ════════════════════════════════════════════════════════════════════════════════════════════
+// `jawaban` = antrean hasil per panggilan maybeSingle(); `kolom` merekam kolom yang di-select tiap panggilan.
+function muatAuth(jawaban) {
+  const kolom = [];
+  const sb = { from() { const q = { select(c) { kolom.push(c); return q; }, eq() { return q; }, maybeSingle: async () => { const j = jawaban.shift(); if (j instanceof Error) throw j; return j; } }; return q; } };
+  const win = { pnmSupabase: sb, console: { warn() {}, error() {}, log() {} } }; win.window = win;
+  vm.runInNewContext(fs.readFileSync(new URL('shared/auth-session.js', ROOT), 'utf8'), win);
+  return { auth: win.PNMAuth, kolom };
+}
+const ROW = { role: 'staff', is_superuser: false, boleh_hapus: false, boleh_hapus_sesi: false, modul_tersembunyi: ['rekon-meeting'] };
+
+test('fetchAkses: terdaftar -> ok:true + baris, izin ikut terpasang, hanya SATU query', async () => {
+  const { auth, kolom } = muatAuth([{ data: ROW, error: null }]);
+  const r = await auth.fetchAkses('A@X.ID');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.row, ROW);
+  assert.equal(kolom.length, 1);
+  assert.equal(auth.canView('rekon-meeting'), false);
+});
+
+test('fetchAkses: tanpa baris -> ok:true,row:null (belum terdaftar, BEDA dari gagal)', async () => {
+  const { auth } = muatAuth([{ data: null, error: null }]);
+  const r = await auth.fetchAkses('a@x.id'); // objek berasal dari realm vm: bandingkan per-field
+  assert.equal(r.ok, true);
+  assert.equal(r.row, null);
+});
+
+test('fetchAkses: error query (kolom penuh DAN legacy) -> ok:false, row:null, bukan "tidak terdaftar"', async () => {
+  const { auth } = muatAuth([{ data: null, error: { message: 'boom' } }, { data: null, error: { message: 'boom' } }]);
+  const r = await auth.fetchAkses('a@x.id');
+  assert.equal(r.ok, false);
+  assert.equal(r.row, null);
+});
+
+test('fetchAkses: query melempar exception -> ok:false', async () => {
+  const { auth } = muatAuth([new Error('network')]);
+  const r = await auth.fetchAkses('a@x.id');
+  assert.equal(r.ok, false);
+  assert.equal(r.row, null);
+});
+
+test('fetchAkses: kolom penuh gagal lalu fallback legacy berhasil -> ok:true', async () => {
+  const legacy = { role: 'staff', is_superuser: false, boleh_hapus: true };
+  const { auth, kolom } = muatAuth([{ data: null, error: { message: 'kolom belum ada' } }, { data: legacy, error: null }]);
+  const r = await auth.fetchAkses('a@x.id');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.row, legacy);
+  assert.equal(kolom.length, 2);
+  assert.ok(kolom[0].includes('modul_tersembunyi') && !kolom[1].includes('modul_tersembunyi'));
+});
+
+test('loadPerms (kontrak lama) tetap: baris bila ada, null bila tidak ada ATAU gagal', async () => {
+  assert.deepEqual(await muatAuth([{ data: ROW, error: null }]).auth.loadPerms('a@x.id'), ROW);
+  assert.equal(await muatAuth([{ data: null, error: null }]).auth.loadPerms('a@x.id'), null);
+  assert.equal(await muatAuth([new Error('x')]).auth.loadPerms('a@x.id'), null);
+});
+
+test('fetchAkses gagal membersihkan izin lama (tidak ada izin basi yang tertinggal)', async () => {
+  const { auth } = muatAuth([{ data: ROW, error: null }, new Error('x')]);
+  await auth.fetchAkses('a@x.id');
+  assert.equal(auth.canView('rekon-meeting'), false);
+  await auth.fetchAkses('a@x.id');
+  assert.equal(auth.perms(), null);
+});

@@ -166,7 +166,8 @@ const SUPABASE_VENDOR_KEY = 'vendor:supabase-js';
 const SUPABASE_CDN_RE = /(['"])https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2(?:\/dist\/umd\/supabase\.js)?\1/g;
 // theme-init.js: classic <script> sinkron di <head> index.html (tema harus terpasang
 // sebelum paint pertama; CSP melarang inline script) -> ikut di-hash di sini.
-const CLASSIC_SHARED_SCRIPTS = ['supabase-client.js', 'auth-session.js', 'toast.js', 'theme-init.js'];
+// boot-hint.js: sama, sinkron di <head> tepat setelah theme-init.js (data-auth sebelum paint pertama).
+const CLASSIC_SHARED_SCRIPTS = ['supabase-client.js', 'auth-session.js', 'toast.js', 'theme-init.js', 'boot-hint.js'];
 
 // ─── Step 1: hash + copy page-local CSS (loaded via
 // `new URL('./x.css', import.meta.url)`) AND the classic-script-tag

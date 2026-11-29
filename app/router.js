@@ -927,8 +927,8 @@ function stopRouting() {
 // akan langsung masuk) -- yang belum login dapat gate login tanpa download ekstra.
 function prefetchLikelyRoute() {
   try {
-    // Sesi disimpan di COOKIE (shared/supabase-client.js), bukan localStorage -- dulu cek ini selalu gagal.
-    if (!document.cookie.split('; ').some((c) => c.startsWith('pnm_auth_session='))) return;
+    // Satu sumber kebenaran: shared/boot-hint.js (cek cookie sesi, sinkron di <head>) mengisi <html data-auth>.
+    if (document.documentElement.dataset.auth !== 'checking') return;
     let mod = location.pathname.replace(/^\/+|\/+$/g, '').split('/')[0];
     if (!mod) { const last = readLastRoute(); mod = last ? last.split('/')[0] : DEFAULT_ROUTE; }
     if (RETIRED_REDIRECTS[mod]) mod = RETIRED_REDIRECTS[mod];
