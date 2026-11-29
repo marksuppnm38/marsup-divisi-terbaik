@@ -745,7 +745,7 @@ function showConfirmModal({ title = 'Konfirmasi', text = '', okText = 'Ya, Lanju
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
       modal.removeEventListener('click', onOverlay);
-      document.removeEventListener('keydown', onKey);
+      offKey();
       resolve(result);
     }
     function onOk() { cleanup(true); }
@@ -756,7 +756,7 @@ function showConfirmModal({ title = 'Konfirmasi', text = '', okText = 'Ya, Lanju
     okBtn.addEventListener('click', onOk);
     cancelBtn.addEventListener('click', onCancel);
     modal.addEventListener('click', onOverlay);
-    document.addEventListener('keydown', onKey);
+    const offKey = S.onGlobal(document, 'keydown', onKey);
     modal.classList.add('show');
   });
 }
@@ -1212,7 +1212,9 @@ async function muatRevisiKeClipboard(idx, btnEl) {
 // ini jalan, karena baris ini ada di paling akhir eksekusi top-level).
 window.__konvBridge = {
   authUnsub: S.__konvAuthUnsub,
-  heartbeatTimer: S.__konvHeartbeatTimer,
+  // unmount() memanggil bridge.sesiCountCleanup (index.js). Key ini dulu tertinggal bernama heartbeatTimer
+  // (nilainya undefined), jadi channel badge sesi + timer resync 5 menit TIDAK PERNAH dilepas dan menumpuk tiap mount.
+  sesiCountCleanup: S.__konvSesiCountCleanup,
   dismissAcOnOutsideClick: S.__konvDismissAcOnOutsideClick,
   updateOnlineStatus: S.updateOnlineStatus,
   switchTab: S.switchTab,

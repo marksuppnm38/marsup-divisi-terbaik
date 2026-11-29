@@ -221,10 +221,12 @@ S.setClipMoreOpen = setClipMoreOpen;
 if (clipMoreBtn && clipMoreMenu) {
   clipMoreBtn.addEventListener('click', (e) => { e.stopPropagation(); setClipMoreOpen(clipMoreMenu.hidden); });
   clipMoreMenu.addEventListener('click', (e) => { if (e.target.closest('.clip-more-item')) setClipMoreOpen(false); });
-  document.addEventListener('click', (e) => {
+  // Listener document/window lewat S.onGlobal (bukan addEventListener langsung): dilepas di suspend()/unmount()
+  // dan dipasang lagi di resume() (keep-alive router). Dulu dipasang telanjang -> menumpuk tiap mount.
+  S.onGlobal(document, 'click', (e) => {
     if (!clipMoreMenu.hidden && !clipMoreMenu.contains(e.target) && !clipMoreBtn.contains(e.target)) setClipMoreOpen(false);
   });
-  document.addEventListener('keydown', (e) => {
+  S.onGlobal(document, 'keydown', (e) => {
     if (clipMoreMenu.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); setClipMoreOpen(false, true); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -234,8 +236,8 @@ if (clipMoreBtn && clipMoreMenu) {
     const i = items.indexOf(document.activeElement);
     items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   });
-  window.addEventListener('resize', placeClipMore);
-  document.addEventListener('scroll', placeClipMore, true);
+  S.onGlobal(window, 'resize', placeClipMore);
+  S.onGlobal(document, 'scroll', placeClipMore, true);
 }
 const clipStokChip = document.getElementById('clip-stok-chip');
 if (clipStokChip) clipStokChip.addEventListener('click', () => {
@@ -406,8 +408,10 @@ S.sesi.on(({ to, reason }) => {
 S.ensureSesi = ensureSesi;
 syncIdleState();
 
+let addInflight = 0; // POST item yang belum balik (dibaca S.hasPendingSesiWrites)
 async function persistAddItem(item) {
   setSesiSavedStatus('Menyimpan…');
+  addInflight++;
   try {
     const sesiId = await ensureSesi();
     const postedQty = item.qty; // qty yang ikut terkirim di POST ini
@@ -443,6 +447,8 @@ async function persistAddItem(item) {
     setSesiSavedStatus('Tersimpan ✓');
   } catch (err) {
     setSesiSavedStatus('Gagal simpan: ' + err.message, true);
+  } finally {
+    addInflight--;
   }
 }
 S.persistAddItem = persistAddItem;
@@ -569,11 +575,18 @@ let headerSaveTimer = null;
 // pause) — cukup sekali per "sesi ngetik form" ini. Direset begitu ada sesi baru
 // beneran kebentuk di tempat lain (lihat resetChecklistUI()).
 S.headerFieldsSesiDeclined = false;
+// Untuk isDirty() keep-alive (index.js): ada ketikan header yang masih menunggu debounce, atau PATCH-nya masih jalan.
+let headerSavePending = false;
+let headerSaveInflight = 0;
 [S.inpRs, S.inpSales, S.inpMarsup].forEach(inp => {
   inp.addEventListener('input', () => {
     clearTimeout(headerSaveTimer);
     setSesiSavedStatus('Menyimpan…');
+    headerSavePending = true;
     headerSaveTimer = setTimeout(async () => {
+      headerSavePending = false;
+      headerSaveInflight++;
+      try {
       if (!S.currentSesiId) {
         if (S.headerFieldsSesiDeclined) { setSesiSavedStatus(''); return; }
         const ok = await S.showConfirmModal({
@@ -605,9 +618,13 @@ S.headerFieldsSesiDeclined = false;
       } catch (err) {
         setSesiSavedStatus('Gagal simpan: ' + err.message, true);
       }
+      } finally { headerSaveInflight--; }
     }, 700);
   });
 });
+// Ada penulisan ke DB yang BELUM selesai (qty nunggu debounce / PATCH qty jalan / header nunggu debounce / PATCH header jalan)?
+// Dibaca isDirty() Konversian: modul dengan penulisan menggantung tidak boleh dibuang TTL/LRU.
+S.hasPendingSesiWrites = () => qtySaveTimers.size > 0 || qtyInflight.size > 0 || addInflight > 0 || headerSavePending || headerSaveInflight > 0;
 
 // ---- Editing indicator: broadcast 'editing' pas fokus di salah satu field header,
 // biar kolaborator lain liat "lagi diedit siapa" — ini SOFT-locking (cuma sinyal),

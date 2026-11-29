@@ -56,6 +56,16 @@ export function createGlobalBindings() {
         e.terpasang = true;
       });
     },
+    // Lepas SATU pasangan dan lupakan (tidak ikut dipasang lagi oleh sambung()). Dipakai S.onGlobal() Konversian
+    // yang mengembalikan fungsi off(). Pasangan yang tidak ada: tidak ada efek.
+    hapus(target, type, fn) {
+      const i = daftar.findIndex((x) => cocok(x, target, type, fn));
+      if (i < 0) return false;
+      const e = daftar[i];
+      if (e.terpasang) e.target.removeEventListener(e.type, e.fn, e.opsi);
+      daftar.splice(i, 1);
+      return true;
+    },
     buang() {
       daftar.forEach((e) => { if (e.terpasang) e.target.removeEventListener(e.type, e.fn, e.opsi); });
       daftar = [];

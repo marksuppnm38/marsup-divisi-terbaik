@@ -906,7 +906,7 @@ function rvInitTools() {
   rvEl('pr-rv-filldown').addEventListener('click', () => rvFillDown());
   rvEl('pr-rv-clearsel').addEventListener('click', () => { rvClearSel(); rvPaintSummary(); });
   rvEl('pr-rv-checkall').addEventListener('click', () => rvSelectAllVisible());
-  window.addEventListener('resize', () => { if (rvActive()) rvPaintBarOffset(); });
+  S.onGlobal(window, 'resize', () => { if (rvActive()) rvPaintBarOffset(); });
 }
 
 function rvInfoText() {

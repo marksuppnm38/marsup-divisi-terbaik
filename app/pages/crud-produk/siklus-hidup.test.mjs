@@ -110,3 +110,26 @@ test('bindings: opsi capture diteruskan sama saat pasang dan lepas', () => {
   gb.lepas();
   assert.deepEqual(calls.map((c) => [c[0], c[1], c[3]]), [['add', 'keydown', true], ['rm', 'keydown', true]]);
 });
+
+test('bindings: hapus melepas satu pasangan dan sambung sesudahnya tidak memasangnya lagi', () => {
+  const doc = targetPalsu();
+  const f = () => {}, g = () => {};
+  const gb = createGlobalBindings();
+  gb.pasang(doc, 'click', f); gb.pasang(doc, 'click', g);
+  assert.equal(gb.hapus(doc, 'click', f), true);
+  assert.equal(doc.jumlah('click'), 1);
+  gb.lepas(); gb.sambung();
+  assert.equal(doc.jumlah('click'), 1, 'hanya g yang kembali');
+  assert.equal(gb.hapus(doc, 'click', f), false, 'pasangan yang sudah tidak ada: tanpa efek');
+});
+
+test('bindings: hapus pada pasangan yang sedang terlepas (suspend) tidak error', () => {
+  const doc = targetPalsu();
+  const f = () => {};
+  const gb = createGlobalBindings();
+  gb.pasang(doc, 'click', f);
+  gb.lepas();
+  assert.equal(gb.hapus(doc, 'click', f), true);
+  gb.sambung();
+  assert.equal(doc.jumlah('click'), 0);
+});

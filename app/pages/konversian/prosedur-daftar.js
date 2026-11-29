@@ -49,12 +49,15 @@ export function installProsedurDaftar(S) {
   }
 
   const onDocKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } };
-  function tutup() { if (modal) modal.classList.remove('show'); document.removeEventListener('keydown', onDocKey, true); btn.focus(); }
+  // Lewat S.onGlobal (bukan document.addEventListener langsung): dilepas saat modul diparkir, dipasang lagi saat resume.
+  let offDocKey = null;
+  function tutup() { if (modal) modal.classList.remove('show'); if (offDocKey) { offDocKey(); offDocKey = null; } btn.focus(); }
 
   async function buka() {
     if (!modal) build();
     modal.classList.add('show');
-    document.addEventListener('keydown', onDocKey, true);
+    if (offDocKey) offDocKey();
+    offDocKey = S.onGlobal(document, 'keydown', onDocKey, true);
     el.body.innerHTML = '<div class="pd-info"><i class="ti ti-loader-2"></i> Memuat daftar set…</div>';
     el.stats.textContent = '';
     // Modal dipakai ulang: buang sisa pembukaan sebelumnya supaya gagal-muat tidak menampilkan data basi.

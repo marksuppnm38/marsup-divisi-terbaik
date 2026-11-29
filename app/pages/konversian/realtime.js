@@ -113,6 +113,9 @@ function updateRtStatus(state) {
 
 function subscribeToSesiRealtime(sesiId) {
   if (!S.rt || !sesiId) return; // SDK gagal dimuat / gak ada sesi → diam-diam gak aktifin live sync, app tetap jalan manual kayak sebelumnya
+  // Modul lagi diparkir (keep-alive): JANGAN online di sesi itu selagi user ada di modul lain. Kerja async yang telat
+  // (mis. sesi baru selesai dibuat) sampai sini; resume() subscribe sendiri kalau S.currentSesiId ada.
+  if (typeof S.isParked === 'function' && S.isParked()) return;
   unsubscribeFromSesiRealtime(); // jaga-jaga: jangan sampai numpuk channel dari sesi sebelumnya
   S.syncRealtimeAuth(); // pastiin token authenticated kepasang tiap kali (re)subscribe, jangan andelin sekali panggil pas login doang
   updateRtStatus('connecting');
@@ -632,13 +635,14 @@ document.getElementById('rt-feed-toggle').addEventListener('click', (e) => {
   setFeedOpen(wrap.classList.contains('rt-feed-collapsed'));
 });
 // Klik di luar / Esc menutup; resize & scroll (capture, panel punya scroll sendiri) menghitung ulang posisi.
-document.addEventListener('click', (e) => {
+// Lewat S.onGlobal supaya ikut dilepas di suspend()/unmount() dan dipasang lagi di resume() (dulu telanjang -> menumpuk).
+S.onGlobal(document, 'click', (e) => {
   const wrap = document.getElementById('rt-feed-wrap');
   if (wrap && !wrap.classList.contains('rt-feed-collapsed') && !wrap.contains(e.target)) setFeedOpen(false);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFeedOpen(false); });
-window.addEventListener('resize', placeFeedPopover);
-document.addEventListener('scroll', placeFeedPopover, true);
+S.onGlobal(document, 'keydown', (e) => { if (e.key === 'Escape') setFeedOpen(false); });
+S.onGlobal(window, 'resize', placeFeedPopover);
+S.onGlobal(document, 'scroll', placeFeedPopover, true);
 
 // ---- Presence ----
 function handlePresenceSync() {
@@ -860,6 +864,9 @@ function cleanupSesiCountLive() {
   if (sesiCountResyncTimer) { clearInterval(sesiCountResyncTimer); sesiCountResyncTimer = null; }
 }
 S.__konvSesiCountCleanup = cleanupSesiCountLive;
+// Dipanggil resume() (keep-alive): suspend() memutus channel + timer di atas, resume() menghidupkannya lagi.
+// Aman dipanggil berulang: sisa channel/timer lama dibuang dulu supaya tidak dobel.
+S.__konvSesiCountInit = () => { cleanupSesiCountLive(); initSesiCountLive(); };
 
 function updateClipHeaderCompact() {
   const rsRaw = S.inpRs.value.trim();
