@@ -130,7 +130,9 @@ export function bacaKetikan(ketikan) {
   return {
     adaOperator,
     valid,
-    pesan: valid ? '' : 'Tulis minimal satu kata yang dicari — operator -kata hanya bisa dipakai bersama kata lain.',
+    pesan: valid ? '' : (notDisetList.length
+      ? 'Tambahkan kata pencarian atau diset: — mis. bedah -diset:pediatric (SET bedah yang tidak memuat pediatric).'
+      : 'Tulis minimal satu kata yang dicari — operator -kata hanya bisa dipakai bersama kata lain.'),
     json,
     diset: disetList,
     notDiset: notDisetList,

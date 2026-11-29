@@ -117,3 +117,12 @@ test('diset: ketikan lama tidak berubah (diset kosong)', () => {
   assert.deepEqual(r.diset, []);
   assert.deepEqual(r.notDiset, []);
 });
+
+test('-diset: + kata biasa sah; pesan tidak-sah menyebut cara yang benar', () => {
+  const ok = bacaKetikan('bedah -diset:pediatric');
+  assert.equal(ok.valid, true);
+  assert.deepEqual(ok.notDiset, [{ teks: 'pediatric', frasa: false }]);
+  const bad = bacaKetikan('-diset:pediatric');
+  assert.equal(bad.valid, false);
+  assert.match(bad.pesan, /bedah -diset:pediatric/);
+});

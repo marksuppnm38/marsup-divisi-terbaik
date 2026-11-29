@@ -384,7 +384,7 @@ async function runSearch(opts) {
     // Jalur utama = pencarian lama (cepat). Dictionary TIDAK ditunggu: ditambahkan belakangan oleh
     // mergeDictHits() (lihat bawah) — hemat resource & hasil biasa tetap instan.
     // Mode operator: SATU panggilan ke RPC search_produk_operator (kolom hasil sama dengan RPC lama).
-    if (modeOp && op.diset.length) {
+    if (modeOp && (op.diset.length || op.notDiset.length)) {
       // `diset:` = "di SET mana saja produk ini ada?" — jalur sendiri (lihat cari-diset.js). Hasil tetap baris SET
       // dengan kolom yang sama seperti pencarian biasa, jadi seluruh kode di bawah (filter, kartu, paginasi) tidak berubah.
       const r = await cariSetMemuat(op, {

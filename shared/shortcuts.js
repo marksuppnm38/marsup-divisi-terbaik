@@ -20,6 +20,8 @@
 // dipakai script pengecekan.
 // ══════════════════════════════════════════
 
+import { PANDUAN_CARI } from './panduan-operator.js';
+
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '');
 
 // Kombinasi yang sudah dipakai browser. Daftar ini BELUM lengkap dan belum diverifikasi di semua
@@ -238,29 +240,8 @@ export const SHORTCUTS = [
 const PAGE_LABELS = { 'crud-produk': 'Product Manager', konversian: 'Konversian' };
 const GROUP_ORDER = ['Sesi', 'Pindah tab', 'Cari & daftar', 'Aksi', 'Dialog & panel'];
 
-// Bagian tambahan di cheat sheet yang BUKAN pintasan tombol (info cara pakai). Dirender setelah daftar pintasan.
-// rows: [penjelasan, contoh ketikan]; info: kalimat catatan di bawah barisnya.
-const INFO_SECTIONS = {
-  konversian: {
-    group: 'Operator pencarian (Cari Produk)',
-    rows: [
-      ['DAN: semua kata harus ada (spasi)', 'basic mayor'],
-      ['ATAU: salah satu kata ada', 'mayor | laparotomy'],
-      ['KECUALI: tanpa kata ini (- di awal kata)', 'mayor -pediatric'],
-      ['Frasa: kata berurutan persis', '"basic mayor"'],
-      ['Hanya di satu kolom (juga nama:, kode:)', 'spek:metzen'],
-      ['Di SET mana saja produk ini ada (isi set)', 'diset:metzen'],
-      ['SET yang memuat dua produk sekaligus', 'diset:RB-GUN-A diset:RB-GUN-B'],
-      ['SET yang TIDAK memuat produk ini', 'diset:metzen -diset:pediatric']
-    ],
-    info: [
-      'Digabung boleh: basic mayor | laparotomy -pediatric. Tanda | hanya mengikat kata di kiri-kanannya, jadi itu berarti basic DAN (mayor ATAU laparotomy), tanpa pediatric.',
-      'Kata dicocokkan dari awal (lapar menemukan laparotomy); kata 1 huruf diabaikan. Tanda - di tengah kode (RB999-KE921) dan kutip inci (6") aman.',
-      'diset: mencari SET lewat isinya: kode produk persis atau nama (pakai kutip untuk lebih dari satu kata, diset:"mayo straight"). Kata biasa di sampingnya menyaring SET-nya, mis. bedah diset:metzen. Satu syarat memakai maks. 25 produk teratas yang cocok; kalau kena batas, ada catatan di baris jumlah hasil. Label "Memuat ×N" di kartu = jumlah qty produk itu di dalam set.',
-      'Saat operator dipakai, hasilnya ketat; koreksi typo dan Dictionary tidak ikut. Terjemahan pencarian tampil di baris jumlah hasil.'
-    ]
-  }
-};
+// Tab tambahan di cheat sheet yang BUKAN pintasan tombol (panduan cara pakai). Isinya di panduan-operator.js.
+const INFO_SECTIONS = { konversian: PANDUAN_CARI };
 
 const toArray = (v) => (Array.isArray(v) ? v : [v]);
 const byId = (id) => SHORTCUTS.find((s) => s.id === id);
@@ -448,8 +429,23 @@ function ensureSheetStyle() {
 .pnm-sc-plus,.pnm-sc-or{font-size:11.5px;color:var(--text-muted)}
 .pnm-sc-kbd{min-width:22px;padding:1px 6px 0;text-align:center;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text-secondary);font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;line-height:1.6;white-space:nowrap}
 .pnm-sc-info{break-inside:avoid;margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text-muted)}
+.pnm-sc-tabs{display:flex;gap:4px;padding:10px 24px 0;border-bottom:1px solid var(--border)}
+.pnm-sc-tab{appearance:none;border:0;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--text-muted);padding:8px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer}
+.pnm-sc-tab:hover{color:var(--text)}
+.pnm-sc-tab.on{color:var(--text);font-weight:600;border-bottom-color:var(--accent)}
+.pnm-sc-body[hidden],.pnm-sc-guide[hidden],.pnm-sc-note[hidden]{display:none!important}
+.pnm-sc-guide{columns:auto;display:block;padding-top:6px}
+.pnm-sc-guide-intro{margin:12px 0 0;font-size:13px;line-height:1.5;color:var(--text-secondary)}
+.pnm-sc-guide-group{margin:0;padding:20px 0 6px;font-size:12px;font-weight:600;color:var(--text-secondary)}
+.pnm-sc-guide-row{display:grid;grid-template-columns:minmax(150px,38%) 1fr;gap:6px 18px;align-items:start;padding:9px 0;border-top:1px solid var(--border)}
+.pnm-sc-guide-row:first-of-type{border-top:0}
+.pnm-sc-guide-ketik{justify-self:start;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:3px 8px}
+.pnm-sc-guide-arti{font-size:13px;line-height:1.5;color:var(--text)}
+.pnm-sc-guide-hasil{margin-top:4px;font-size:12px;line-height:1.5;color:var(--text-muted)}
+.pnm-sc-guide-tips{margin:0;padding:0 0 8px 18px;font-size:12px;line-height:1.6;color:var(--text-muted)}
+.pnm-sc-guide-tips li{margin-top:4px}
 .pnm-sc-note{margin:0;padding:12px 24px 16px;border-top:1px solid var(--border);font-size:12px;line-height:1.5;color:var(--text-muted)}
-@media (max-width:520px){.pnm-sc-card .modal-head{padding:16px 16px 12px}.pnm-sc-body{padding:0 16px 8px}.pnm-sc-note{padding:12px 16px 14px}.pnm-sc-row{flex-direction:column;align-items:flex-start;gap:4px}.pnm-sc-keys{justify-content:flex-start;max-width:none}}
+@media (max-width:520px){.pnm-sc-tabs{padding:8px 16px 0}.pnm-sc-guide-row{grid-template-columns:1fr}.pnm-sc-card .modal-head{padding:16px 16px 12px}.pnm-sc-body{padding:0 16px 8px}.pnm-sc-note{padding:12px 16px 14px}.pnm-sc-row{flex-direction:column;align-items:flex-start;gap:4px}.pnm-sc-keys{justify-content:flex-start;max-width:none}}
 `;
   document.head.appendChild(st);
 }
@@ -524,21 +520,66 @@ export function toggleCheatSheet(page) {
       body.append(row);
     }
   }
-  const extra = INFO_SECTIONS[page];
-  if (extra) {
-    body.append(el('div', 'pnm-sc-group', extra.group));
-    for (const [desc, contoh] of extra.rows) {
-      const row = el('div', 'pnm-sc-row');
-      row.append(el('span', null, desc));
-      const keys = el('span', 'pnm-sc-keys');
-      keys.append(el('kbd', 'pnm-sc-kbd', contoh));
-      row.append(keys);
-      body.append(row);
+  // Tab "Cara mencari" (kalau halaman punya panduan): daftar pintasan dan panduan berbagi satu dialog.
+  const panduan = INFO_SECTIONS[page];
+  let guide = null;
+  let tabs = null;
+  if (panduan) {
+    guide = el('div', 'pnm-sc-body pnm-sc-guide');
+    guide.hidden = true;
+    guide.append(el('p', 'pnm-sc-guide-intro', panduan.intro));
+    for (const g of panduan.groups) {
+      guide.append(el('div', 'pnm-sc-guide-group', g.judul));
+      for (const r of g.rows) {
+        const row = el('div', 'pnm-sc-guide-row');
+        row.append(el('kbd', 'pnm-sc-kbd pnm-sc-guide-ketik', r.ketik));
+        const teks = el('div', 'pnm-sc-guide-teks');
+        teks.append(el('div', 'pnm-sc-guide-arti', r.arti));
+        if (r.jawab && r.jawab.length) {
+          const n = r.jawab.length;
+          const tampil = r.jawab.slice(0, 3).join(' · ') + (n > 3 ? ` · +${n - 3} lagi` : '');
+          teks.append(el('div', 'pnm-sc-guide-hasil', `Contoh hasil (${n}): ${tampil}`));
+        }
+        row.append(teks);
+        guide.append(row);
+      }
     }
-    for (const kalimat of extra.info) body.append(el('p', 'pnm-sc-info', kalimat));
+    guide.append(el('div', 'pnm-sc-guide-group', 'Catatan'));
+    const ul = el('ul', 'pnm-sc-guide-tips');
+    for (const t of panduan.tips) ul.append(el('li', null, t));
+    guide.append(ul);
+
+    tabs = el('div', 'pnm-sc-tabs');
+    tabs.setAttribute('role', 'tablist');
+    const mkTab = (label) => {
+      const b = el('button', 'pnm-sc-tab', label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      return b;
+    };
+    const tabKeys = mkTab('Pintasan keyboard');
+    const tabGuide = mkTab(panduan.tab);
+    const pilih = (tampilPanduan) => {
+      body.hidden = tampilPanduan;
+      guide.hidden = !tampilPanduan;
+      tabKeys.classList.toggle('on', !tampilPanduan);
+      tabGuide.classList.toggle('on', tampilPanduan);
+      tabKeys.setAttribute('aria-selected', String(!tampilPanduan));
+      tabGuide.setAttribute('aria-selected', String(tampilPanduan));
+      title.textContent = tampilPanduan ? panduan.judul : 'Pintasan keyboard';
+      noteEl.hidden = tampilPanduan;
+    };
+    tabKeys.addEventListener('click', () => pilih(false));
+    tabGuide.addEventListener('click', () => pilih(true));
+    tabs.append(tabKeys, tabGuide);
+    guide.pilih = pilih;
   }
+  if (tabs) card.append(tabs);
   card.append(body);
-  card.append(el('p', 'pnm-sc-note', 'Tombol tunggal (j, k, 1–7, dst.) tidak jalan saat kamu mengetik di kolom input; kombinasi Alt+Shift jalan di mana saja. Tekan ? atau Esc untuk menutup.'));
+  if (guide) card.append(guide);
+  const noteEl = el('p', 'pnm-sc-note', 'Tombol tunggal (j, k, 1–7, dst.) tidak jalan saat kamu mengetik di kolom input; kombinasi Alt+Shift jalan di mana saja. Tekan ? atau Esc untuk menutup.');
+  card.append(noteEl);
+  if (guide) guide.pilih(false);
 
   overlay.append(card);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeCheatSheet(); });

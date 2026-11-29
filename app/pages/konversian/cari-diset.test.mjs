@@ -132,3 +132,52 @@ test('gabungSet murni: irisan lalu pengurangan', () => {
   assert.deepEqual([...gabungSet([mk(1, 2, 3), mk(2, 3, 4)], [mk(3)]).keys()], [2]);
   assert.deepEqual([...gabungSet([], []).keys()], []);
 });
+
+// ── tanpa diset: positif: "SET yang TIDAK memuat produk ini" ──
+test('kata biasa + -diset: -> semua SET yang cocok kata itu, dikurangi yang memuat produk', async () => {
+  const { rpc, rest } = dbPalsu();
+  const r = await cariSetMemuat({ diset: [], notDiset: [{ teks: 'RB-PEN-C' }], json: { must: [[{ w: 'bedah' }]], not: [] } }, { rpc, rest });
+  assert.equal(r.error, null);
+  assert.deepEqual(kodeHasil(r), ['SET-1']); // SET-2 (bedah anak) memuat pinset pediatric -> dibuang
+});
+
+test('-diset: tanpa produk yang cocok -> tidak ada yang dibuang + catatan', async () => {
+  const { rpc, rest } = dbPalsu();
+  const r = await cariSetMemuat({ diset: [], notDiset: [{ teks: 'tidak-ada-produk-ini' }], json: { must: [[{ w: 'bedah' }]], not: [] } }, { rpc, rest });
+  assert.deepEqual(kodeHasil(r).sort(), ['SET-1', 'SET-2']);
+  assert.match(r.catatan.join(' '), /tidak ada set yang dibuang/);
+});
+
+test('-diset: tidak mengubah baris hasil (tanpa label _diset)', async () => {
+  const { rpc, rest } = dbPalsu();
+  const r = await cariSetMemuat({ diset: [], notDiset: [{ teks: 'RB-PEN-C' }], json: { must: [[{ w: 'bedah' }]], not: [] } }, { rpc, rest });
+  assert.equal(r.data[0]._diset, undefined);
+});
+
+test('kode lengkap yang kebetulan awalan kode lain: hanya yang persis dipakai', async () => {
+  const produk = [
+    { id: 1, kode_produk: 'X-A-1', kode_asli: null, nama_produk: 'ITEM SATU', tipe: 'INSTRUMENT' },
+    { id: 2, kode_produk: 'X-A-10', kode_asli: null, nama_produk: 'ITEM SEPULUH', tipe: 'INSTRUMENT' },
+    { id: 20, kode_produk: 'SET-A', nama_produk: 'SET A', tipe: 'SET' },
+    { id: 21, kode_produk: 'SET-B', nama_produk: 'SET B', tipe: 'SET' }
+  ];
+  const links = [{ set_id: 20, produk_id: 1, qty: 1 }, { set_id: 21, produk_id: 2, qty: 1 }];
+  const rpc = async (fn, params) => {
+    const { must } = params.p_query;
+    // pencocokan awalan seperti database: "x-a-1" juga cocok dengan X-A-10
+    const cocok = produk.filter(p => (!params.p_tipe || p.tipe === params.p_tipe) &&
+      must.every(k => k.some(u => p.kode_produk.toLowerCase().startsWith(u.w.toLowerCase()) || p.nama_produk.toLowerCase().includes(u.w.toLowerCase()))));
+    return { data: cocok, error: null };
+  };
+  const rest = async (path) => {
+    const [tabel, qs] = path.split('?');
+    const daftar = (k) => { const m = new RegExp(`${k}=in\\.\\((.*?)\\)(&|$)`).exec(qs); return m ? m[1].split(',').map(v => v.replace(/"/g, '')) : []; };
+    if (tabel === 'produk' && qs.startsWith('kode_produk=in')) return produk.filter(p => daftar('kode_produk').includes(p.kode_produk)).map(({ id, kode_produk }) => ({ id, kode_produk }));
+    if (tabel === 'produk' && qs.startsWith('id=in')) return produk.filter(p => daftar('id').includes(String(p.id))).map(({ id, kode_produk }) => ({ id, kode_produk }));
+    return links.filter(l => daftar('produk_id').includes(String(l.produk_id)));
+  };
+  const persis = await cariSetMemuat({ diset: [{ teks: 'X-A-1' }], notDiset: [], json: { must: [], not: [] } }, { rpc, rest });
+  assert.deepEqual(persis.data.map(r => r.kode_produk), ['SET-A']); // SET-B (isi X-A-10) tidak ikut
+  const sebagian = await cariSetMemuat({ diset: [{ teks: 'X-A' }], notDiset: [], json: { must: [], not: [] } }, { rpc, rest });
+  assert.deepEqual(sebagian.data.map(r => r.kode_produk).sort(), ['SET-A', 'SET-B']); // bukan kode persis -> awalan tetap jalan
+});
