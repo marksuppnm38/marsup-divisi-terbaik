@@ -336,6 +336,20 @@ html[data-theme="light"] td{
 .pr-field label{display:block;font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}
 .pr-field input[type="email"],.pr-field input[type="password"]{width:100%;height:32px;padding:0 10px;font-size:13px;font-family:inherit;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);outline:none}
 
+/* BOOT STATE (<html data-auth>, diisi shared/boot-hint.js lalu shared/auth-gate.js):
+     checking = ada cookie sesi, belum diverifikasi -> splash netral, login form disembunyikan
+     guest    = pasti belum login                    -> login gate
+     ready    = sesi terverifikasi + whitelist lolos -> aplikasi
+   Tanpa atribut (script hint gagal dimuat) tidak ada aturan di sini yang cocok = perilaku lama. */
+html[data-auth="checking"] #pw-gate{display:none !important}
+html[data-auth="checking"] body::before,
+html[data-auth="checking"] body::after{content:"";position:fixed;inset:0;pointer-events:none}
+html[data-auth="checking"] body::before{background:var(--bg);z-index:1001}
+html[data-auth="checking"] body::after{z-index:1002;background:url(/assets/logo-mark-pnm-sidebar.png) center / 118px 44px no-repeat;animation:pwSplashPulse 1.6s ease-in-out infinite}
+html[data-auth="checking"][data-theme="dark"] body::after{background-image:url(/assets/logo-mark-pnm-sidebar-dark.png)}
+@keyframes pwSplashPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){html[data-auth="checking"] body::after{animation:none;opacity:1}}
+
 /* NOTE: a duplicate `header{}` rule (padding:10px 16px + a second set of
    .logo/.logo-text/.logo-sub/.header-right/.toggle-btn/.last-update decls)
    used to live here. It was fully shadowed by the header rule further down

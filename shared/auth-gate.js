@@ -33,7 +33,10 @@ function loadScript(src) {
     const s = document.createElement('script');
     s.src = src;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Gagal memuat ' + src));
+    s.onerror = () => {
+      s.remove(); // tag gagal dibuang: kalau tidak, percobaan ulang menganggapnya "sudah termuat"
+      reject(new Error('Gagal memuat ' + src));
+    };
     document.head.appendChild(s);
   });
 }
@@ -43,6 +46,7 @@ function ensureVendorScripts() {
   if (window.PNMAuth && window.pnmSupabase) return Promise.resolve();
   if (!vendorReady) {
     vendorReady = VENDOR_CHAIN.reduce((p, src) => p.then(() => loadScript(src)), Promise.resolve());
+    vendorReady.catch(() => { vendorReady = null; }); // kegagalan tidak di-cache: "Coba lagi" harus bisa memuat ulang
   }
   return vendorReady;
 }
@@ -50,7 +54,10 @@ function ensureVendorScripts() {
 let turnstileReady = null;
 function ensureTurnstileScript() {
   if (window.turnstile) return Promise.resolve();
-  if (!turnstileReady) turnstileReady = loadScript(TURNSTILE_SCRIPT_SRC);
+  if (!turnstileReady) {
+    turnstileReady = loadScript(TURNSTILE_SCRIPT_SRC);
+    turnstileReady.catch(() => { turnstileReady = null; });
+  }
   return turnstileReady;
 }
 
@@ -119,6 +126,9 @@ html[data-theme="dark"] #pw-gate .pwg-logo-dark{display:block}
 #pw-gate .pwg-btn:active:not(:disabled){transform:translateY(1px)}
 #pw-gate .pwg-btn:disabled{background:var(--border-strong);color:var(--text-muted);cursor:not-allowed}
 #pw-gate .pwg-status{min-height:20px;margin:12px 0 0;font-size:13px;line-height:1.45;text-align:left;color:var(--text-muted)}
+#pw-gate .pwg-retry{margin-top:10px;background:transparent;color:var(--text);border:1px solid var(--border-strong)}
+#pw-gate .pwg-retry:hover:not(:disabled){background:var(--surface-2)}
+#pw-gate .pwg-retry[hidden]{display:none}
 #pw-gate .pwg-help{margin:22px 0 0;padding-top:18px;border-top:1px solid var(--border);font-size:13px;color:var(--text-muted)}
 #pw-gate .pwg-s{fill:none;stroke:var(--g-steel);stroke-linecap:round;stroke-linejoin:round}
 #pw-gate .pwg-hi{fill:none;stroke:var(--g-steel-hi);stroke-linecap:round;opacity:.85}
@@ -208,6 +218,7 @@ const GATE_MARKUP = `
         <div id="pw-gate-turnstile"></div>
         <button id="pw-gate-login-btn" class="pwg-btn">Masuk</button>
         <div id="pw-gate-status" class="pwg-status" role="status" aria-live="polite"></div>
+        <button type="button" id="pw-gate-retry" class="pwg-btn pwg-retry" hidden>Coba lagi</button>
         <p class="pwg-help">Belum bisa masuk? Minta admin menambahkan emailmu.</p>
       </div>
     </main>
@@ -218,6 +229,38 @@ let gateEl = null;
 let authedUserId = null; // guard: cegah onReady() kepanggil dobel buat sesi user yang sama
                           // (SDK bisa nembak INITIAL_SESSION lalu SIGNED_IN buat sesi sama)
 
+// ── STATE BOOT (<html data-auth>) ──
+// checking = ada cookie sesi tapi belum diverifikasi (splash, gate login DISEMBUNYIKAN lewat CSS)
+// guest    = pasti belum login / verifikasi gagal (gate login tampil)
+// ready    = terverifikasi + whitelist lolos (aplikasi)
+// Nilai awalnya diisi shared/boot-hint.js (sinkron di <head>); file ini hanya memindahkannya.
+// Aturan: SEMUA jalur gagal harus berakhir di showGate() -> 'guest', tidak boleh splash tanpa akhir.
+const CHECK_TIMEOUT_MS = 8000;
+function authState() { return document.documentElement.dataset.auth; }
+function setAuthState(state) { document.documentElement.dataset.auth = state; }
+function perfMark(name) { try { performance.mark(name); } catch (_) { /* abaikan */ } }
+
+let watchdogTimer = null;
+let retryAction = null;       // dijalankan tombol "Coba lagi" / "Muat ulang"
+let afterShow = null;         // diisi initAuthGate: sinkronkan Turnstile setiap gate ditampilkan
+let startWatchdog = () => {}; // diganti initAuthGate (butuh closure retry)
+function clearWatchdog() {
+  if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+}
+
+function showRetry(label, action) {
+  const btn = document.getElementById('pw-gate-retry');
+  if (!btn) return;
+  retryAction = action;
+  btn.textContent = label;
+  btn.hidden = false;
+}
+function hideRetry() {
+  const btn = document.getElementById('pw-gate-retry');
+  if (btn) btn.hidden = true;
+  retryAction = null;
+}
+
 function setStatus(text, isError) {
   const el = document.getElementById('pw-gate-status');
   if (!el) return;
@@ -226,6 +269,11 @@ function setStatus(text, isError) {
 }
 
 function showGate(message) {
+  // 'guest' diset DULU, sebelum gate disentuh: CSS menyembunyikan #pw-gate selama 'checking'.
+  setAuthState('guest');
+  clearWatchdog();
+  hideRetry(); // pemanggil yang butuh tombol memanggil showRetry() SESUDAH showGate()
+  const reattach = !!gateEl && !gateEl.isConnected;
   if (gateEl) {
     // Gate dilepas total dari DOM (bukan cuma display:none) tiap kali
     // hideGate() dipanggil -- lihat catatan di hideGate() kenapa. Begitu
@@ -243,6 +291,7 @@ function showGate(message) {
   ensureGateStyles();
   authedUserId = null;
   if (message) setStatus(message, true);
+  if (afterShow) afterShow(reattach);
 }
 
 // FIX (laporan user: textbox biasa kayak search box munculin saran
@@ -256,6 +305,10 @@ function showGate(message) {
 // dicopot BENERAN dari DOM, bukan cuma disembunyikan -- baru ditempel
 // lagi kalau showGate() dipanggil ulang (misal habis logout).
 function hideGate() {
+  clearWatchdog();
+  hideRetry();
+  setAuthState('ready');
+  perfMark('pw-gate-hidden');
   setStatus(''); // clear status DULU, selagi #pw-gate-status masih ada di DOM
   // SECURITY: password yang tadi diketik masih nempel di properti .value
   // node <input> ini walau udah gak keliatan (display:none, lalu di-
@@ -283,50 +336,108 @@ function hideGate() {
  * passes again.
  */
 export async function initAuthGate({ onReady, onLoggedOut }) {
+  perfMark('pw-boot-start');
   gateEl = document.getElementById('pw-gate');
   if (!gateEl) {
     const wrap = document.createElement('div');
     wrap.innerHTML = GATE_MARKUP;
     gateEl = wrap.firstElementChild;
-    document.body.appendChild(gateEl);
+    document.body.appendChild(gateEl); // selama data-auth="checking" CSS menyembunyikannya
   }
-
-  await Promise.all([ensureGateStyles(), ensureVendorScripts(), ensureTurnstileScript()]);
 
   const emailInput = document.getElementById('pw-gate-email');
   const passwordInput = document.getElementById('pw-gate-password');
   const loginBtn = document.getElementById('pw-gate-login-btn');
   const turnstileEl = document.getElementById('pw-gate-turnstile');
+  const retryBtn = document.getElementById('pw-gate-retry');
+  if (retryBtn) retryBtn.addEventListener('click', () => { if (retryAction) retryAction(); });
 
-  // Token Turnstile sekali-pakai: begitu satu attemptLogin() konsumsi
-  // token ini (berhasil ATAU gagal), widget WAJIB di-reset biar dapat
-  // token baru buat percobaan berikutnya -- kalau enggak, login kedua
-  // akan selalu ditolak Supabase ("captcha check failed") walau
-  // password-nya sendiri sudah benar.
+  // ── Turnstile LAZY: hanya dimuat + dirender saat gate benar-benar ditampilkan (showGate -> afterShow).
+  // User yang sudah login tidak mengunduh challenges.cloudflare.com saat boot. Token sekali-pakai: begitu
+  // satu attemptLogin() mengonsumsinya (berhasil ATAU gagal), widget WAJIB di-reset biar dapat token baru --
+  // kalau tidak, login kedua selalu ditolak Supabase ("captcha check failed") walau password benar.
   let turnstileToken = null;
   let turnstileWidgetId = null;
+  let turnstileLoading = false;
   function renderTurnstile() {
-    if (!turnstileEl || !window.turnstile) return;
-    turnstileWidgetId = window.turnstile.render(turnstileEl, {
-      sitekey: TURNSTILE_SITE_KEY,
-      size: 'flexible', // lebar mengikuti kartu (bukan 300px tetap)
-      callback: (token) => { turnstileToken = token; },
-      'expired-callback': () => { turnstileToken = null; },
-      'error-callback': () => { turnstileToken = null; },
-    });
+    if (!turnstileEl || turnstileWidgetId != null || turnstileLoading) return;
+    turnstileLoading = true;
+    ensureTurnstileScript().then(() => {
+      if (!window.turnstile || turnstileWidgetId != null) return;
+      turnstileWidgetId = window.turnstile.render(turnstileEl, {
+        sitekey: TURNSTILE_SITE_KEY,
+        size: 'flexible', // lebar mengikuti kartu (bukan 300px tetap)
+        callback: (token) => { turnstileToken = token; },
+        'expired-callback': () => { turnstileToken = null; },
+        'error-callback': () => { turnstileToken = null; },
+      });
+    }).catch(() => {
+      setStatus('Verifikasi keamanan gagal dimuat. Periksa koneksi, lalu coba masuk lagi atau muat ulang halaman.', true);
+    }).finally(() => { turnstileLoading = false; });
   }
   function resetTurnstile() {
     turnstileToken = null;
     if (window.turnstile && turnstileWidgetId != null) window.turnstile.reset(turnstileWidgetId);
   }
-  renderTurnstile();
+  // Idempoten: render sekali; gate yang ditempel ulang (login lagi setelah logout) cukup di-reset.
+  afterShow = (reattach) => {
+    if (turnstileWidgetId == null) renderTurnstile();
+    else if (reattach) { try { resetTurnstile(); } catch (_) { turnstileToken = null; } }
+  };
+
+  const bootState = authState();
+  // Tanpa cookie sesi gate tampil seketika dan PASTI dipakai: unduh script Turnstile paralel dengan vendor.
+  if (bootState !== 'checking') ensureTurnstileScript().catch(() => {});
+
+  let hasBeenReady = false;
+  let checkingUserId = null; // guard: pengecekan akses untuk user ini sedang berjalan
+
+  // Pengecekan ulang untuk sesi yang SAMA (event auth tidak menembak lagi sendiri setelah query gagal).
+  async function retryBoot() {
+    setStatus('');
+    hideRetry();
+    if (!(window.PNMAuth && window.pnmSupabase)) { location.reload(); return; }
+    setAuthState('checking'); // splash lagi selama mengecek; watchdog menjamin kembali ke gate
+    startWatchdog();
+    let session = null;
+    try { session = await window.PNMAuth.getSession(); } catch (_) { session = null; }
+    if (!session) { showGate('Sesi tidak ditemukan. Silakan masuk lagi.'); return; }
+    await checkWhitelistAndProceed(session);
+  }
+  startWatchdog = () => {
+    clearWatchdog();
+    if (authState() !== 'checking') return;
+    watchdogTimer = setTimeout(() => {
+      watchdogTimer = null;
+      if (authState() !== 'checking') return;
+      showGate('Memeriksa sesi terlalu lama. Periksa koneksi, lalu coba lagi.');
+      showRetry('Coba lagi', retryBoot);
+    }, CHECK_TIMEOUT_MS);
+  };
+  startWatchdog();
+
+  // Gate login hanya dipakai kalau semua komponen termuat. Kalau CDN/skrip gagal, jangan splash abadi:
+  // tampilkan gate + pesan, tombol Masuk dinonaktifkan, dan beri jalan keluar (muat ulang).
+  try {
+    await Promise.all([ensureGateStyles(), ensureVendorScripts()]);
+  } catch (err) {
+    console.error('[auth-gate] komponen login gagal dimuat:', err);
+    showGate('Gagal memuat komponen login. Periksa koneksi lalu muat ulang.');
+    if (loginBtn) loginBtn.disabled = true;
+    showRetry('Muat ulang', () => location.reload());
+    return;
+  }
 
   async function attemptLogin() {
     const email = (emailInput.value || '').trim().toLowerCase();
     const password = passwordInput.value || '';
     if (!email || !email.includes('@')) { setStatus('Masukkan email yang valid dulu ya.', true); return; }
     if (!password) { setStatus('Masukkan password.', true); return; }
-    if (!turnstileToken) { setStatus('Tunggu verifikasi keamanan selesai dulu ya (beberapa detik).', true); return; }
+    if (!turnstileToken) {
+      renderTurnstile(); // no-op kalau widget sudah ada; mencoba lagi kalau script sebelumnya gagal dimuat
+      setStatus('Tunggu verifikasi keamanan selesai dulu ya (beberapa detik).', true);
+      return;
+    }
     loginBtn.disabled = true;
     loginBtn.textContent = 'Memproses...';
     try {
@@ -361,30 +472,41 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
     peekBtn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
   });
 
-  let hasBeenReady = false;
+  // Tanpa cookie: gate sudah terlihat sejak awal, render Turnstile sekarang (jangan menunggu INITIAL_SESSION).
+  if (bootState !== 'checking') renderTurnstile();
 
   async function checkWhitelistAndProceed(session) {
-    if (authedUserId === session.user.id) return; // guard dobel-fire
-    const email = session.user.email.toLowerCase();
-    const sb = window.pnmSupabase;
-    const { data, error } = await sb.from('allowed_users').select('email').eq('email', email).maybeSingle();
-    if (error) {
-      // Query gagal (network/timeout) -- BUKAN bukti email nggak terdaftar.
-      // Jangan sign-out paksa, biarkan user coba lagi.
-      setStatus('Gagal cek akses (koneksi bermasalah), coba lagi: ' + error.message, true);
-      return;
+    const uid = session.user.id;
+    if (authedUserId === uid || checkingUserId === uid) return; // guard dobel-fire (INITIAL_SESSION lalu SIGNED_IN)
+    checkingUserId = uid;
+    try {
+      const email = (session.user.email || '').toLowerCase();
+      // SATU query ke allowed_users: whitelist + izin per-akun (dimuat SEBELUM modul mana pun di-mount).
+      const { ok, row, error } = await window.PNMAuth.fetchAkses(email);
+      if (!ok) {
+        // Query gagal (network/timeout) -- BUKAN bukti email nggak terdaftar. Jangan sign-out paksa, dan
+        // JANGAN dianggap lolos: tampilkan gate + jalan keluar "Coba lagi" untuk sesi yang sama.
+        showGate('Gagal cek akses (koneksi bermasalah)' + (error && error.message ? ': ' + error.message : '') + '.');
+        showRetry('Coba lagi', retryBoot);
+        return;
+      }
+      if (!row) {
+        await window.PNMAuth.logout();
+        showGate('Email ' + email + ' belum terdaftar sebagai tim. Hubungi admin.');
+        return;
+      }
+      authedUserId = uid;
+      hasBeenReady = true;
+      document.body.classList.toggle('no-delete', !window.PNMAuth.can('hapus'));
+      hideGate();
+      onReady(session);
+    } catch (err) {
+      console.error('[auth-gate] cek akses error:', err);
+      showGate('Gagal cek akses. Periksa koneksi, lalu coba lagi.');
+      showRetry('Coba lagi', retryBoot);
+    } finally {
+      checkingUserId = null;
     }
-    if (!data) {
-      await window.PNMAuth.logout();
-      setStatus('Email ' + email + ' belum terdaftar sebagai tim. Hubungi admin.', true);
-      return;
-    }
-    authedUserId = session.user.id;
-    hasBeenReady = true;
-    await window.PNMAuth.loadPerms(email); // izin per-akun, dimuat SEBELUM modul mana pun di-mount
-    document.body.classList.toggle('no-delete', !window.PNMAuth.can('hapus'));
-    hideGate();
-    onReady(session);
   }
 
   const AUTH_EVENTS_YANG_MEMICU_GATE = new Set(['SIGNED_IN', 'INITIAL_SESSION']);
@@ -392,6 +514,7 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
     if (session && AUTH_EVENTS_YANG_MEMICU_GATE.has(event)) {
       checkWhitelistAndProceed(session);
     } else if (!session) {
+      // Termasuk INITIAL_SESSION null (cookie ada tapi sesi sudah tidak valid): splash -> gate login.
       const wasReady = hasBeenReady;
       hasBeenReady = false;
       showGate();
