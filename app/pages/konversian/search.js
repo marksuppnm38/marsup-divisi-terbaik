@@ -351,6 +351,7 @@ async function cariKoreksi(q) {
 async function runSearch(opts) {
   const qInput = S.searchInput.value.trim();
   if (!qInput) { S.corrected = null; reset(); return; }
+  persistCari(); // F5-safe: ketikan + filter terakhir disimpan (lihat cari-state.js)
   // q = kata yang benar-benar dicari. Biasanya = ketikan; kalau tadi sudah dikoreksi otomatis, tetap pakai koreksinya
   // (mis. toggle "Tampilkan belum firm" memanggil runSearch({reuse:true})).
   let q = qInput;
@@ -667,6 +668,7 @@ function renderResults(data) {
   const totalPages = Math.max(1, Math.ceil(data.length / S.RESULTS_PER_PAGE));
   if (S.currentPage > totalPages) S.currentPage = totalPages;
   if (S.currentPage < 1) S.currentPage = 1;
+  persistCari(); // halaman / urutan / Ready / Pagu / Swasta berubah -> semuanya lewat sini
   const start = (S.currentPage - 1) * S.RESULTS_PER_PAGE;
   const pageData = data.slice(start, start + S.RESULTS_PER_PAGE);
   const tahunIni = new Date().getFullYear();
@@ -985,6 +987,7 @@ function renderPagination(totalItems) {
 // RESET
 function reset() {
   searchSeq++;
+  if (!restoringCari && S.cariState) S.cariState.clear(); // kotak cari sengaja dikosongkan = tidak ada yang perlu dihidupkan lagi
   S.resultsEl.innerHTML = '';
   S.paginationEl.innerHTML = '';
   S.paginationEl.classList.add('hidden');
@@ -1088,6 +1091,57 @@ S.searchInput.addEventListener('keydown', e => {
     else { S.acBox.style.display='none'; runSearch(); }
   }
 });
+
+// ---- TAHAN REFRESH (F5) ----
+// Yang disimpan cuma INPUT pencarian (ketikan, filter, urutan, halaman), di sessionStorage tab ini lewat
+// S.cariState (cari-state.js, dites). Hasilnya TIDAK disimpan: restoreCari() menjalankan runSearch() biasa, jadi
+// stok/harga segar dan RLS tetap penjaga. Address bar tidak berubah (tidak ada ?q=). "Belum firm" sengaja tidak
+// ikut disimpan: aturannya memang selalu disembunyikan lagi untuk pencarian baru.
+let restoringCari = false;
+function persistCari() {
+  if (restoringCari || !S.cariState) return;
+  S.cariState.write({
+    q: S.searchInput.value, tipe: S.selectedTipe, akd: !!S.onlyAkd, verif: !!S.onlyVerified, link: !!S.onlyLink,
+    ready: !!S.onlyReady, swasta: !!S.modeSwasta, brand: S.selectedBrand, urut: S.sortMode, pagu: S.pagu, hal: S.currentPage
+  });
+}
+// Dipanggil index.js (restoreSesiIfAny) sesudah auth siap. true kalau ada pencarian yang dihidupkan.
+S.restoreCari = async function restoreCari() {
+  if (!S.cariState || S.searchInput.value.trim()) return false; // belum login / user sudah mengetik duluan
+  const st = S.cariState.read();
+  if (!st) return false;
+  restoringCari = true;
+  try {
+    const nyala = (el, on) => { if (!el) return; el.classList.toggle('on', on); if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(on)); };
+    S.searchInput.value = st.q;
+    S.clearBtn.style.display = 'block';
+    S.selectedTipe = st.tipe;
+    S.tipeBtns.forEach(b => b.classList.toggle('on', b.dataset.tipe === S.selectedTipe));
+    S.onlyAkd = st.akd;         nyala(S.takd, st.akd);
+    S.onlyVerified = st.verif;  nyala(S.tverif, st.verif);
+    S.onlyLink = st.link;       nyala(S.tlink, st.link);
+    S.onlyReady = st.ready;     nyala(treadEl, st.ready);
+    S.modeSwasta = st.swasta;   nyala(S.tswasta, st.swasta);
+    S.selectedBrand = st.brand;
+    S.sortMode = st.urut;
+    S.sortSelect.value = st.urut;
+    if (st.pagu != null && paguEl) {
+      paguEl.value = st.pagu.toLocaleString('id-ID'); // format yang sama dengan ketikan, dibaca parsePagu()
+      S.pagu = st.pagu;
+      if (paguBoxEl) paguBoxEl.classList.add('has-value');
+      if (paguClearEl) paguClearEl.hidden = false;
+    }
+    await runSearch();
+    if (st.hal > 1 && S.lastResults && S.lastResults.length) { S.currentPage = st.hal; renderResults(S.lastResults); } // renderResults membatasi ke halaman terakhir yang ada
+  } catch (err) {
+    console.warn('konversian: gagal menghidupkan pencarian terakhir', err);
+    S.cariState.clear();
+  } finally {
+    restoringCari = false;
+  }
+  persistCari();
+  return true;
+};
 
 function __konvDismissAcOnOutsideClick(e) { if(!document.querySelector('.search-wrap').contains(e.target)) S.acBox.style.display='none'; }
 S.__konvDismissAcOnOutsideClick = __konvDismissAcOnOutsideClick;

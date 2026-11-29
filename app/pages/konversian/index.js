@@ -35,6 +35,7 @@
 import { KONVERSIAN_MARKUP } from './markup.js';
 import { installSesiMachine } from './sesi-machine.js';
 import { createSesiPointer, bindSesiPointer, bisaDiResume, decideRestore, withSesiParam } from './sesi-pointer.js';
+import { createCariState } from './cari-state.js';
 import { createGlobalBindings } from '../crud-produk/siklus-hidup.js'; // registry listener document/window yang bisa dilepas/dipasang lagi (keep-alive)
 import { installRealtime } from './realtime.js';
 import { installClipboard } from './clipboard.js';
@@ -407,6 +408,11 @@ export async function mount(container, initialSub) {
     getUid: () => S.currentUser && S.currentUser.id,
   });
   S.sesiPointer = sesiPointer;
+  // Pencarian terakhir di tab ini (tahan F5), sessionStorage + uid akun seperti pointer di atas. Lihat cari-state.js.
+  S.cariState = createCariState({
+    storage: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+    getUid: () => S.currentUser && S.currentUser.id,
+  });
   // Konversi Berjalan: kartu mana yang lagi "Lihat isi"-nya kebuka + cache isi per
   // sesi (dibuang kalau updated_at/jumlah item berubah) — biar re-render list
   // (Realtime, refresh) gak nutup isi yang lagi dibaca dan gak fetch ulang terus.
@@ -1159,6 +1165,7 @@ async function loadSalesOptions() {
 function restoreSesiIfAny() {
   if (myMountGen !== _mountGen) return; // showApp() jalan sesudah await auth; user bisa sudah pindah modul
   if (_suspended) { _pendingRestore = true; return; } // diparkir selagi menunggu auth: resume() yang melanjutkan
+  if (S.restoreCari) S.restoreCari().catch(() => {}); // pencarian terakhir tab ini (cari-state.js); gagal = mulai kosong, bukan error
   const params = new URLSearchParams(window.location.search);
   const plan = decideRestore({
     urlSesi: params.get('sesi'),
@@ -1242,7 +1249,7 @@ const __konvAuthUnsub = PNMAuth.onAuthStateChange((event, session) => {
   // Logout (termasuk dari tab lain, atau 401 → showGate): pointer sesi akun ini jangan terbawa ke
   // akun berikutnya di tab yang sama. Ini cuma separuh pengamannya: listener ini mati begitu modul
   // di-unmount, jadi logout dari modul lain ditangkap oleh uid yang ikut disimpan di pointer.
-  if (event === 'SIGNED_OUT') sesiPointer.clear();
+  if (event === 'SIGNED_OUT') { sesiPointer.clear(); S.cariState.clear(); }
 });
 S.__konvAuthUnsub = __konvAuthUnsub;
 
