@@ -694,7 +694,7 @@ function renderResults(data) {
     // renderClipItemHtml — escape SEMUA field yang datang dari DB (bisa
     // diisi manual lewat CRUD Produk oleh staf manapun) sebelum masuk
     // innerHTML/atribut, bukan cuma nama_produk. kode_produk/kode_asli/
-    // no_akd/kode_kfa/tipe semuanya kolom teks bebas di database — kalau
+    // no_akd/tipe semuanya kolom teks bebas di database — kalau
     // salah satunya kebetulan diisi karakter HTML (sengaja atau gak),
     // tanpa escape ini bakal jadi stored XSS yang nyerang SEMUA user lain
     // yang buka hasil pencarian yang sama, bukan cuma yang ngisi datanya.
@@ -702,7 +702,9 @@ function renderResults(data) {
     const kodeAsli = S.escapeHtmlAttr(r.kode_asli||'');
     const namaEsc = S.escapeHtmlAttr(r.nama_produk||'');
     const noAkdEsc = S.escapeHtmlAttr(r.no_akd||'');
-    const kodeKfaEsc = S.escapeHtmlAttr(r.kode_kfa||'');
+    // Kode asli (kode vendor) menggantikan KFA di baris meta. Disembunyikan kalau kosong atau sama dengan kode produk
+    // (tidak ada gunanya menampilkan nilai yang sama dua kali).
+    const adaKodeAsli = !!(r.kode_asli && String(r.kode_asli).trim() && String(r.kode_asli).trim().toLowerCase() !== String(r.kode_produk || '').trim().toLowerCase());
     const tipeEsc = S.escapeHtmlAttr(r.tipe||'');
     const tahunEsc = S.escapeHtmlAttr(String(tahunTampil || ''));
 
@@ -742,7 +744,7 @@ function renderResults(data) {
 
     const kunciTema = kunciBrand(r.brand); // '' = tanpa tema → tanpa garis aksen; nilai hanya dari tabel konstanta
     // Susunan: judul | status (stok, e-Kat) | harga | aksi — kolom tetap supaya stok & harga bisa dipindai lurus ke bawah.
-    // Kode / AKD / KFA hanya bahan lookup: kecil, redup, bisa diblok dobel-klik.
+    // Kode / AKD / kode asli hanya bahan lookup: kecil, redup, bisa diblok dobel-klik.
     return `<div class="rcard rc3${inClip?' selected':''}"${kunciTema ? ` data-brand="${kunciTema}"` : ''} data-kode="${kode}">
       <div class="rcard-title">
         <span class="rcard-name"${namaEsc ? ` data-copy="${namaEsc}" data-copy-label="Nama produk"` : ''} title="${namaEsc}${namaEsc ? ' — klik untuk salin' : ''}">${namaEsc||'—'}</span>${flags}
@@ -757,7 +759,7 @@ function renderResults(data) {
         <span class="brand-slot">${brandChipHtml(r.brand, S.escapeHtmlAttr)}</span>
         <span class="mi mi-kode"${kode ? ` data-copy="${kode}" data-copy-label="Kode"` : ''} title="Kode produk — klik untuk salin"><span>${kode||'—'}</span></span>
         ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc}</span></span>`:''}
-        ${r.kode_kfa?`<span class="mi mi-kfa" data-copy="${kodeKfaEsc}" data-copy-label="Kode KFA" title="Kode KFA — klik untuk salin"><b class="mi-lab">KFA</b><span>${kodeKfaEsc}</span></span>`:''}
+        ${adaKodeAsli?`<span class="mi mi-asli" data-copy="${kodeAsli}" data-copy-label="Kode asli" title="Kode asli — klik untuk salin"><b class="mi-lab">ASLI</b><span>${kodeAsli}</span></span>`:''}
       </div>
       <div class="rcard-sub-wrap">${subHtml}</div>
       <div class="rcard-tools">
@@ -919,7 +921,7 @@ function copyProdukToClipboard(kodeOrKodes) {
   salinTeks(text, okMsg);
 }
 
-// KLIK-SALIN: klik nama, kode, AKD, KFA, harga, atau status stok di kartu hasil = salin nilainya.
+// KLIK-SALIN: klik nama, kode, AKD, kode asli, harga, atau status stok di kartu hasil = salin nilainya.
 // Nilai dibaca dari data-copy (nilai mentah), bukan dari teks yang tampil. Link, tombol, dan stok yang
 // punya popover rincian (data-set-kode) dibiarkan: itu punya aksi sendiri.
 // Satu listener di #results (kartu dirender ulang tiap pencarian). Seret-blok teks (mouse bergeser
