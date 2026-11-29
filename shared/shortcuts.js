@@ -248,11 +248,15 @@ const INFO_SECTIONS = {
       ['ATAU: salah satu kata ada', 'mayor | laparotomy'],
       ['KECUALI: tanpa kata ini (- di awal kata)', 'mayor -pediatric'],
       ['Frasa: kata berurutan persis', '"basic mayor"'],
-      ['Hanya di satu kolom (juga nama:, kode:)', 'spek:metzen']
+      ['Hanya di satu kolom (juga nama:, kode:)', 'spek:metzen'],
+      ['Di SET mana saja produk ini ada (isi set)', 'diset:metzen'],
+      ['SET yang memuat dua produk sekaligus', 'diset:RB-GUN-A diset:RB-GUN-B'],
+      ['SET yang TIDAK memuat produk ini', 'diset:metzen -diset:pediatric']
     ],
     info: [
       'Digabung boleh: basic mayor | laparotomy -pediatric. Tanda | hanya mengikat kata di kiri-kanannya, jadi itu berarti basic DAN (mayor ATAU laparotomy), tanpa pediatric.',
       'Kata dicocokkan dari awal (lapar menemukan laparotomy); kata 1 huruf diabaikan. Tanda - di tengah kode (RB999-KE921) dan kutip inci (6") aman.',
+      'diset: mencari SET lewat isinya: kode produk persis atau nama (pakai kutip untuk lebih dari satu kata, diset:"mayo straight"). Kata biasa di sampingnya menyaring SET-nya, mis. bedah diset:metzen. Satu syarat memakai maks. 25 produk teratas yang cocok; kalau kena batas, ada catatan di baris jumlah hasil. Label "Memuat ×N" di kartu = jumlah qty produk itu di dalam set.',
       'Saat operator dipakai, hasilnya ketat; koreksi typo dan Dictionary tidak ikut. Terjemahan pencarian tampil di baris jumlah hasil.'
     ]
   }

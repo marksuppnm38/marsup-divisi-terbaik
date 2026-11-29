@@ -1,0 +1,135 @@
+// CARI-DISET — jawaban untuk "di SET mana saja sih produk ini ada?" (operator `diset:` di Cari Produk).
+//
+// Fungsi di sini tidak menyentuh DOM / window; semua akses data lewat dua fungsi yang dioper dari search.js:
+//   rpc(nama, params)  -> { data, error }   (S.rpc)
+//   rest(path)         -> array JSON        (PostgREST lewat S.sesiFetch; melempar Error kalau gagal)
+// Jadi tidak butuh RPC / migrasi database baru: hanya memakai tabel `produk`, `produk_set_item`
+// (kolom set_id, produk_id, qty — sama dengan yang dipakai crud-produk & spek-maker) dan RPC
+// search_produk_operator yang sudah ada.
+//
+// Alur:
+//   1. Tiap syarat `diset:x`  -> cari produk BUKAN-set yang cocok dengan x (maks MAKS_ITEM, urut relevansi).
+//   2. produk_set_item        -> set mana saja yang memuat salah satu produk itu (+ qty).
+//   3. Beberapa `diset:`      -> irisan (set harus memuat SEMUA syarat); `-diset:` membuang set yang memuatnya.
+//   4. Ambil baris set lengkap (harga, stok, dst.) lewat search_produk_operator p_tipe=SET, dengan kata biasa
+//      dari ketikan (kalau ada) ikut menyaring set-nya. Kolom hasil sama dengan pencarian biasa.
+
+export const MAKS_ITEM = 25;   // produk yang dipakai per syarat diset:  (lebih dari ini dipotong + diberi catatan)
+export const MAKS_SET = 150;   // set yang ditampilkan
+const CHUNK_KODE = 25;         // kode set per panggilan RPC
+
+const kunci = (k) => String(k == null ? '' : k).trim().toLowerCase();
+const inList = (arr) => arr.map(v => `"${String(v).replace(/"/g, '')}"`).join(',');
+
+async function cariItem(unit, rpc, tipeSet) {
+  const { data, error } = await rpc('search_produk_operator', {
+    p_query: { must: [[{ w: unit.teks }]], not: [] },
+    p_tipe: null, only_akd: false, only_kfa: false
+  });
+  if (error) throw new Error(error.message || JSON.stringify(error));
+  const rows = (data || []).filter(r => String(r.tipe || '').toUpperCase() !== tipeSet);
+  const unik = [];
+  const seen = new Set();
+  for (const r of rows) {
+    const k = kunci(r.kode_produk);
+    if (k && !seen.has(k)) { seen.add(k); unik.push(r); }
+  }
+  return { items: unik.slice(0, MAKS_ITEM), terpotong: unik.length > MAKS_ITEM, total: unik.length };
+}
+
+// Satu syarat -> Map(set_id -> { qty, itemKode: Set })
+async function setPemuat(unit, rpc, rest) {
+  const { items, terpotong, total } = await cariItem(unit, rpc, 'SET');
+  const hasil = { unit, items, terpotong, total, sets: new Map() };
+  if (!items.length) return hasil;
+
+  const prod = await rest(`produk?kode_produk=in.(${inList(items.map(i => i.kode_produk))})&select=id,kode_produk&limit=${MAKS_ITEM * 2}`);
+  const kodeById = new Map(prod.map(p => [p.id, p.kode_produk]));
+  if (!kodeById.size) return hasil;
+
+  const links = await rest(`produk_set_item?produk_id=in.(${[...kodeById.keys()].join(',')})&select=set_id,produk_id,qty&limit=10000`);
+  for (const l of links) {
+    const e = hasil.sets.get(l.set_id) || { qty: 0, itemKode: new Set() };
+    e.qty += Number(l.qty) || 0;
+    e.itemKode.add(kodeById.get(l.produk_id));
+    hasil.sets.set(l.set_id, e);
+  }
+  return hasil;
+}
+
+// Murni (bisa dites): irisan / pengurangan set dari hasil setPemuat().
+export function gabungSet(positif, negatif) {
+  let ids = null;
+  for (const p of positif) {
+    const cur = new Set(p.sets.keys());
+    ids = ids === null ? cur : new Set([...ids].filter(id => cur.has(id)));
+  }
+  ids = ids || new Set();
+  for (const n of negatif) for (const id of n.sets.keys()) ids.delete(id);
+
+  const info = new Map(); // set_id -> [{ unit, qty, itemKode: [...] }]
+  for (const id of ids) {
+    info.set(id, positif.map(p => ({ unit: p.unit.teks, qty: p.sets.get(id).qty, itemKode: [...p.sets.get(id).itemKode] })));
+  }
+  return info;
+}
+
+/**
+ * @param {{diset: {teks:string,frasa?:boolean}[], notDiset?: {teks:string,frasa?:boolean}[], json?: {must:any[], not:any[]}}} op  hasil bacaKetikan()
+ * @returns {Promise<{data: object[]|null, error: Error|null, catatan: string[]}>}
+ */
+export async function cariSetMemuat(op, { rpc, rest }) {
+  const catatan = [];
+  try {
+    const positif = await Promise.all(op.diset.map(u => setPemuat(u, rpc, rest)));
+    const negatif = await Promise.all((op.notDiset || []).map(u => setPemuat(u, rpc, rest)));
+
+    for (const p of positif) {
+      if (!p.items.length) return { data: [], error: null, catatan: [`Tidak ada produk (bukan set) yang cocok dengan "${p.unit.teks}".`] };
+      if (p.terpotong) catatan.push(`"${p.unit.teks}" cocok dengan ${p.total} produk — hanya ${MAKS_ITEM} teratas dipakai, persempit kata kuncinya.`);
+    }
+    for (const n of negatif) {
+      if (n.terpotong) catatan.push(`"-diset:${n.unit.teks}" cocok dengan ${n.total} produk — hanya ${MAKS_ITEM} teratas dipakai.`);
+    }
+
+    const info = gabungSet(positif, negatif);
+    if (!info.size) return { data: [], error: null, catatan };
+
+    let setIds = [...info.keys()];
+    if (setIds.length > MAKS_SET) { catatan.push(`${setIds.length} set memuatnya — hanya ${MAKS_SET} pertama dicek.`); setIds = setIds.slice(0, MAKS_SET); }
+
+    const setProd = await rest(`produk?id=in.(${setIds.join(',')})&select=id,kode_produk&limit=${MAKS_SET}`);
+    const infoByKode = new Map(setProd.map(s => [kunci(s.kode_produk), info.get(s.id)]));
+    const kodeSet = setProd.map(s => s.kode_produk);
+
+    const must = (op.json && op.json.must) || [];
+    const not = (op.json && op.json.not) || [];
+    const potong = [];
+    for (let i = 0; i < kodeSet.length; i += CHUNK_KODE) potong.push(kodeSet.slice(i, i + CHUNK_KODE));
+    const jawaban = await Promise.all(potong.map(chunk => rpc('search_produk_operator', {
+      p_query: { must: [chunk.map(k => ({ w: k, c: 'A' })), ...must], not },
+      p_tipe: 'SET', only_akd: false, only_kfa: false
+    })));
+
+    const rows = [];
+    const seen = new Set();
+    for (const { data, error } of jawaban) {
+      if (error) throw new Error(error.message || JSON.stringify(error));
+      for (const r of data || []) {
+        const k = kunci(r.kode_produk);
+        // Pencocokan kode di database berbasis kata → buang yang bukan kode persis dari daftar kita.
+        if (!infoByKode.has(k) || seen.has(k)) continue;
+        seen.add(k);
+        rows.push(Object.assign({}, r, { _diset: infoByKode.get(k) }));
+      }
+    }
+    rows.sort((a, b) => totalQty(b) - totalQty(a) || String(a.nama_produk).localeCompare(String(b.nama_produk)));
+    return { data: rows, error: null, catatan };
+  } catch (e) {
+    return { data: null, error: e, catatan };
+  }
+}
+
+export function totalQty(row) {
+  return (row._diset || []).reduce((n, x) => n + (x.qty || 0), 0);
+}

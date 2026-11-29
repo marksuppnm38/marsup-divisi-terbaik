@@ -77,3 +77,43 @@ test('kata 1 huruf dibuang seperti pencarian lama', () => {
   const r = bacaKetikan('a | b');
   assert.equal(r.valid, false);
 });
+// ── diset: "di SET mana saja produk ini ada?" ───────────────────────────────────────────────
+test('diset: satu syarat saja sudah sah dan tidak masuk must', () => {
+  const r = bacaKetikan('diset:metzen');
+  assert.equal(r.adaOperator, true);
+  assert.equal(r.valid, true);
+  assert.deepEqual(r.json.must, []);
+  assert.deepEqual(r.diset, [{ teks: 'metzen', frasa: false }]);
+  assert.equal(r.terjemah, 'Mencari: SET · isi set memuat: metzen');
+});
+
+test('diset: kode persis, frasa, dan beberapa syarat (DAN)', () => {
+  const r = bacaKetikan('diset:RBB-KEC-B064-U1R diset:"mayo straight"');
+  assert.deepEqual(r.diset, [{ teks: 'RBB-KEC-B064-U1R', frasa: false }, { teks: 'mayo straight', frasa: true }]);
+  assert.equal(r.terjemah, 'Mencari: SET · isi set memuat: RBB-KEC-B064-U1R DAN \u201Cmayo straight\u201D');
+});
+
+test('diset: kata biasa tetap menyaring set-nya, -diset: membuang', () => {
+  const r = bacaKetikan('gunting diset:metzen -diset:pediatric');
+  assert.deepEqual(r.json.must, [[{ w: 'gunting' }]]);
+  assert.deepEqual(r.diset, [{ teks: 'metzen', frasa: false }]);
+  assert.deepEqual(r.notDiset, [{ teks: 'pediatric', frasa: false }]);
+});
+
+test('diset: alias dalamset: dan huruf besar', () => {
+  assert.deepEqual(bacaKetikan('DISET:metzen').diset, [{ teks: 'metzen', frasa: false }]);
+  assert.deepEqual(bacaKetikan('dalamset:metzen').diset, [{ teks: 'metzen', frasa: false }]);
+});
+
+test('diset: -diset: sendirian tidak sah; diset: kosong diabaikan', () => {
+  assert.equal(bacaKetikan('-diset:pediatric').valid, false);
+  const r = bacaKetikan('diset: gunting');
+  assert.deepEqual(r.diset, []);
+  assert.deepEqual(r.json.must, [[{ w: 'gunting' }]]);
+});
+
+test('diset: ketikan lama tidak berubah (diset kosong)', () => {
+  const r = bacaKetikan('basic mayor | laparotomy');
+  assert.deepEqual(r.diset, []);
+  assert.deepEqual(r.notDiset, []);
+});
