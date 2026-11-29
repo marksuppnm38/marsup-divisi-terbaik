@@ -11,6 +11,8 @@
 //   1. Tiap syarat `diset:x`  -> cari produk BUKAN-set yang cocok dengan x (maks MAKS_ITEM, urut relevansi).
 //   2. produk_set_item        -> set mana saja yang memuat salah satu produk itu (+ qty).
 //   3. Beberapa `diset:`      -> irisan (set harus memuat SEMUA syarat); `-diset:` membuang set yang memuatnya.
+//      Tanpa `diset:` positif (mis. `bedah -diset:pediatric`): daftar dasarnya = semua SET yang cocok dengan
+//      kata biasa di ketikan, lalu set yang memuat produk `-diset:` dibuang (lihat setTanpa()).
 //   4. Ambil baris set lengkap (harga, stok, dst.) lewat search_produk_operator p_tipe=SET, dengan kata biasa
 //      dari ketikan (kalau ada) ikut menyaring set-nya. Kolom hasil sama dengan pencarian biasa.
 
@@ -34,7 +36,12 @@ async function cariItem(unit, rpc, tipeSet) {
     const k = kunci(r.kode_produk);
     if (k && !seen.has(k)) { seen.add(k); unik.push(r); }
   }
-  return { items: unik.slice(0, MAKS_ITEM), terpotong: unik.length > MAKS_ITEM, total: unik.length };
+  // Database mencocokkan per awalan kata, jadi kode lengkap "X-A-1" juga menarik "X-A-10". Kalau ada produk
+  // yang kodenya PERSIS sama dengan ketikan, hanya itu yang dipakai.
+  const t = kunci(unit.teks);
+  const persis = unik.filter(r => kunci(r.kode_produk) === t || kunci(r.kode_asli) === t);
+  const dipakai = persis.length ? persis : unik;
+  return { items: dipakai.slice(0, MAKS_ITEM), terpotong: dipakai.length > MAKS_ITEM, total: dipakai.length };
 }
 
 // Satu syarat -> Map(set_id -> { qty, itemKode: Set })
@@ -74,6 +81,27 @@ export function gabungSet(positif, negatif) {
   return info;
 }
 
+async function kodeDariId(ids, rest) {
+  const out = new Set();
+  for (let i = 0; i < ids.length; i += 200) {
+    const rows = await rest(`produk?id=in.(${ids.slice(i, i + 200).join(',')})&select=id,kode_produk&limit=200`);
+    rows.forEach(r => out.add(kunci(r.kode_produk)));
+  }
+  return out;
+}
+
+// Tanpa diset: positif -> semua SET yang cocok dengan kata biasa, dikurangi set yang memuat produk -diset:.
+async function setTanpa(op, negatif, rpc, rest, catatan) {
+  const { data, error } = await rpc('search_produk_operator', { p_query: op.json, p_tipe: 'SET', only_akd: false, only_kfa: false });
+  if (error) throw new Error(error.message || JSON.stringify(error));
+  const dibuang = new Set();
+  negatif.forEach(n => n.sets.keys().forEach(id => dibuang.add(id)));
+  const kodeDibuang = dibuang.size ? await kodeDariId([...dibuang], rest) : new Set();
+  const rows = (data || []).filter(r => !kodeDibuang.has(kunci(r.kode_produk)));
+  if (rows.length > MAKS_SET) catatan.push(`${rows.length} set cocok — hanya ${MAKS_SET} pertama ditampilkan.`);
+  return rows.slice(0, MAKS_SET);
+}
+
 /**
  * @param {{diset: {teks:string,frasa?:boolean}[], notDiset?: {teks:string,frasa?:boolean}[], json?: {must:any[], not:any[]}}} op  hasil bacaKetikan()
  * @returns {Promise<{data: object[]|null, error: Error|null, catatan: string[]}>}
@@ -83,13 +111,15 @@ export async function cariSetMemuat(op, { rpc, rest }) {
   try {
     const positif = await Promise.all(op.diset.map(u => setPemuat(u, rpc, rest)));
     const negatif = await Promise.all((op.notDiset || []).map(u => setPemuat(u, rpc, rest)));
-
-    for (const p of positif) {
-      if (!p.items.length) return { data: [], error: null, catatan: [`Tidak ada produk (bukan set) yang cocok dengan "${p.unit.teks}".`] };
-      if (p.terpotong) catatan.push(`"${p.unit.teks}" cocok dengan ${p.total} produk — hanya ${MAKS_ITEM} teratas dipakai, persempit kata kuncinya.`);
-    }
     for (const n of negatif) {
-      if (n.terpotong) catatan.push(`"-diset:${n.unit.teks}" cocok dengan ${n.total} produk — hanya ${MAKS_ITEM} teratas dipakai.`);
+      if (!n.items.length) catatan.push(`"-diset:${n.unit.teks}" tidak cocok dengan produk apa pun — tidak ada set yang dibuang.`);
+      else if (n.terpotong) catatan.push(`"-diset:${n.unit.teks}" cocok dengan ${n.total} produk — hanya ${MAKS_ITEM} teratas dipakai.`);
+    }
+
+    if (!positif.length) return { data: await setTanpa(op, negatif, rpc, rest, catatan), error: null, catatan };
+    for (const p of positif) {
+      if (!p.items.length) return { data: [], error: null, catatan: [...catatan, `Tidak ada produk (bukan set) yang cocok dengan "${p.unit.teks}".`] };
+      if (p.terpotong) catatan.push(`"${p.unit.teks}" cocok dengan ${p.total} produk — hanya ${MAKS_ITEM} teratas dipakai, persempit kata kuncinya.`);
     }
 
     const info = gabungSet(positif, negatif);
