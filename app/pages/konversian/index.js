@@ -1764,6 +1764,7 @@ async function handleGambarFileDropped(file) {
     // semua tempat (modal ini, Copy+Gambar, export Excel, rincian set) tetap ngambil yang lama.
     if (typeof window.PNM_invalidateSignedUrl === 'function') window.PNM_invalidateSignedUrl('thumbnails', finalFilename);
     lampiranThumbCache.delete(finalFilename);
+    try { rincianRefreshThumb?.(finalFilename); } catch (err) { console.error('refresh thumbnail Rincian Set gagal', err); }
 
     if (stillHere()) {
       gambarImg.style.opacity = '1';
@@ -2067,6 +2068,7 @@ S.openLampiranModal = openLampiranModal;
 // selama modul konversian ini hidup -- buka ulang lampiran set yang sama = gambar
 // langsung ada, nol fetch. Dibatasi 200 entri (FIFO) biar memori HP gak membengkak.
 const lampiranThumbCache = new Map();
+let rincianRefreshThumb = null; // diisi renderSetRincianInLampiranModal(); dipanggil handleGambarFileDropped() sesudah gambar diganti
 const LAMPIRAN_THUMB_CACHE_MAX = 200;
 const LAMPIRAN_IMG_CONCURRENCY = 4; // dulu tak terbatas (semua item sekaligus) -> HP tersedak decode+canvas paralel
 async function getRincianThumb(it) {
@@ -2118,6 +2120,10 @@ async function renderSetRincianInLampiranModal(kode_produk, produkIdPromise, pro
   const totalQty = items.reduce((sum, it) => sum + (Number(it.qty ?? 1) || 0), 0);
   const fmtNum = (n) => n.toLocaleString('id-ID');
   const imgTag = (b64) => `<img src="data:image/png;base64,${b64}" alt="">`;
+  // Isi sel Gambar: SELALU dibungkus tombol, termasuk saat masih "…" / gagal "—" (klik di situ membuka
+  // viewer yang sama dengan ikon mata di kartu produk, dan kalau gambarnya belum ada viewer menampilkan
+  // dropzone upload). Dipakai render awal, pemuatan progresif, dan refresh sesudah ganti gambar.
+  const imgCell = (b64, fallback = '…') => `<button type="button" class="lp-img-btn" title="Lihat gambar" aria-label="Lihat gambar">${b64 ? imgTag(b64) : `<span class="lp-img-wait">${fallback}</span>`}</button>`;
   const rows = items.map((it, i) => {
     const q = Number(it.qty ?? 1) || 0;
     return `
@@ -2128,7 +2134,7 @@ async function renderSetRincianInLampiranModal(kode_produk, produkIdPromise, pro
         <button type="button" class="lp-kode" data-kode="${esc(it.kode_produk)}" title="Klik untuk copy kode">${esc(it.kode_produk)}</button>
       </td>
       <td class="lp-qty">${q > 1 ? `<span class="lp-qty-multi">${q}</span>` : q}</td>
-      <td class="lp-img">${imgs[i] ? imgTag(imgs[i]) : '<span class="lp-img-wait">…</span>'}</td>
+      <td class="lp-img" data-i="${i}">${imgCell(imgs[i])}</td>
     </tr>`;
   }).join('');
 
@@ -2208,6 +2214,14 @@ async function renderSetRincianInLampiranModal(kode_produk, produkIdPromise, pro
   //    di-paint begitu selesai. Berhenti sendiri kalau modal sudah ganti isi.
   const tbody = lampiranSetRincian.querySelector('tbody');
   tbody.addEventListener('click', async (e) => {
+    // Klik gambar = sama persis dengan ikon mata di kartu produk (S.openGambarModal). Modal gambar
+    // z-index-nya sama (70) tapi lebih belakang di DOM, jadi tampil di atas modal Rincian Set ini.
+    const g = e.target.closest('.lp-img-btn');
+    if (g) {
+      const it = items[Number(g.closest('td')?.dataset.i)];
+      if (it) S.openGambarModal(it.kode_asli, it.kode_produk, it.nama_produk);
+      return;
+    }
     const k = e.target.closest('.lp-kode');
     if (!k) return;
     try { await navigator.clipboard.writeText(k.dataset.kode); } catch (err) { return; }
@@ -2226,13 +2240,28 @@ async function renderSetRincianInLampiranModal(kode_produk, produkIdPromise, pro
         try { out = await getRincianThumb(items[i]); } catch (e) { out = null; }
         imgs[i] = out;
         const cell = tbody.rows[i] && tbody.rows[i].cells[3];
-        if (cell) cell.innerHTML = out
-          ? imgTag(out)
-          : '<span class="lp-img-wait">—</span>';
+        if (cell) cell.innerHTML = imgCell(out, '—');
       }
     };
     await Promise.all(Array.from({ length: Math.min(LAMPIRAN_IMG_CONCURRENCY, items.length) }, worker));
   })();
+
+  // Gambar diganti/diunggah lewat viewer (handleGambarFileDropped) selagi tabel ini masih terbuka di
+  // belakangnya: muat ulang thumbnail baris yang kodenya sama supaya tabel (dan Copy+Gambar / .xlsx / PDF
+  // yang membaca imgs[]) tidak memakai gambar lama. Cache & signed URL-nya sudah dibuang pemanggil.
+  rincianRefreshThumb = (key) => {
+    if (!tbody.isConnected || lampiranCurrentKode !== kode_produk) return;
+    items.forEach((it, i) => {
+      if (thumbKeyForItem(it) !== key) return;
+      imgs[i] = null;
+      const cell = () => tbody.rows[i] && tbody.rows[i].cells[3];
+      if (cell()) cell().innerHTML = imgCell(null);
+      getRincianThumb(it).catch(() => null).then((out) => {
+        imgs[i] = out;
+        if (tbody.isConnected && cell()) cell().innerHTML = imgCell(out, '—');
+      });
+    });
+  };
 }
 
 // Nama object (path) di bucket 'thumbnails' buat satu komponen set/produk.
