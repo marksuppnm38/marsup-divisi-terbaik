@@ -81,7 +81,8 @@ export function installMobileNav(S) {
     sync();
   });
   const onKey = e => { if (e.key === 'Escape') closeSheet(); };
-  document.addEventListener('keydown', onKey);
+  // Lewat S.onGlobal: dilepas saat modul diparkir (bar + sheet-nya sendiri ikut terparkir bersama container).
+  const offKey = S.onGlobal ? S.onGlobal(document, 'keydown', onKey) : (document.addEventListener('keydown', onKey), () => document.removeEventListener('keydown', onKey));
 
   // Sinkron status aktif + badge dari elemen asli (sumber kebenaran tetap index.js/clipboard.js).
   function activeSub() {
@@ -112,13 +113,13 @@ export function installMobileNav(S) {
   ['subtab-cari', 'subtab-sesi', 'subtab-riwayat', 'subtab-project', 'subtab-converter', 'subtab-setcari',
    'subtab-dictionary', 'panel-clip', 'sesi-badge', 'tab-badge', 'setcari-badge']
     .forEach(id => { const el = q(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'], childList: true, characterData: true, subtree: id.endsWith('badge') }); });
-  window.addEventListener('resize', sync);
+  const offResize = S.onGlobal ? S.onGlobal(window, 'resize', sync) : (window.addEventListener('resize', sync), () => window.removeEventListener('resize', sync));
   sync();
 
   return function cleanup() {
     mo.disconnect();
-    window.removeEventListener('resize', sync);
-    document.removeEventListener('keydown', onKey);
+    offResize();
+    offKey();
     bar.remove();
     sheet.remove();
   };

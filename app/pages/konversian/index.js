@@ -35,6 +35,7 @@
 import { KONVERSIAN_MARKUP } from './markup.js';
 import { installSesiMachine } from './sesi-machine.js';
 import { createSesiPointer, bindSesiPointer, bisaDiResume, decideRestore, withSesiParam } from './sesi-pointer.js';
+import { createGlobalBindings } from '../crud-produk/siklus-hidup.js'; // registry listener document/window yang bisa dilepas/dipasang lagi (keep-alive)
 import { installRealtime } from './realtime.js';
 import { installClipboard } from './clipboard.js';
 import { installProdukKatalog } from './produk-katalog.js';
@@ -359,6 +360,19 @@ let _switchSubTab = null;
 // mount() crash di tengah jalan (registry-nya di level modul, bukan di bridge).
 let _globalOffs = [];
 
+// KEEP-ALIVE (router.js: suspend()/resume()/isDirty()). Rencana: plan-konversian-keepalive-sesi.md, Fase 1-2.
+// Registry listener document/window: semua yang lewat S.onGlobal(...) tercatat di sini, jadi bisa
+// dilepas saat modul diparkir (suspend) dan dipasang lagi (resume) tanpa menumpuk. `_globalOffs` di atas
+// sekarang cuma untuk pembersih NON-listener (ResizeObserver, pembatalan rAF, dst) yang hidup sampai unmount().
+const _bindings = createGlobalBindings();
+let _suspended = false;
+// Pintu suspend()/resume()/isDirty() level modul ke closure mount() yang aktif (pola sama dengan _syncSesiUrl);
+// di-null di unmount(). Modul yang belum selesai mount / sudah dibongkar: isDirty() false, suspend/resume no-op.
+let _lifecycle = null;
+// Elemen yang menempel ke document.body (bukan container), jadi TIDAK ikut dipindah router ke fragment.
+// suspend() mencabutnya dari body dan menyimpannya di sini; resume() memasangnya lagi (listener + isinya utuh).
+let _bodyParked = [];
+
 // Angka "generasi" mount. Naik di awal mount() DAN di unmount(), jadi closure lama bisa tanya
 // "aku masih mount yang berlaku?" (myMountGen === _mountGen). Dipakai restore sesi + sinkron URL:
 // keduanya async / dipicu event, dan bisa kebangun SESUDAH user pindah modul. Tanpa ini mereka
@@ -369,15 +383,20 @@ let _syncSesiUrl = null;
 
 export async function mount(container, initialSub) {
   const myMountGen = ++_mountGen;
+  // Restore sesi (showApp -> restoreSesiIfAny) jalan SESUDAH await auth; kalau modul keburu diparkir, restore-nya
+  // ditunda sampai resume(). Dideklarasikan di awal supaya tidak kena TDZ dari fungsi di bawah.
+  let _pendingRestore = false;
   const S = {}; // shared cross-module state (hasil pecahan konversian/index.js)
   // Pasang listener ke document/window DAN daftarkan pelepasnya buat unmount().
   // Pakai ini (bukan addEventListener langsung) buat semua listener global baru.
   // Mengembalikan fungsi off() kalau mau dilepas lebih awal.
+  S.isParked = () => _suspended; // dibaca realtime.js: jangan subscribe channel sesi selagi modul diparkir
   S.onGlobal = function onGlobal(target, type, fn, opts) {
-    target.addEventListener(type, fn, opts);
-    const off = () => target.removeEventListener(type, fn, opts);
-    _globalOffs.push(off);
-    return off;
+    _bindings.pasang(target, type, fn, { opsi: opts });
+    // Dipanggil saat modul sedang terparkir (mis. modal dibuka oleh kerja async yang telat): jangan sampai
+    // listener-nya hidup di modul lain. resume() yang akan memasangnya lagi.
+    if (_suspended) _bindings.lepas();
+    return () => { _bindings.hapus(target, type, fn); };
   };
   // Pointer "sesi yang lagi kupegang di tab ini" (lihat sesi-pointer.js buat alasan sessionStorage
   // + uid akun). Dibikin SEDINI mungkin di sini, bukan dekat installSesiMachine: listener auth di
@@ -784,7 +803,7 @@ export async function mount(container, initialSub) {
       var onError = viewError && viewError.style.display !== 'none';
       if(onSuccess || onError) closeModal();
     }
-    document.addEventListener('keydown', __convFlowEscHandler);
+    S.onGlobal(document, 'keydown', __convFlowEscHandler); // dilepas saat diparkir / di-unmount (registry S.onGlobal)
 
     // Deteksi progres selesai lewat teks "N / N" di #progress-label
     var obs = new MutationObserver(function(){
@@ -888,7 +907,6 @@ export async function mount(container, initialSub) {
       // unmount() di index.js biar observer/listener modul ini gak nyisa
       // nempel ke document/elemen yang udah kehapus pas ganti route.
       _cleanup: function(){
-        document.removeEventListener('keydown', __convFlowEscHandler);
         obs.disconnect();
         overlayObs.disconnect();
         if(activePollTimer){ clearInterval(activePollTimer); activePollTimer = null; }
@@ -1140,6 +1158,7 @@ async function loadSalesOptions() {
 // (ujungnya openSesi() menendang ke 'cari'), biar temen yang klik link gak perlu cari-cari manual dulu.
 function restoreSesiIfAny() {
   if (myMountGen !== _mountGen) return; // showApp() jalan sesudah await auth; user bisa sudah pindah modul
+  if (_suspended) { _pendingRestore = true; return; } // diparkir selagi menunggu auth: resume() yang melanjutkan
   const params = new URLSearchParams(window.location.search);
   const plan = decideRestore({
     urlSesi: params.get('sesi'),
@@ -2968,6 +2987,9 @@ function endClipResize(e) {
   const current = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--clip-width'), 10);
   setClipWidth(Number.isFinite(current) ? current : clipDefaultWidth(), true);
 }
+// Dipanggil suspend(): gesture drag yang masih berjalan dihentikan (lebar terakhir tetap disimpan), supaya
+// listener pointermove/up di document tidak tinggal hidup di modul lain.
+S.abortClipResize = () => { if (clipDragPointerId !== null) endClipResize(); };
 if (clipResizeHandle) {
   clipResizeHandle.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return; // klik kanan/tengah bukan resize
@@ -3220,8 +3242,8 @@ function updateOnlineStatus() {
   offlineBanner.dataset.wasOffline = isOnline ? '0' : '1';
 }
 S.updateOnlineStatus = updateOnlineStatus;
-window.addEventListener('online', updateOnlineStatus);
-window.addEventListener('offline', updateOnlineStatus);
+S.onGlobal(window, 'online', updateOnlineStatus);
+S.onGlobal(window, 'offline', updateOnlineStatus);
 updateOnlineStatus();
 
 // BUGFIX 2026-09-15: blok elemen Converter (convInput..btnConvAddAll) di bawah
@@ -4863,7 +4885,9 @@ for (const tab of SUBTAB_IDS) {
 // (S.prReviewKeys), jadi dicari saat tombol ditekan. Return false = bukan urusan kita, biarkan jatuh ke pintasan lain.
 ['next', 'prev', 'set1', 'set2', 'set3', 'clear', 'accept', 'fillDown', 'select', 'extendDown', 'extendUp', 'selectAll', 'undo', 'edit']
   .forEach((k) => { const id = 'konv.rv.' + k; konvHandlers[id] = (e) => { const h = S.prReviewKeys && S.prReviewKeys[id]; return h ? h(e) : false; }; });
-_globalOffs.push(installShortcuts('konversian', konvHandlers));
+// Disposer disimpan supaya suspend() bisa melepasnya dan resume() memasangnya lagi (installShortcuts dipanggil ulang).
+let _shortcutOff = installShortcuts('konversian', konvHandlers);
+_globalOffs.push(() => { if (_shortcutOff) { _shortcutOff(); _shortcutOff = null; } });
 // Tooltip + aria-keyshortcuts diambil dari registry, bukan diketik manual di markup.
 applyShortcutHints({
   '#btn-sesi-baru': { ids: ['konv.sesiBaru'], base: 'Mulai Sesi Baru' },
@@ -5180,6 +5204,7 @@ async function openSesi(id, opts) {
     // User pindah modul selagi fetch jalan: modul ini sudah dibongkar, jangan attach / subscribe realtime
     // ke layar yang gak ada (channel-nya bakal yatim, dan "online" di sesi itu padahal orangnya sudah pergi).
     if (myMountGen !== _mountGen) return;
+    if (_suspended) { if (restore) _pendingRestore = true; return; } // diparkir selagi fetch: layar belum disentuh; resume() mengulang restore, buka manual cukup diklik ulang
     if (restore) {
       // Cuma sesi 'berjalan' yang di-resume diam-diam (yang selesai tetap bisa dibuka dari daftar).
       if (!bisaDiResume(sesi)) { sesiPointer.clear(); return; }
@@ -5225,6 +5250,7 @@ async function openSesi(id, opts) {
     // orang yang pertama nyatetnya.
     await S.loadChecklistForSesi(sesi.id);
     if (myMountGen !== _mountGen) return; // dibongkar selagi checklist dimuat: jangan subscribe (lihat catatan di atas)
+    if (_suspended) return; // diparkir selagi checklist dimuat: sesi sudah ter-attach, resume() yang subscribe realtime
     if (typeof S.subscribeToSesiRealtime === 'function') S.subscribeToSesiRealtime(S.currentSesiId);
   } catch (err) {
     if (restore) {
@@ -5889,6 +5915,97 @@ S.convManualSearch = convManualSearch;
   // actually applied it, so a fresh mount always landed on whatever
   // switchSubTab defaults to (Cari Produk), same class of bug crud-produk's
   // mount() already guards against via `switchView(initialSub || 'produk')`.
+  // ── KEEP-ALIVE: suspend() / resume() / isDirty() (kontrak router.js; rencana Fase 2) ────────────────
+  // router.js memanggil suspend() SEBELUM memindahkan DOM container ke fragment, dan resume() SESUDAH DOM
+  // dipasang lagi. Yang HARUS dijaga: state utuh (S.clipboard, sesi kepegang, hasil cari, filter, scroll, panel).
+  // Karena itu suspend() tidak memanggil S.sesi.detach(), tidak mereset S.clipboard, dan tidak menghapus
+  // window.__konvBridge / window.switchTab / handler inline lain (markup memakainya) — itu urusan unmount().
+  //
+  // Yang dilepas saat diparkir: listener document/window (registry S.onGlobal + shortcut), channel realtime
+  // sesi (rekan tidak melihatmu "online" di sesi itu) + channel & timer badge hitungan sesi, drag resize yang
+  // masih jalan, dan 3 elemen yang menempel ke <body> (router hanya memindahkan container).
+  // Sengaja TIDAK dihentikan: debounce simpan qty/header (cuma 0,4-0,7 dtk, harus selesai, bukan dibatalkan);
+  // polling link Drive di convFlow (membaca elemen yang sudah dipegang, berhenti sendiri sesudah N percobaan);
+  // listener auth (token tetap segar selagi diparkir; SIGNED_OUT -> router membuang modul + pointer dibersihkan).
+  const BODY_ELEMENT_IDS = ['sph-riwayat-modal', 'konversi-riwayat-modal', 'set-stok-pop'];
+  function suspendKonversian() {
+    if (_suspended) return;
+    _suspended = true;
+    // 1. Popup kecil ditutup dulu (selagi DOM masih terpasang), supaya tidak muncul terbuka saat balik.
+    try { S.setClipMoreOpen?.(false); } catch (err) { console.warn('konversian suspend: tutup menu more gagal', err); }
+    try { if (S.acBox) S.acBox.style.display = 'none'; } catch { /* acBox belum ada */ }
+    try { document.getElementById('rt-feed-wrap')?.classList.add('rt-feed-collapsed'); } catch { /* feed belum ada */ }
+    // 2. Listener document/window + shortcut + drag resize yang mungkin sedang berjalan.
+    try { S.abortClipResize?.(); } catch (err) { console.warn('konversian suspend: abort drag gagal', err); }
+    try { _bindings.lepas(); } catch (err) { console.error('konversian suspend: lepas listener gagal', err); }
+    if (_shortcutOff) { try { _shortcutOff(); } catch (err) { console.error('konversian suspend: lepas shortcut gagal', err); } _shortcutOff = null; }
+    // 3. Realtime: channel sesi (sesi-db-*, sesi-presence-*) + timer "editing"/away, lalu channel & timer badge hitungan.
+    //    S.currentSesiId / S.sesi TIDAK disentuh: resume() subscribe lagi memakainya.
+    try { S.unsubscribeFromSesiRealtime?.(); } catch (err) { console.error('konversian suspend: unsubscribe realtime gagal', err); }
+    try { S.__konvSesiCountCleanup?.(); } catch (err) { console.error('konversian suspend: cleanup badge sesi gagal', err); }
+    // 4. Elemen di <body>: dicabut (bukan dihapus) supaya listener + isinya utuh saat resume().
+    //    CSS modul ikut diparkir router (media="not all"), jadi kalau dibiarkan mereka tampil tanpa style di modul lain.
+    _bodyParked = [];
+    BODY_ELEMENT_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('show');
+      if (id === 'set-stok-pop') el.style.display = 'none';
+      el.remove();
+      _bodyParked.push(el);
+    });
+  }
+
+  // Sesi yang kepegang waktu diparkir masih layak dilanjutkan? Cek ke server (event realtime yang lewat selagi
+  // diparkir TIDAK dikirim ulang), lalu subscribe lagi; subscribe memicu resyncSesi() yang menarik item/header terbaru.
+  async function rehidrasiSesiSetelahResume() {
+    const id = S.sesi.id;
+    if (id == null || S.sesi.phase === 'idle') return;
+    const masihBerlaku = () => !_suspended && myMountGen === _mountGen && S.sesi.id != null && String(S.sesi.id) === String(id);
+    // Cuma fase 'active' yang divalidasi. 'closed' (habis Record, masih dipegang buat Export -REVx) dibiarkan.
+    if (S.sesi.phase === 'active') {
+      try {
+        const res = await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(id)}&select=id,status`);
+        if (!masihBerlaku()) return;
+        if (res.ok) {
+          const rows = await res.json();
+          if (!masihBerlaku()) return;
+          // Hilang (dihapus / RLS menolak) atau sudah selesai (ditutup rekan): lepas diam-diam, layar kembali ke empty state.
+          if (!bisaDiResume(rows[0])) { S.sesi.detach('stale'); return; }
+        }
+        // !res.ok (offline, token): sesi tetap dipegang; realtime + resync berikutnya yang menyusul.
+      } catch (err) {
+        console.warn('konversian resume: validasi sesi gagal', err);
+        if (!masihBerlaku()) return;
+      }
+    }
+    if (typeof S.subscribeToSesiRealtime === 'function') S.subscribeToSesiRealtime(S.currentSesiId);
+  }
+
+  async function resumeKonversian() {
+    if (!_suspended) return;
+    _suspended = false;
+    try { _bindings.sambung(); } catch (err) { console.error('konversian resume: pasang listener gagal', err); }
+    if (!_shortcutOff) { try { _shortcutOff = installShortcuts('konversian', konvHandlers); } catch (err) { console.error('konversian resume: pasang shortcut gagal', err); } }
+    _bodyParked.forEach((el) => document.body.appendChild(el));
+    _bodyParked = [];
+    window.switchTab = S.switchTab; // handler inline markup; di-set ulang jaga-jaga (modul lain tidak boleh menimpa namanya)
+    try { _syncSesiUrl?.(); } catch (err) { console.warn('konversian resume: sinkron URL gagal', err); } // klik sidebar membuka URL polos: tulis ?sesi= lagi
+    try { S.__konvSesiCountInit?.(); } catch (err) { console.error('konversian resume: hidupkan badge sesi gagal', err); }
+    if (_pendingRestore) { _pendingRestore = false; restoreSesiIfAny(); return; } // diparkir sebelum restore mount sempat jalan
+    await rehidrasiSesiSetelahResume();
+  }
+
+  // isDirty() SENGAJA sempit: true hanya kalau ada yang BENAR-BENAR belum tersimpan (sesi sedang dibuat, atau
+  // penulisan qty / item / header ke DB masih menggantung). Bukan sekadar "ada sesi aktif": sesinya aman di server
+  // dan dipulihkan lapis 2 (pointer), jadi Konversian boleh dibuang TTL / LRU.
+  function isDirtyKonversian() {
+    if (S.sesi.phase === 'creating') return true;
+    return !!(S.hasPendingSesiWrites && S.hasPendingSesiWrites());
+  }
+
+  _lifecycle = { suspend: suspendKonversian, resume: resumeKonversian, isDirty: isDirtyKonversian };
+
   switchSubTab(initialSub || 'cari');
 }
 
@@ -5904,12 +6021,21 @@ export function setSubroute(sub) {
   _syncSesiUrl?.();
 }
 
+// ── Kontrak keep-alive router.js (suspend + resume wajib berpasangan; isDirty opsional) ──────────
+// Implementasinya ada di mount() (closure state); ini cuma pintunya. Lihat blok "KEEP-ALIVE" di mount().
+export function suspend() { _lifecycle?.suspend(); }
+export function resume() { return _lifecycle?.resume(); }
+export function isDirty() { try { return _lifecycle ? _lifecycle.isDirty() : false; } catch { return true; } }
+
 export function unmount() {
   // Paling awal: sejak baris ini, restore sesi / sinkron URL milik mount ini yang masih menggantung
   // (fetch belum kelar, event async) tahu dirinya sudah basi. Pointer SENGAJA tidak disentuh di sini:
   // pindah modul bukan alasan melupakan sesi (itulah gunanya pointer).
   _mountGen++;
   _syncSesiUrl = null;
+  _lifecycle = null; // unmount() boleh jalan SETELAH suspend() dan saat DOM terlepas (TTL / LRU / logout): semua langkah di bawah harus tahan itu
+  _suspended = false;
+  _bodyParked = []; // elemen <body> yang dicabut suspend() ikut dibuang (mereka tidak lagi ada di dokumen)
   try { _mobileNavCleanup?.(); } catch (err) { console.error('unmount konversian: mobile nav cleanup gagal', err); }
   _mobileNavCleanup = null;
   // Lepas semua listener global yang didaftarkan lewat S.onGlobal (paste, klik
@@ -5918,6 +6044,7 @@ export function unmount() {
   const offs = _globalOffs;
   _globalOffs = [];
   offs.forEach(off => { try { off(); } catch (err) { console.error('unmount konversian: lepas listener global gagal', err); } });
+  try { _bindings.buang(); } catch (err) { console.error('unmount konversian: buang registry listener gagal', err); }
 
   const bridge = window.__konvBridge;
   if (bridge) {

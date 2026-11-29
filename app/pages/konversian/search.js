@@ -1072,6 +1072,6 @@ S.searchInput.addEventListener('keydown', e => {
 
 function __konvDismissAcOnOutsideClick(e) { if(!document.querySelector('.search-wrap').contains(e.target)) S.acBox.style.display='none'; }
 S.__konvDismissAcOnOutsideClick = __konvDismissAcOnOutsideClick;
-document.addEventListener('click', __konvDismissAcOnOutsideClick);
+S.onGlobal(document, 'click', __konvDismissAcOnOutsideClick); // dilepas di suspend()/unmount(), dipasang lagi di resume()
 
 }
