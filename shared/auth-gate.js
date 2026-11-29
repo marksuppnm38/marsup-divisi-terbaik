@@ -96,13 +96,14 @@ function loadLink(id, href) {
 }
 
 const GATE_CSS = `
+#pw-gate,#pw-gate *,#pw-gate *::before,#pw-gate *::after{box-sizing:border-box}
 #pw-gate{--g-panel:#e3e7ed;--g-tray:#eef1f5;--g-steel:#8a95a5;--g-steel-hi:#fbfcfd;--g-engrave:#7a8493;
   font-family:'Inter',system-ui,sans-serif;color:var(--text);background:var(--bg);align-items:stretch;justify-content:stretch}
 html[data-theme="dark"] #pw-gate{--g-panel:#101112;--g-tray:#17191b;--g-steel:#626d7a;--g-steel-hi:#bcc6d1;--g-engrave:#6e7884}
 #pw-gate .pwg-shell{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);overflow:auto}
 #pw-gate .pwg-panel{background:var(--g-panel);border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4vh 3vw}
 #pw-gate .pwg-tray{height:min(88vh,760px);aspect-ratio:3/4;max-width:100%;display:block}
-#pw-gate .pwg-main{display:flex;align-items:center;justify-content:center;padding:32px 24px}
+#pw-gate .pwg-main{display:flex;align-items:center;justify-content:center;padding:32px 24px;min-width:0}
 #pw-gate .pwg-card{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:stretch;text-align:left}
 #pw-gate .pwg-logo{height:30px;width:auto;align-self:flex-start;margin:0 0 44px;object-fit:contain}
 #pw-gate .pwg-logo-dark{display:none}
@@ -120,7 +121,8 @@ html[data-theme="dark"] #pw-gate .pwg-logo-dark{display:block}
 #pw-gate .pwg-peek{position:absolute;right:6px;top:50%;transform:translateY(-50%);height:32px;padding:0 10px;border:0;border-radius:7px;background:none;font:inherit;font-size:12.5px;font-weight:500;color:var(--accent-text);cursor:pointer}
 #pw-gate .pwg-peek:hover{background:var(--accent-soft)}
 #pw-gate .pwg-peek:focus-visible,#pw-gate .pwg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#pw-gate #pw-gate-turnstile{margin:4px 0 14px;min-height:65px;display:flex;justify-content:center;align-items:center}
+#pw-gate #pw-gate-turnstile{margin:4px 0 14px;min-height:65px;display:block;width:100%;max-width:100%;overflow:hidden}
+#pw-gate #pw-gate-turnstile iframe{display:block;max-width:100%}
 #pw-gate .pwg-btn{width:100%;height:46px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s,transform .05s}
 #pw-gate .pwg-btn:hover:not(:disabled){background:var(--accent-hover)}
 #pw-gate .pwg-btn:active:not(:disabled){transform:translateY(1px)}
@@ -139,6 +141,8 @@ html[data-theme="dark"] #pw-gate .pwg-logo-dark{display:block}
   #pw-gate .pwg-shell{grid-template-columns:minmax(0,1fr)}
   #pw-gate .pwg-panel{display:none}
   #pw-gate .pwg-logo{margin-bottom:32px}
+  #pw-gate .pwg-main{padding:24px 20px}
+  #pw-gate .pwg-field input{font-size:16px}  /* cegah auto-zoom Brave/Chrome Android saat fokus */
   #pw-gate .pwg-title{font-size:30px}
 }
 @media (prefers-reduced-motion:reduce){

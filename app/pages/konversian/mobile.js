@@ -121,6 +121,42 @@ export function installMobileNav(S) {
       if (btnReq && headerRight && btnReq.parentNode !== headerRight) headerRight.appendChild(btnReq);
     }
   }
+  // Keluar dari Sesi + Selesaikan Sesi: di HP pindah ke menu ⋯ (Fase 4 sudah punya menu itu), supaya strip header
+  // clipboard hanya berisi identitas sesi + ⋯ + tutup. Elemen & ID asli yang dipindah, handler clipboard.js ikut jalan.
+  const btnLeave = q('btn-leave-sesi');
+  const btnEnd = q('btn-end-sesi');
+  const moreMenu = q('clip-more-menu');
+  const exitGroup = root.querySelector('.clip-sesi-exit');
+  function placeSesiButtons() {
+    if (!moreMenu || !exitGroup) return;
+    const sep = moreMenu.querySelector('.clip-more-sep');
+    if (isPhone()) {
+      [btnLeave, btnEnd].forEach(b => {
+        if (!b || b.parentNode === moreMenu) return;
+        b.classList.add('clip-more-item');
+        b.setAttribute('role', 'menuitem');
+        moreMenu.insertBefore(b, sep);
+      });
+    } else {
+      [btnLeave, btnEnd].forEach(b => {
+        if (!b || b.parentNode === exitGroup) return;
+        b.classList.remove('clip-more-item');
+        b.removeAttribute('role');
+        exitGroup.appendChild(b);
+      });
+    }
+  }
+  // Judul header mengikuti layar: tab Clipboard memakai panel yang sama dengan Cari Produk, jadi teks aslinya ("Cari Produk") salah.
+  const crumbEl = q('pw-topbar-crumb-text');
+  let crumbAsli = crumbEl ? crumbEl.textContent : '';
+  const setCrumb = () => {
+    if (!crumbEl) return;
+    const onClip = isPhone() && q('panel-clip')?.classList.contains('active');
+    const t = crumbEl.textContent;
+    if (onClip) { if (t !== 'Clipboard') { crumbAsli = t; crumbEl.textContent = 'Clipboard'; } }
+    else if (t === 'Clipboard') crumbEl.textContent = crumbAsli;
+    else crumbAsli = t;
+  };
   const setPhoneClass = () => document.documentElement.classList.toggle('konv-phone', isPhone());
 
   function goSub(sub) {
@@ -184,6 +220,7 @@ export function installMobileNav(S) {
       .find(s => q('subtab-' + s)?.classList.contains('active')) || 'cari';
   }
   function sync() {
+    setCrumb();
     if (!isPhone()) return;
     const onClip = q('panel-clip')?.classList.contains('active');
     const sub = activeSub();
@@ -210,7 +247,8 @@ export function installMobileNav(S) {
   ['subtab-cari', 'subtab-sesi', 'subtab-riwayat', 'subtab-project', 'subtab-converter', 'subtab-setcari',
    'subtab-dictionary', 'panel-clip', 'sesi-badge', 'tab-badge', 'setcari-badge']
     .forEach(id => { const el = q(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'], childList: true, characterData: true, subtree: id.endsWith('badge') }); });
-  const onViewport = () => { setPhoneClass(); place(); if (!isPhone()) closeSheet(); sync(); };
+  if (crumbEl) mo.observe(crumbEl, { childList: true, characterData: true, subtree: true });
+  const onViewport = () => { setPhoneClass(); place(); placeSesiButtons(); if (!isPhone()) closeSheet(); sync(); };
   const offResize = S.onGlobal ? S.onGlobal(window, 'resize', onViewport) : (window.addEventListener('resize', onViewport), () => window.removeEventListener('resize', onViewport));
   onViewport();
 
@@ -225,6 +263,8 @@ export function installMobileNav(S) {
       if (live && live.parentNode !== toolbar) toolbar.insertBefore(live, pill ? pill.nextSibling : toolbar.firstChild);
       if (btnReq && headerRight && btnReq.parentNode !== headerRight) headerRight.appendChild(btnReq);
     }
+    if (crumbEl && crumbEl.textContent === 'Clipboard') crumbEl.textContent = crumbAsli;
+    if (moreMenu && exitGroup) [btnLeave, btnEnd].forEach(b => { if (b && b.parentNode === moreMenu) { b.classList.remove('clip-more-item'); b.removeAttribute('role'); exitGroup.appendChild(b); } });
     topbar?.classList.remove('glass');
     menuBtn.remove();
     bar.remove();
