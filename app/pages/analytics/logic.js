@@ -210,5 +210,3 @@ export function umurLabel(hari) {
 // ── Deep link (halaman ini tidak menulis data apa pun; hanya mengarahkan) ──────────────
 const NAV_SAH = new Set(['/konversian/dictionary', '/konversian/cari', '/dashboard', '/crud-produk']);
 export function deepLink(tujuan) { return NAV_SAH.has(tujuan) ? tujuan : null; }
-export const LINK_KAMUS = '/konversian/dictionary';   // aksi tambah alias untuk bucket `kamus`
-export const LINK_KATALOG = '/konversian/cari';       // cari kandidat produk untuk bucket `katalog`
