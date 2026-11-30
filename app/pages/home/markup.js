@@ -51,6 +51,15 @@ export const MODULES = [
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M12 9v6"/><path d="M9 12h6"/></svg>',
   },
   {
+    id: 'analytics',
+    title: 'Analytics & Trends',
+    desc: 'Apa yang paling diminta, apa yang belum terpenuhi.',
+    url: '/analytics',
+    migrated: true,
+    color: '#0EA5E9',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
+  },
+  {
     id: 'kompres-pdf',
     title: 'Kompres PDF',
     desc: 'Smaller files, same content.',
