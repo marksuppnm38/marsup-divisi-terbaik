@@ -312,7 +312,7 @@ function assetUrlRewritePlugin(cssMap, jsMap) {
 // ─── Step 3: bundle app/router.js (and everything it imports) into hashed
 // chunks under dist/chunks/. Returns the public URL of the router entry
 // chunk, so index.html's <script src="/app/router.js"> can be corrected.
-async function bundleApp(cssMap, jsMap) {
+async function bundleApp(cssMap, jsMap, buildId) {
   const result = await build({
     entryPoints: [path.join(ROOT, 'app/router.js')],
     bundle: true,
@@ -327,6 +327,8 @@ async function bundleApp(cssMap, jsMap) {
     chunkNames: 'chunks/[name]-[hash]',
     metafile: true,
     plugins: [assetUrlRewritePlugin(cssMap, jsMap)],
+    // Build id tertanam di bundle; dibandingkan dengan /version.json oleh shared/deploy-skew.js.
+    define: { __PNM_BUILD_ID__: JSON.stringify(buildId) },
     logLevel: 'info',
   });
 
@@ -393,9 +395,12 @@ async function main() {
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.mkdir(OUT, { recursive: true });
 
+  // Id unik per build: commit Vercel kalau ada, selain itu waktu build. Dipakai untuk deteksi tab versi lama.
+  const buildId = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 12) || Date.now().toString(36);
   const { cssMap, jsMap } = await buildHashedAssetMaps();
-  const routerPublicUrl = await bundleApp(cssMap, jsMap);
+  const routerPublicUrl = await bundleApp(cssMap, jsMap, buildId);
   await copyStaticFiles(routerPublicUrl, jsMap);
+  await fs.writeFile(path.join(OUT, 'version.json'), JSON.stringify({ build: buildId }));
 
   console.log('Build complete ->', OUT);
   console.log('Router entry ->', routerPublicUrl);
