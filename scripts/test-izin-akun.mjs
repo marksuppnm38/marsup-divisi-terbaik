@@ -103,6 +103,19 @@ test('knownPermIds memuat modul dan submodul, dan setiap id lolos format constra
   for (const id of k) assert.match(id, fmt, id);
 });
 
+test('analytics: ada di knownPermIds dan bisa disembunyikan per akun (tanpa SQL izin)', async () => {
+  const FMT = /^[a-z0-9-]{1,40}(\/[a-z0-9-]{1,40})?$/; // sama dengan izin_modul_valid() di SQL
+  assert.ok(knownPermIds().has('analytics'));
+  assert.match('analytics', FMT);
+  await loginAs(staff(['analytics']));
+  assert.equal(isModuleAllowed('analytics'), false);
+  assert.equal(ids().includes('analytics'), false);
+  assert.ok(ids().includes('dashboard'));
+  await loginAs(staff([]));
+  assert.equal(isModuleAllowed('analytics'), true);
+  assert.ok(ids().includes('analytics'));
+});
+
 // ════════════════════════════════════════════════════════════════════════════════════════════
 // Halaman Pengaturan > User Management (app/pages/pengaturan/): logika murni state.js + sel tabel table.js
 // ════════════════════════════════════════════════════════════════════════════════════════════

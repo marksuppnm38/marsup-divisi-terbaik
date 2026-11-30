@@ -21,6 +21,7 @@ const NAV_ICONS = {
   'crud-produk':   'ti-database',
   'dashboard':     'ti-layout-dashboard',
   'populasi':      'ti-building-hospital',
+  'analytics':     'ti-chart-line',
   'kompres-pdf':   'ti-file-zip',
   'export-gambar': 'ti-photo',
   'uploader-wiki': 'ti-table-export',

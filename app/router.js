@@ -77,6 +77,7 @@ const ROUTES = {
   'crud-produk': () => import('./pages/crud-produk/index.js'),
   'dashboard': () => import('./pages/dashboard/index.js'),
   'populasi': () => import('./pages/populasi/index.js'),
+  'analytics': () => import('./pages/analytics/index.js'),
   'stok': () => import('./pages/stok/index.js'),
   // Admin saja (is_superuser). Tidak ada di MODULES: sidebar menambahkannya sendiri untuk admin (nav-markup.js).
   'pengaturan': () => import('./pages/pengaturan/index.js'),
