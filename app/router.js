@@ -49,6 +49,9 @@ import { initAuthGate } from '../shared/auth-gate.js';
 // buat penjelasan root cause-nya. Dipanggil sekali di bawah, sebelum
 // initAuthGate() supaya sudah aktif dari gate pertama kali muncul.
 import { initNoAutofillGuard } from '../shared/no-autofill.js';
+// Versi basi (tab lama vs deploy baru): aset ber-hash yang hilang bikin halaman tampil tanpa CSS sampai
+// refresh. Penjelasan lengkap di shared/deploy-skew.js.
+import { installDeploySkewGuard, handleStaleBuild, isChunkLoadError } from '../shared/deploy-skew.js';
 // Same two registries nav-markup.js already imports to draw the sidebar
 // accordion (see app/pages/nav/nav-markup.js's SUBNAV) -- reused here as
 // the single source of truth for "is this sub-route real", so router.js
@@ -691,6 +694,7 @@ async function render() {
     clearSkeleton(skelTimer);
     // Chunk gagal diunduh (koneksi putus / versi baru baru saja dideploy): beri tahu, jangan layar kosong.
     console.error(`gagal memuat modul "${module}":`, err);
+    if (isChunkLoadError(err)) handleStaleBuild(); // versi basi: reload sekali (atau banner kalau ada draft)
     if (mySeq === renderSeq) {
       container.innerHTML = `<div style="max-width:520px;margin:60px auto;font-family:sans-serif;">
       <p>Halaman "${module}" gagal diunduh. Cek koneksi internet, lalu muat ulang halaman.</p>
@@ -998,6 +1002,12 @@ function startIdlePrefetch() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  installDeploySkewGuard({
+    // __PNM_BUILD_ID__ diisi scripts/build.mjs lewat esbuild `define`; tidak ada di mode dev.
+    buildId: typeof __PNM_BUILD_ID__ !== 'undefined' ? __PNM_BUILD_ID__ : null,
+    // Reload otomatis ditahan selagi ada draft belum disimpan (halaman aktif atau modul terparkir).
+    isBusy: () => (!!currentPage && pageDirty(currentPage)) || parkingLot.dirtyIds().length > 0,
+  });
   initNoAutofillGuard();
   initAuthGate({ onReady: startRouting, onLoggedOut: stopRouting });
 });
