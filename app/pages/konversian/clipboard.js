@@ -2,6 +2,8 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+import { brandAcuan, cariBrandAsing, selisihDom } from './brand-guard.js';
+
 export function installClipboard(S) {
 // ══════════════════════════════════════════
 // SESI KONVERSI: bikin "clipboard" jadi objek yang tersimpan di server,
@@ -1165,7 +1167,7 @@ S.handleClipToggleClick = handleClipToggleClick; // dipakai tombol "Tambahkan ke
 // Dari mana barisnya berasal (hasil cari / katalog) urusan pemanggil — lihat produk-katalog.js (S.getProduk, S.muatProduk).
 // opts.noToggle: produk yang sudah ada di clipboard DILEWATI ('dup'), bukan dikeluarkan.
 // Mengembalikan 'added' | 'removed' | 'dup' | 'firm' | 'stok'.
-function tambahProdukKeClip(r, opts) {
+function tambahProdukKeClip(r, opts) { // opts.via = dari fitur mana produk ini masuk (dicatat di item, tampil di peringatan Export)
   if (S.clipboard.some(c => c.kode_produk === r.kode_produk)) {
     if (opts && opts.noToggle) return 'dup';
     removeFromClip(r.kode_produk);
@@ -1192,7 +1194,8 @@ function tambahProdukKeClip(r, opts) {
     tahun_harga_swasta: r.tahun_harga_swasta || null,
     stok_status: r.stok_status || null,
     stok_qty: r.stok_qty ?? null,
-    qty: 1
+    qty: 1,
+    _via: (opts && opts.via) || 'manual'
   };
   // Produk ini sudah dialokasikan di Kebutuhan RS (qty permintaan terisi) → qty langsung ikut, bukan 1.
   const rsQtyAwal = typeof S.rsQtyForClipItem === 'function' ? S.rsQtyForClipItem(newItem) : null;
@@ -1277,6 +1280,42 @@ function removeFromClip(kode) {
     });
   }
 }
+S.removeFromClip = removeFromClip;
+
+// Penjaga sebelum Export / Record: data yang dikirim harus SAMA dengan yang terlihat di layar, dan tidak boleh memuat brand
+// lain diam-diam. Mengembalikan true kalau boleh lanjut. Dipanggil dari runExportExcel() dan tombol Record (index.js).
+//  1. Daftar di layar != S.clipboard  -> gambar ulang, beri tahu, JANGAN lanjut (staf harus melihat isi sebenarnya dulu).
+//  2. Ada produk brand lain dari brand acuan sesi (pill brand, atau brand terbanyak) -> tanya: keluarkan lalu lanjut / batal.
+async function jagaBrandClipboard() {
+  const items = S.clipboard || [];
+  if (!items.length) return true;
+  const domKodes = [...S.clipList.querySelectorAll('.clip-item[data-kode]')]
+    .filter(n => !n.classList.contains('rt-removing')).map(n => n.dataset.kode);
+  const beda = selisihDom(domKodes, items);
+  if (beda.hanyaData.length || beda.hanyaLayar.length) {
+    console.warn('[clipboard] layar tidak sinkron dengan data', beda, items.filter(i => beda.hanyaData.includes(i.kode_produk)).map(i => ({ kode: i.kode_produk, via: i._via })));
+    updateClipboard();
+    S.showToast('Daftar Clipboard tadi tidak sinkron dengan datanya — sudah digambar ulang', 'warning',
+      { detail: `Cek lagi isinya, lalu ulangi. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
+    return false;
+  }
+  try { await S.enrichBrand(items); } catch (e) { /* brand tidak terbaca: tidak ada yang bisa dituduh */ }
+  const asing = cariBrandAsing(items, brandAcuan(items, S.selectedBrand));
+  if (!asing.length) return true;
+  const acuan = brandAcuan(items, S.selectedBrand);
+  const daftar = asing.slice(0, 8).map(i => `• ${i.kode_produk} (${i.brand}) — masuk lewat: ${i._via || 'tidak diketahui'}`).join('\n')
+    + (asing.length > 8 ? `\n• …dan ${asing.length - 8} lainnya` : '');
+  const ok = await S.showConfirmModal({
+    title: `${asing.length} produk brand lain di Clipboard`,
+    text: `Mayoritas isi Clipboard brand ${acuan}, tapi ada produk brand lain yang akan ikut ke file:\n${daftar}\n\nKeluarkan dari Clipboard lalu lanjut?`,
+    okText: 'Keluarkan & lanjut', cancelText: 'Batal', danger: true, multiline: true
+  });
+  if (!ok) return false;
+  asing.forEach(i => removeFromClip(i.kode_produk));
+  return true;
+}
+S.jagaBrandClipboard = jagaBrandClipboard;
+
 function updateClipAggregates() {
   if (S.checklistPermintaanId && S.checklistItems.length) S.refreshRollupHeadersOnly();
   const n = S.clipboard.length;
@@ -1541,7 +1580,7 @@ function mapSesiItemRowToClipItem(it) {
     tipe: it.tipe, is_set: it.is_set, produk_id: it.produk_id, no_akd: it.no_akd,
     kode_kfa: it.kode_kfa, link_v6: it.link_v6, harga_ekat: it.harga_ekat, tahun_harga: it.tahun_harga,
     harga_swasta: it.harga_swasta, tahun_harga_swasta: it.tahun_harga_swasta,
-    stok_status: it.stok_status, stok_qty: it.stok_qty, qty: it.qty, _sesiItemId: it.id
+    stok_status: it.stok_status, stok_qty: it.stok_qty, qty: it.qty, _sesiItemId: it.id, _via: 'sesi/kolaborator'
   };
 }
 S.mapSesiItemRowToClipItem = mapSesiItemRowToClipItem;
@@ -1948,6 +1987,11 @@ S.btnExport.addEventListener('click', async () => {
   }
 });
 async function runExportExcel() {
+  if (!(await jagaBrandClipboard())) return;
+  // SATU potret isi Clipboard untuk seluruh export (+ Record otomatisnya). Export berjalan lama (cek revisi, ambil gambar, rincian set,
+  // lampiran) dan S.clipboard bisa berubah di tengah jalan (kolaborator, Auto-Match); membaca S.clipboard langsung membuat sheet
+  // yang satu dengan yang lain, dan Record, bisa beda isi dari yang dilihat staf saat menekan Export.
+  const clip = S.clipboard.slice();
   const namaRs = S.inpRs.value.trim() || 'RS';
   const namaSales = S.inpSales.value.trim() || 'Sales';
   const tanggal = new Date().toLocaleDateString('id-ID', {day:'2-digit', month:'long', year:'numeric'});
@@ -1975,8 +2019,8 @@ async function runExportExcel() {
     wb.created = new Date();
 
     // ── COLLECT ALL ITEMS NEEDED FOR IMAGE FETCH ──
-    const sets = S.clipboard.filter(i => i.is_set);
-    const satuans = S.clipboard.filter(i => !i.is_set && i.tipe !== 'UNIT');
+    const sets = clip.filter(i => i.is_set);
+    const satuans = clip.filter(i => !i.is_set && i.tipe !== 'UNIT');
 
     // fetch set items
     setProgress(0, sets.length + 1, 'Mengambil rincian set…');
@@ -1989,7 +2033,7 @@ async function runExportExcel() {
 
     // collect all items needing images (keep kode_produk as map key, kode_asli for URL)
     const allKodesMap = new Map(); // kode_produk -> kode_asli
-    S.clipboard.forEach(item => {
+    clip.forEach(item => {
       if (!item.is_set && item.tipe !== 'UNIT') allKodesMap.set(item.kode_produk, item.kode_asli);
       else if (setItemsMap[item.kode_produk]) {
         setItemsMap[item.kode_produk].forEach(si => allKodesMap.set(si.kode_produk, si.kode_asli));
@@ -2009,10 +2053,10 @@ async function runExportExcel() {
     // sebagai tanda export selesai, jadi dialog harus muncul selagi label masih "0 / N".
     {
       const namaByKode = new Map();
-      S.clipboard.forEach(it => namaByKode.set(it.kode_produk, it.nama_produk));
+      clip.forEach(it => namaByKode.set(it.kode_produk, it.nama_produk));
       Object.values(setItemsMap).forEach(arr => (arr || []).forEach(si => namaByKode.set(si.kode_produk, si.nama_produk)));
       const tanpaGambar = kodesArr.filter(k => !imgMap[k]).map(k => ({ kode_produk: k, nama_produk: namaByKode.get(k) || '' }));
-      const tanpaHarga = S.clipboard.filter(S.itemTanpaHarga);
+      const tanpaHarga = clip.filter(S.itemTanpaHarga);
       const lanjut = await S.preflightExport({ aksi: 'export', tanpaHarga, tanpaGambar, konteks: 'lampiran set / gambar' });
       if (!lanjut) {
         if (window.convFlow && window.convFlow.cancelPending) window.convFlow.cancelPending();
@@ -2064,7 +2108,7 @@ async function runExportExcel() {
     }
 
     // Warna header sheet non-set: 1 brand saja di clipboard -> warna brand (ADLER merah), campur/kosong -> biru.
-    const exportTheme = await S.rowsBrandTheme(S.clipboard);
+    const exportTheme = await S.rowsBrandTheme(clip);
 
     // ── SHEET 1: SUMMARY ──
     const wsSummary = wb.addWorksheet('SUMMARY');
@@ -2099,7 +2143,7 @@ async function runExportExcel() {
     let sumRow = SUM_FIRST_ROW;
     let grandTotal = 0;
     const stokColIdx = S.modeSwastaOutput ? 7 : 8;
-    S.clipboard.forEach((item, idx) => {
+    clip.forEach((item, idx) => {
       const row = wsSummary.getRow(sumRow);
       const hargaPakai = S.modeSwastaOutput ? (item.harga_swasta || 0) : (item.harga_ekat || 0);
       const total = hargaPakai * (item.qty || 1);
@@ -2220,7 +2264,7 @@ async function runExportExcel() {
           // Diminta cuma ditulis SEKALI di baris pertama grup lalu di-merge
           // vertikal ke bawah — kebutuhan tetap satu, item-nya yang berbaris.
           const matchedList = (item.matched_items || [])
-            .map(l => S.clipboard.find(c => c.kode_produk === l.kode_produk))
+            .map(l => clip.find(c => c.kode_produk === l.kode_produk))
             .filter(Boolean);
           const rowCount = Math.max(matchedList.length, 1);
           const startRow = kbRow;
@@ -2437,7 +2481,7 @@ async function runExportExcel() {
     // Dulu cuma dicek buat tipe UNIT. Sekarang brosur bisa diupload utk tipe apa aja
     // (lihat fitur drag&drop lampiran), jadi semua item di clipboard dicek satu-satu;
     // yg gak ada lampirannya dilewatin aja (gak bikin sheet kosong).
-    const lampiranCandidates = S.clipboard;
+    const lampiranCandidates = clip;
     if (lampiranCandidates.length > 0) {
       const usedSheetNames = new Set();
       function uniqueSheetName(base) {
@@ -2527,7 +2571,7 @@ async function runExportExcel() {
     S.lastExportNamaSales = namaSales;
     // Export = konversi ini beneran kejadian -> pastikan sesinya punya Record (tahap database; Sheet tetap manual).
     // Fire-and-forget: gak boleh nahan/ngegagalin export. Nama file di atas sudah dihitung sebelum ini, jadi gak berubah.
-    if (S.autoRecordCurrent) S.autoRecordCurrent('export').catch((err) => {
+    if (S.autoRecordCurrent) S.autoRecordCurrent('export', clip).catch((err) => {
       // Fire-and-forget tetap (tidak menahan export), tapi kegagalan JANGAN senyap: user perlu tahu Riwayat belum tercatat.
       console.error('[auto-record export] gagal:', err);
       showToast('Export berhasil, tapi Riwayat belum tercatat', 'warning', { detail: 'Klik "Record Konversi" agar tercatat.' });

@@ -5531,6 +5531,9 @@ S.recordSubmitBtn.addEventListener('click', async () => {
     return;
   }
 
+  // Penjaga yang sama dengan Export: Record membaca S.clipboard juga. Tombol belum dimatikan di sini, jadi batal = bisa klik lagi.
+  if (!S.recordSubmitBtn.dataset.retryRecordId && S.jagaBrandClipboard && !(await S.jagaBrandClipboard())) return;
+
   const namaRs = inpRs.value.trim() || 'RS';
   const namaSales = inpSales.value.trim() || 'Sales';
   const { kategori, grandTotal } = computeKonversiSummary();
