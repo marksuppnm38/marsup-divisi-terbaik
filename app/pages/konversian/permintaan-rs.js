@@ -770,8 +770,8 @@ function anchorPanelHtml(item) {
 }
 // Tambah ke Clipboard (berurutan, sama dengan "Pakai N yang cocok"); yang gagal dilewati. TIDAK ada toast per produk:
 // pemanggil merangkum satu toast dari `gagal` lewat S.ringkasGagalClip(). Mengembalikan { ok: [kode], gagal: [hasil] }.
-function pastikanDiClipboard(kodes) {
-  return S.pasangBanyakKeClipboard(kodes);
+function pastikanDiClipboard(kodes, via) {
+  return S.pasangBanyakKeClipboard(kodes, via);
 }
 
 // "Jenis" = konteks permintaan (SET / INSTRUMENT / UNIT), diisi staff saat memasukkan permintaan supaya resolver
@@ -1542,10 +1542,12 @@ async function runWorkspaceAutoMatch(onlyIds) {
       lexicon,
       auditRate: AM_AUDIT_RATE,
       firmCheck: S.modeSwastaOutput ? null : firmCheck,
-      // Pill brand Cari Produk dipilih = HANYA brand itu. Tanpa pill: ROBUST didahulukan, dan item yang tidak ada di ROBUST dinilai ulang di
-      // brand lain (SKYLAR, ADLER, PICMA, ...; lihat resolveItemLintasBrand). Brand kosong = BUKAN brand mana pun (tidak dianggap cocok).
+      // Pill brand Cari Produk dipilih = HANYA brand itu; tanpa pill = ROBUST. Brand kosong = BUKAN brand mana pun (tidak dianggap cocok).
+      // Lintas brand (resolveItemLintasBrand: item yang tidak ada di ROBUST dinilai ulang di SKYLAR/ADLER/PICMA lalu ikut dipasang
+      // otomatis) sekarang HARUS dinyalakan sengaja lewat S.izinLintasBrand. Dulu menyala sendiri saat pill kosong, sehingga produk
+      // ADLER bisa masuk ke sesi RS yang tidak boleh melihat ADLER.
       brand: S.selectedBrand || 'ROBUST',
-      brandLain: !S.selectedBrand,
+      brandLain: !S.selectedBrand && S.izinLintasBrand === true,
       prosedur: await getProsedurIndeks(),
       brandOf: async (kodes) => { const rows = kodes.map(k => ({ kode_produk: k })); await S.enrichBrand(rows); return new Map(rows.map(r => [r.kode_produk, r.brand || ''])); },
       signal: abort,
@@ -1609,7 +1611,7 @@ async function applyAllAuto() {
     for (const { item, m } of picks) {
       if (item.status !== 'PENDING') continue;
       try {
-        const h = await S.pasangKeClipboard(m.kode);
+        const h = await S.pasangKeClipboard(m.kode, 'auto-match');
         if (!h.ok) { gagalList.push(h); continue; }
         await markItemTerpenuhiWithSingleProduk(item, m.kode);
         if (item.status === 'TERPENUHI') { ok++; amMap.delete(item.id); } else gagalList.push({ ok: false, status: 'gagal_pasang', kode: m.kode });
@@ -3365,7 +3367,7 @@ S.kbList.addEventListener('click', async (e) => {
     const kodes = [c.anchor, ...c.hasil.opsi.map(o => o.kode_produk)].filter(k => c.pilih.has(k));
     if (kodes.length < 2) return;
     btn.disabled = true;
-    const { ok: okKodes, gagal } = await pastikanDiClipboard(kodes);
+    const { ok: okKodes, gagal } = await pastikanDiClipboard(kodes, 'tawarkan-varian');
     if (okKodes.length < 2) {
       btn.disabled = false;
       S.showToast('Opsi tidak bisa dipasang', 'warning', { detail: `Kurang dari 2 produk yang berhasil masuk Clipboard${gagal.length ? ` — ${S.ringkasGagalClip(gagal)}` : ''}.` });
@@ -3394,7 +3396,7 @@ S.kbList.addEventListener('click', async (e) => {
     const kodes = m && m.hasil.bundle ? m.hasil.bundle.map(b => b.kode) : [];
     if (kodes.length < 2) return;
     btn.disabled = true;
-    const { ok: okKodes, gagal } = await pastikanDiClipboard(kodes);
+    const { ok: okKodes, gagal } = await pastikanDiClipboard(kodes, 'bundle');
     if (!okKodes.length) { btn.disabled = false; S.showToast('Bundle tidak bisa dipasang', 'error', { detail: S.ringkasGagalClip(gagal) }); return; }
     if (gagal.length) S.showToast(`${gagal.length} produk bundle gagal ditambahkan`, 'warning', { detail: `${S.ringkasGagalClip(gagal)}. Sisanya tetap dipasang.` });
     await markItemTerpenuhiWithProduk(item, okKodes);
@@ -3407,7 +3409,7 @@ S.kbList.addEventListener('click', async (e) => {
     // katalog, lalu masukin ke Clipboard), baru abis itu jalanin fast-path yang sama kayak "Pakai".
     const kode = el.dataset.kode;
     btn.disabled = true;
-    const hasil = await S.pasangKeClipboard(kode);
+    const hasil = await S.pasangKeClipboard(kode, 'saran');
     if (!hasil.ok) {
       btn.disabled = false;
       S.showToast('Gagal menambahkan produk', 'error', { detail: S.ringkasGagalClip([hasil]) });

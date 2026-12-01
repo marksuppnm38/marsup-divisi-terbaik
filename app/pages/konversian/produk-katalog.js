@@ -85,17 +85,17 @@ export function installProdukKatalog(S) {
   // yang toggle). Hasil: { ok, status, kode, detail? } dengan status:
   //   'added' | 'dup'                                   → ok: true
   //   'firm' | 'stok' | 'tidak_ditemukan' | 'galat'     → ok: false
-  async function pasangKeClipboard(kode) {
+  async function pasangKeClipboard(kode, via) {
     const muat = await muatProduk(kode);
     if (!muat.ok) return { ...muat, kode };
-    const status = S.tambahProdukKeClip(muat.produk, { noToggle: true });
+    const status = S.tambahProdukKeClip(muat.produk, { noToggle: true, via });
     const ok = status === 'added' || status === 'dup';
     return { ok, status, kode: muat.produk.kode_produk };
   }
 
   // Berurutan (bukan paralel): tiap penambahan menulis ke sesi di server dan ensureSesi() tidak boleh balapan.
   // Mengembalikan { ok: [kode kanonik], gagal: [hasil] } — tanpa toast.
-  async function pasangBanyakKeClipboard(kodes) {
+  async function pasangBanyakKeClipboard(kodes, via) {
     const ok = [], gagal = [];
     for (const kode of kodes) {
       const h = await pasangKeClipboard(kode);

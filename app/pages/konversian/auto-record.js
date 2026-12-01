@@ -174,11 +174,11 @@ export function installAutoRecord(S) {
 
   // Sesi yang LAGI DIBUKA: pakai state layar (clipboard di memori) — lebih baru daripada yang sempat ke-autosave.
   // Dipanggil dari Export dan Record SPH. Null kalau sesi kosong / sudah punya Record.
-  function autoRecordCurrent(reason) {
+  function autoRecordCurrent(reason, snapshot) { // snapshot: isi yang sama persis dengan file Export; tanpa itu = S.clipboard saat ini
     const sid = S.currentSesiId;
     if (!sid) return Promise.resolve(null);
     return once('cur:' + sid, async () => {
-      const items = S.clipboard || [];
+      const items = snapshot || S.clipboard || [];
       if (!items.length) return null;
       if (await latestRecord(sid)) return null;
       return createRecord({
