@@ -3900,3 +3900,28 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .kb-anchor-tier{color:var(--text-secondary)}
 #app-root .kb-anchor-why{display:flex;flex-wrap:wrap;gap:0;font-size:11px;line-height:1.4;color:var(--text-muted)}
 #app-root .kb-anchor-why span+span::before{content:"·";margin:0 5px}
+
+/* ── Bandingkan SET dengan Clipboard (set-banding.js) ── */
+#app-root .sb-box{width:min(1040px,96vw);max-height:90vh;display:flex;flex-direction:column;padding:16px 18px 12px;text-align:left}
+#app-root .sb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#app-root .sb-title{margin:0;text-align:left}
+#app-root .sb-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
+#app-root .sb-x{border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-muted)}
+#app-root .sb-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 6px}
+#app-root .sb-scroll{overflow:auto;min-height:120px;flex:1}
+#app-root .sb-grid{display:grid;grid-template-columns:minmax(0,1.1fr) 104px minmax(0,1.1fr) minmax(0,.9fr);gap:10px;align-items:start}
+#app-root .sb-gh{position:sticky;top:0;z-index:1;background:var(--surface);font-size:11px;font-weight:600;color:var(--text-muted);padding:4px 0;border-bottom:1px solid var(--border)}
+#app-root .sb-row{padding:7px 0;border-bottom:1px dashed var(--border);font-size:12px}
+#app-root .sb-row.aksi-ganti,#app-root .sb-row.aksi-tambah{background:var(--accent-bg)}
+#app-root .sb-row.aksi-buang{opacity:.55;text-decoration:line-through}
+#app-root .sb-aksi{display:flex;flex-direction:column;gap:4px}
+#app-root .sb-aksi-btn{font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-secondary);cursor:pointer;text-align:left}
+#app-root .sb-aksi-btn.on{border-color:var(--accent,var(--text));color:var(--text);font-weight:600}
+#app-root .sb-row.st-persis .sc-cmp-badge{background:var(--accent-bg);color:var(--success)}
+#app-root .sb-row.st-substitusi .sc-cmp-badge,#app-root .sb-row.st-beda_ukuran .sc-cmp-badge{color:var(--warn)}
+#app-root .sb-row.st-hanya_input .sc-cmp-badge,#app-root .sb-row.st-tidak_dikenal .sc-cmp-badge{color:var(--danger,var(--text-muted))}
+#app-root .sb-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
+#app-root .sb-draft{font-size:12px;color:var(--text-secondary)}
+#app-root .sb-btns{display:flex;gap:6px}
+#app-root .sb-loading{padding:28px 0;text-align:center;color:var(--text-muted);font-size:13px}
+@media (max-width:768px){#app-root .sb-grid{grid-template-columns:1fr;gap:4px}#app-root .sb-gh{display:none}#app-root .sb-row{padding:10px 0}}

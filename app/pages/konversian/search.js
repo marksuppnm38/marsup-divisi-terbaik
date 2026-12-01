@@ -766,6 +766,7 @@ function renderResults(data) {
         <button type="button" class="rc-tool rc-tool-aux btn-lihat-gambar" data-kode="${kode}" data-kode-asli="${kodeAsli}" data-nama="${namaEsc}" title="Lihat gambar" aria-label="Lihat gambar"><i class="ti ti-eye"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-copy-produk" data-kode="${kode}" title="Copy info produk" aria-label="Copy info produk"><i class="ti ti-copy"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-edit-produk" data-kode="${kode}" title="Edit produk ini" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button>
+        ${isSet ? `<button type="button" class="rc-tool rc-tool-text btn-banding" data-kode="${kode}" title="Bandingkan SET ini dengan isi Clipboard" aria-label="Bandingkan dengan Clipboard"><i class="ti ti-columns-2"></i>Bandingkan</button>` : ''}
         <button type="button" class="rc-tool rc-tool-text btn-lampiran" data-kode="${kode}" data-is-set="${isSet}" title="Lihat lampiran${isSet ? ' (isi set)' : ''}" aria-label="Lihat lampiran"><i class="ti ti-file-text"></i>${isSet ? `<span data-lampiran-label="${kode}">${lampiranCardLabel(S.cachedSetItemCount(r))}</span>` : ''}</button>
       </div>
     </div>`;
@@ -785,6 +786,9 @@ function renderResults(data) {
       e.stopPropagation();
       S.navigateToEditProduk(btn.dataset.kode);
     });
+  });
+  S.resultsEl.querySelectorAll('.btn-banding').forEach(btn => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); S.bukaBandingSet(btn.dataset.kode); });
   });
   S.resultsEl.querySelectorAll('.btn-lampiran').forEach(btn => {
     btn.addEventListener('click', (e) => {

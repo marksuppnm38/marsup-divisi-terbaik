@@ -48,6 +48,7 @@ import { installShortcuts, applyShortcutHints, toggleCheatSheet, isTyping } from
 import { installConverterBulk } from './converter-bulk.js';
 import { installDictionary } from './dictionary.js';
 import { installSetMendekati } from './set-mendekati.js';
+import { installSetBanding } from './set-banding.js';
 import { picDariEmail } from './pic-login.js';
 import { installShiftSelect } from './shift-select.js';
 import { installProject } from './project.js';
@@ -6002,6 +6003,7 @@ S.convManualSearch = convManualSearch;
   installPermintaanRs(S);
   installDictionary(S);
   installSetMendekati(S);
+  installSetBanding(S); // tombol "Bandingkan" di kartu SET (Cari Produk): SET vs Clipboard side-by-side + draft SET baru
   installProsedurDaftar(S); // modal review hasil urai prosedur (tombol di tab Dictionary); baca-saja
   installShiftSelect(S); // Shift+klik rentang + Centang yang tampil (conv-check, picker Kebutuhan RS, ek-cb Riwayat)
   installProject(S);
