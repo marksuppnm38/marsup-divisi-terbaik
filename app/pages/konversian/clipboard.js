@@ -2,7 +2,8 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
-import { brandAcuan, cariBrandAsing, selisihDom } from './brand-guard.js';
+import { selisihDom } from './brand-guard.js';
+import { BRAND_PILIHAN, PESAN, ALASAN, brandSesiSah, cekMasuk, cekKeluar, samaIsi, potret } from './brand-sesi.js';
 
 export function installClipboard(S) {
 // ══════════════════════════════════════════
@@ -1177,6 +1178,10 @@ function tambahProdukKeClip(r, opts) { // opts.via = dari fitur mana produk ini 
   // dan ikut ke-persist ke sesi + Export) hidup di satu tempat: S.alasanTolakProduk (produk-katalog.js).
   const tolak = S.alasanTolakProduk(r);
   if (tolak) return tolak;
+  // GERBANG MASUK brand (brand-sesi.js): brand sesi harus dipilih user; produk brand lain / tanpa brand / belum terbaca DITOLAK
+  // dan penolakannya SELALU terlihat (toast + panel brand), tidak pernah diam-diam.
+  const gm = gerbangMasuk(r);
+  if (!gm.ok) { catatTolakBrand(r, gm.alasan, (opts && opts.via) || 'manual'); return gm.alasan; }
   const isSet = r.tipe && r.tipe.toLowerCase() === 'set';
   const newItem = {
     kode_produk: r.kode_produk,
@@ -1195,6 +1200,7 @@ function tambahProdukKeClip(r, opts) { // opts.via = dari fitur mana produk ini 
     stok_status: r.stok_status || null,
     stok_qty: r.stok_qty ?? null,
     qty: 1,
+    brand: gm.brand, // brand saat masuk (informasi saja: gerbang keluar membaca ULANG dari server)
     _via: (opts && opts.via) || 'manual'
   };
   // Produk ini sudah dialokasikan di Kebutuhan RS (qty permintaan terisi) → qty langsung ikut, bukan 1.
@@ -1282,41 +1288,176 @@ function removeFromClip(kode) {
 }
 S.removeFromClip = removeFromClip;
 
-// Penjaga sebelum Export / Record: data yang dikirim harus SAMA dengan yang terlihat di layar, dan tidak boleh memuat brand
-// lain diam-diam. Mengembalikan true kalau boleh lanjut. Dipanggil dari runExportExcel() dan tombol Record (index.js).
-//  1. Daftar di layar != S.clipboard  -> gambar ulang, beri tahu, JANGAN lanjut (staf harus melihat isi sebenarnya dulu).
-//  2. Ada produk brand lain dari brand acuan sesi (pill brand, atau brand terbanyak) -> tanya: keluarkan lalu lanjut / batal.
-async function jagaBrandClipboard() {
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// BRAND SESI + DUA GERBANG (logika murni di brand-sesi.js; di sini hanya sambungan ke state & layar)
+//
+// Aturan: brand sesi dipilih SADAR oleh user (S.brandSesi, null sampai dipilih). Tidak pernah ditebak dari mayoritas isi,
+// pill pencarian, atau fallback 'ROBUST'. Gerbang MASUK ada di tambahProdukKeClip() dan insertClipItem() (realtime/resync);
+// gerbang KELUAR (ambilSnapshotKeluar) dipanggil sebelum Export / Record / SPH menghasilkan apa pun dan MEMBACA ULANG brand dari
+// server. Brand gagal terbaca = TIDAK DIKETAHUI = memblokir (fail-closed).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+S.brandSesi = null;          // SENGAJA null: tidak ada default
+S.izinCampurBrand = false;   // hanya berubah lewat kotak "Izinkan campur brand di sesi ini" + konfirmasi
+const brandDitolak = new Map(); // kode -> { alasan, brand, via }: yang ditolak gerbang masuk sejak brand sesi dipilih (tampil di panel)
+let tolakAntre = [], tolakTimer = null, periksaTimer = null;
+
+function gerbangMasuk(r) {
+  const b = (r.brand !== undefined && r.brand !== null) ? r.brand : S.brandTahu(r.kode_produk);
+  return cekMasuk({ brandSesi: S.brandSesi, izinCampur: S.izinCampurBrand, brandProduk: b });
+}
+
+// Penolakan HARUS terlihat. Beberapa penolakan beruntun (tambah-banyak, Auto-Match, resync) dirangkum jadi satu toast.
+function catatTolakBrand(r, alasan, via) {
+  brandDitolak.set(r.kode_produk, { alasan, brand: r.brand, via });
+  tolakAntre.push({ kode: r.kode_produk, alasan, via });
+  console.warn('[brand] ditolak masuk Clipboard', r.kode_produk, alasan, 'via', via);
+  renderBrandSesi();
+  if (tolakTimer) return;
+  tolakTimer = setTimeout(() => {
+    const q = tolakAntre; tolakAntre = []; tolakTimer = null;
+    if (!q.length) return;
+    const alasanUtama = q[0].alasan;
+    const hitung = new Map(); q.forEach(x => hitung.set(x.alasan, (hitung.get(x.alasan) || 0) + 1));
+    const ringkas = [...hitung].map(([a, n]) => `${n}× ${PESAN[a] || a}`).join(' ');
+    const daftar = q.slice(0, 5).map(x => `${x.kode} (via ${x.via})`).join(', ') + (q.length > 5 ? ` …+${q.length - 5}` : '');
+    if (S.showToast) S.showToast(q.length === 1 ? `Produk ditolak: ${PESAN[alasanUtama]}` : `${q.length} produk ditolak masuk Clipboard`, 'warning', { detail: `${ringkas} ${daftar}` });
+    if (alasanUtama === ALASAN.SESI_TANPA_BRAND) { const sel = document.getElementById('brand-sesi-select'); if (sel) sel.focus(); }
+  }, 60);
+}
+
+function setBrandSesi(b) {
+  S.brandSesi = brandSesiSah(b);
+  brandDitolak.clear();
+  const sel = document.getElementById('brand-sesi-select');
+  if (sel) sel.value = S.brandSesi || '';
+  renderBrandSesi();
+}
+S.setBrandSesi = setBrandSesi;
+// Sesi baru / sesi dibuka / clipboard dikosongkan: TIDAK mewarisi brand atau izin campur sesi sebelumnya.
+// (Brand sesi belum disimpan di DB — lihat sql/2026-12-01_brand_sesi.sql — jadi sesi yang dibuka kembali memaksa pilih ulang.)
+S.resetBrandSesi = function () {
+  S.izinCampurBrand = false;
+  const cb = document.getElementById('brand-sesi-campur'); if (cb) cb.checked = false;
+  setBrandSesi(null);
+};
+
+function renderBrandSesi() {
+  const st = document.getElementById('brand-sesi-status');
+  if (!st) return;
   const items = S.clipboard || [];
-  if (!items.length) return true;
+  let teks = '', bahaya = false;
+  if (!S.brandSesi) {
+    teks = items.length ? `Brand sesi belum dipilih — ${items.length} produk di Clipboard, Export/Record/SPH/Copy diblokir.` : 'Pilih brand sesi sebelum menambah produk.';
+    bahaya = true;
+  } else {
+    const h = cekKeluar({ brandSesi: S.brandSesi, izinCampur: S.izinCampurBrand, items, brandOf: (k) => S.brandTahu(k) });
+    const tdk = h.masalah.filter(m => m.alasan === ALASAN.TIDAK_DIKETAHUI).length;
+    const lain = h.masalah.filter(m => m.alasan === ALASAN.BRAND_LAIN).length;
+    const tnp = h.masalah.filter(m => m.alasan === ALASAN.TANPA_BRAND).length;
+    if (lain || tnp) { teks = `${lain ? lain + ' produk brand lain' : ''}${lain && tnp ? ', ' : ''}${tnp ? tnp + ' tanpa brand' : ''} di Clipboard — Export/Record/SPH diblokir.`; bahaya = true; }
+    else if (tdk) { teks = `Memeriksa brand ${tdk} produk…`; }
+    else if (h.campur) { teks = `Campur brand DIIZINKAN di sesi ini — tiap Export/Record minta konfirmasi.`; bahaya = true; }
+    else teks = `Brand sesi: ${S.brandSesi}.`;
+    if (brandDitolak.size) teks += ` Ditolak masuk: ${brandDitolak.size}.`;
+  }
+  st.textContent = teks;
+  st.classList.toggle('brand-sesi-bahaya', bahaya);
+}
+
+// Isi Clipboard berubah -> pastikan brand tiap item terbaca (1 query kecil, cache) lalu gambar ulang status. Tidak pernah memblokir UI.
+function jadwalPeriksaBrand() {
+  renderBrandSesi();
+  if (periksaTimer) return;
+  periksaTimer = setTimeout(async () => {
+    periksaTimer = null;
+    const perlu = (S.clipboard || []).filter(i => S.brandTahu(i.kode_produk) === undefined);
+    if (perlu.length) { try { await S.enrichBrand(perlu.map(i => ({ kode_produk: i.kode_produk }))); } catch (_) { /* tetap TIDAK DIKETAHUI */ } }
+    renderBrandSesi();
+  }, 0);
+}
+
+(function pasangKontrolBrandSesi() {
+  const sel = document.getElementById('brand-sesi-select');
+  const cb = document.getElementById('brand-sesi-campur');
+  if (!sel || !cb) return;
+  sel.addEventListener('change', async () => {
+    const baru = brandSesiSah(sel.value), lama = S.brandSesi;
+    if (baru === lama) return;
+    // Mengubah brand sesi yang sudah punya isi = aksi sengaja yang perlu dikonfirmasi (isi lama bisa jadi "brand lain").
+    if (lama && (S.clipboard || []).length) {
+      const ok = await S.showConfirmModal({ title: `Ganti brand sesi ke ${baru || '(kosong)'}?`, text: `Produk brand ${lama} yang sudah ada di Clipboard akan dianggap brand lain dan memblokir Export/Record sampai dikeluarkan.`, okText: 'Ya, ganti', cancelText: 'Batal', danger: true, multiline: true });
+      if (!ok) { sel.value = lama; return; }
+    }
+    S.izinCampurBrand = false; cb.checked = false;
+    setBrandSesi(baru);
+    console.info('[brand] brand sesi dipilih user:', baru, 'sesi', S.currentSesiId || '(belum ada)');
+  });
+  cb.addEventListener('change', async () => {
+    if (!cb.checked) { S.izinCampurBrand = false; renderBrandSesi(); return; }
+    if (!S.brandSesi) { cb.checked = false; S.showToast && S.showToast('Pilih brand sesi dulu', 'warning'); sel.focus(); return; }
+    const ok = await S.showConfirmModal({ title: 'Izinkan campur brand di sesi ini?', text: 'ROBUST dan ADLER tidak boleh terlihat bersamaan oleh RS yang tidak berhak. Dengan izin ini, setiap Export / Record akan meminta konfirmasi lagi. Produk tanpa brand atau brand belum terbaca tetap diblokir.', okText: 'Ya, izinkan campur', cancelText: 'Batal', danger: true, multiline: true });
+    if (!ok) { cb.checked = false; return; }
+    S.izinCampurBrand = true;
+    console.info('[brand] campur brand DIIZINKAN user, sesi', S.currentSesiId || '(belum ada)', 'brand sesi', S.brandSesi);
+    renderBrandSesi();
+  });
+  renderBrandSesi();
+})();
+
+// GERBANG KELUAR. Dipanggil di AWAL Export / Record / SPH (aksi = label untuk pesan). Mengembalikan POTRET imutabel isi Clipboard
+// yang BOLEH diproses, atau null (batal; user sudah diberi tahu alasannya). Seluruh output turunan (sheet, file, Record, SPH, lampiran)
+// WAJIB dibuat dari potret ini, tidak boleh membaca S.clipboard lagi.
+//  1. Layar (DOM) == data (S.clipboard); kalau beda: gambar ulang + berhenti (staf harus melihat isi sebenarnya dulu).
+//  2. Brand dibaca ULANG dari server (cache brand dibuang untuk item ini). Gagal baca = blok.
+//  3. Setelah semua await (fetch, modal), isi Clipboard / brand sesi / sesi harus masih sama; kalau berubah -> batal, jangan ekspor isi lain.
+async function ambilSnapshotKeluar(aksi) {
+  const label = aksi || 'output';
+  const awal = S.clipboard.slice();
+  if (!awal.length) return potret([]);
+  const brandAwal = S.brandSesi, sesiAwal = S.currentSesiId || null;
   const domKodes = [...S.clipList.querySelectorAll('.clip-item[data-kode]')]
     .filter(n => !n.classList.contains('rt-removing')).map(n => n.dataset.kode);
-  const beda = selisihDom(domKodes, items);
+  const beda = selisihDom(domKodes, awal);
   if (beda.hanyaData.length || beda.hanyaLayar.length) {
-    console.warn('[clipboard] layar tidak sinkron dengan data', beda, items.filter(i => beda.hanyaData.includes(i.kode_produk)).map(i => ({ kode: i.kode_produk, via: i._via })));
+    console.warn('[clipboard] layar tidak sinkron dengan data', beda, awal.filter(i => beda.hanyaData.includes(i.kode_produk)).map(i => ({ kode: i.kode_produk, via: i._via })));
     updateClipboard();
     S.showToast('Daftar Clipboard tadi tidak sinkron dengan datanya — sudah digambar ulang', 'warning',
-      { detail: `Cek lagi isinya, lalu ulangi. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
-    return false;
+      { detail: `Cek lagi isinya, lalu ulangi ${label}. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
+    return null;
   }
-  try { await S.enrichBrand(items); } catch (e) { /* brand tidak terbaca: tidak ada yang bisa dituduh */ }
-  const asing = cariBrandAsing(items, brandAcuan(items, S.selectedBrand));
-  if (!asing.length) return true;
-  const acuan = brandAcuan(items, S.selectedBrand);
-  const daftar = asing.slice(0, 8).map(i => `• ${i.kode_produk} (${i.brand}) — masuk lewat: ${i._via || 'tidak diketahui'}`).join('\n')
-    + (asing.length > 8 ? `\n• …dan ${asing.length - 8} lainnya` : '');
-  const ok = await S.showConfirmModal({
-    title: `${asing.length} produk brand lain di Clipboard`,
-    text: `Mayoritas isi Clipboard brand ${acuan}, tapi ada produk brand lain yang akan ikut ke file:\n${daftar}\n\nKeluarkan dari Clipboard lalu lanjut?`,
-    okText: 'Keluarkan & lanjut', cancelText: 'Batal', danger: true, multiline: true
-  });
-  if (!ok) return false;
-  asing.forEach(i => removeFromClip(i.kode_produk));
-  return true;
+  try { await S.segarkanBrand(awal.map(i => i.kode_produk)); } catch (_) { /* brand tetap undefined -> diblokir di bawah */ }
+  const h = cekKeluar({ brandSesi: brandAwal, izinCampur: S.izinCampurBrand, items: awal, brandOf: (k) => S.brandTahu(k) });
+  renderBrandSesi();
+  if (!h.ok) {
+    const daftar = h.masalah.slice(0, 8).map(m => `• ${m.kode}${m.brand ? ' (' + m.brand + ')' : ''} — ${PESAN[m.alasan]} [masuk lewat: ${(awal.find(i => i.kode_produk === m.kode) || {})._via || 'tidak diketahui'}]`).join('\n')
+      + (h.masalah.length > 8 ? `\n• …dan ${h.masalah.length - 8} lainnya` : '');
+    if (h.alasan === ALASAN.SESI_TANPA_BRAND) {
+      await S.showConfirmModal({ title: `${label} diblokir: brand sesi belum dipilih`, text: 'Pilih brand sesi di panel Clipboard dulu. Sistem tidak menebak brand dari isi Clipboard.', okText: 'Mengerti', multiline: true });
+      const sel = document.getElementById('brand-sesi-select'); if (sel) sel.focus();
+      return null;
+    }
+    if (h.alasan === ALASAN.BRAND_LAIN) {
+      const keluarkan = await S.showConfirmModal({ title: `${label} diblokir: ${h.masalah.length} produk bukan brand ${brandAwal}`, text: `${daftar}\n\nProduk ini tidak boleh ikut ke file untuk RS. Keluarkan dari Clipboard? (Setelah itu ulangi ${label} supaya Anda melihat isi akhirnya.)`, okText: 'Keluarkan dari Clipboard', cancelText: 'Batal', danger: true, multiline: true });
+      if (keluarkan) h.masalah.forEach(m => removeFromClip(m.kode));
+      return null;
+    }
+    await S.showConfirmModal({ title: `${label} diblokir: brand ${h.alasan === ALASAN.TIDAK_DIKETAHUI ? 'tidak bisa dipastikan' : 'kosong'}`, text: `${daftar}\n\nBrand tidak bisa dipastikan, jadi file tidak dibuat (aman-gagal). ${h.alasan === ALASAN.TIDAK_DIKETAHUI ? 'Coba lagi sebentar.' : 'Lengkapi brand produk di database atau keluarkan dari Clipboard.'}`, okText: 'Mengerti', multiline: true });
+    return null;
+  }
+  if (h.perluKonfirmasi) {
+    const lanjut = await S.showConfirmModal({ title: `Sesi ini MENCAMPUR brand — lanjut ${label}?`, text: `Isi Clipboard memuat lebih dari satu brand (izin campur aktif). Pastikan RS tujuan boleh melihat semuanya.`, okText: `Ya, lanjut ${label}`, cancelText: 'Batal', danger: true, multiline: true });
+    if (!lanjut) return null;
+  }
+  if (S.brandSesi !== brandAwal || (S.currentSesiId || null) !== sesiAwal || !samaIsi(S.clipboard, awal)) {
+    S.showToast(`Isi Clipboard berubah saat ${label} disiapkan — dibatalkan`, 'warning', { detail: 'Ada perubahan (kolaborator / Auto-Match / hapus). Cek isinya lalu ulangi.' });
+    return null;
+  }
+  return potret(awal);
 }
-S.jagaBrandClipboard = jagaBrandClipboard;
+S.ambilSnapshotKeluar = ambilSnapshotKeluar;
 
 function updateClipAggregates() {
+  jadwalPeriksaBrand();
   if (S.checklistPermintaanId && S.checklistItems.length) S.refreshRollupHeadersOnly();
   const n = S.clipboard.length;
   S.hdrCount.textContent = n;
@@ -1545,8 +1686,21 @@ function patchClipItem(kode, changes) {
 }
 S.patchClipItem = patchClipItem;
 
-function insertClipItem(item) {
+function insertClipItem(item, sudahCobaBaca) {
   if (S.clipboard.some(c => c.kode_produk === item.kode_produk)) { patchClipItem(item.kode_produk, item); return; }
+  // Jalur realtime/resync (kolaborator) dulu menulis langsung tanpa aturan apa pun. Sekarang lewat gerbang masuk yang sama.
+  // Brand kolaborator belum tentu ada di cache: baca dulu SEKALI, baru putuskan. Ditolak = tercatat & terlihat (baris di DB tetap ada,
+  // gerbang keluar yang menahannya).
+  const gm = gerbangMasuk(item);
+  if (!gm.ok) {
+    if (gm.alasan === ALASAN.TIDAK_DIKETAHUI && !sudahCobaBaca) {
+      Promise.resolve(S.enrichBrand([{ kode_produk: item.kode_produk }])).catch(() => {}).then(() => insertClipItem(item, true));
+      return;
+    }
+    catatTolakBrand(item, gm.alasan, item._via || 'sesi/kolaborator');
+    return;
+  }
+  item.brand = gm.brand;
   S.clipboard.push(item);
   const temp = document.createElement('div');
   temp.innerHTML = renderClipItemHtml(item);
@@ -1987,11 +2141,11 @@ S.btnExport.addEventListener('click', async () => {
   }
 });
 async function runExportExcel() {
-  if (!(await jagaBrandClipboard())) return;
-  // SATU potret isi Clipboard untuk seluruh export (+ Record otomatisnya). Export berjalan lama (cek revisi, ambil gambar, rincian set,
-  // lampiran) dan S.clipboard bisa berubah di tengah jalan (kolaborator, Auto-Match); membaca S.clipboard langsung membuat sheet
-  // yang satu dengan yang lain, dan Record, bisa beda isi dari yang dilihat staf saat menekan Export.
-  const clip = S.clipboard.slice();
+  // SATU potret imutabel isi Clipboard untuk seluruh export (+ Record otomatisnya), sudah lolos gerbang keluar (layar==data, brand sesi).
+  // Export berjalan lama (cek revisi, ambil gambar, rincian set, lampiran) dan S.clipboard bisa berubah di tengah jalan
+  // (kolaborator, Auto-Match): semua sheet DAN Record turunan HARUS dari `clip`, tidak boleh membaca S.clipboard lagi.
+  const clip = await ambilSnapshotKeluar('Export');
+  if (!clip) return;
   const namaRs = S.inpRs.value.trim() || 'RS';
   const namaSales = S.inpSales.value.trim() || 'Sales';
   const tanggal = new Date().toLocaleDateString('id-ID', {day:'2-digit', month:'long', year:'numeric'});

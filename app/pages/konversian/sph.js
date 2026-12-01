@@ -452,6 +452,7 @@ const recordSphStatus = document.getElementById('record-sph-status');
 const recordSphSubmitBtn = document.getElementById('record-sph-submit-btn');
 const recordSphCancelBtn = document.getElementById('record-sph-cancel-btn');
 let sphLastRecord = null; // data hasil generate terakhir, dipakai buat Record SPH
+let sphSnapshot = null;   // potret Clipboard yang dipakai generate terakhir (Record otomatis SPH memakai potret yang sama)
 let sphAlreadySentToSheet = false;
 
 function sphOpenRecordModal() {
@@ -521,7 +522,7 @@ async function sphRecordToSupabase(record, ownerValue) {
   const sesiIdUntukSph = (typeof S.currentSesiId !== 'undefined') ? S.currentSesiId : null;
   // Record SPH = konversi ini sudah sampai ke customer -> pastikan ada konversi_record (auto-record.js) SEBELUM
   // dicari di bawah, biar SPH langsung ke-link ke Record-nya. Gagal = SPH tetap lanjut seperti biasa.
-  if (S.autoRecordCurrent) { try { await S.autoRecordCurrent('sph'); } catch { /* opsional */ } }
+  if (S.autoRecordCurrent) { try { await S.autoRecordCurrent('sph', sphSnapshot || undefined); } catch { /* opsional */ } }
   const [konversiRecordId, revisiKe] = await Promise.all([
     sphGetLatestKonversiRecordId(sesiIdUntukSph),
     sphGetNextRevisi(sesiIdUntukSph)
@@ -1295,7 +1296,13 @@ async function sphGenerate() {
 
   // Guard harga kosong: produk tanpa harga di mode output yang dipilih sebelumnya diam-diam
   // tercetak Rp 0 (item.harga_xxx || 0 di bawah) di surat penawaran ke customer.
-  if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga: S.clipboard.filter(S.itemTanpaHarga) }))) return;
+  // Gerbang keluar yang sama dengan Export/Record: SATU potret imutabel (layar==data, brand sesi). SELURUH SPH (tabel, lampiran,
+  // cek brosur, Record SPH) dibuat dari `klipSph`; sebelumnya S.clipboard dibaca ulang di beberapa titik setelah await panjang,
+  // dan loop brosur memakai indeks S.clipboard[u] yang bisa bergeser kalau kolaborator menambah/menghapus item.
+  const klipSph = await S.ambilSnapshotKeluar('SPH');
+  if (!klipSph) return;
+  sphSnapshot = klipSph;
+  if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga: klipSph.filter(S.itemTanpaHarga) }))) return;
 
   sphGenerateBtn.disabled = true;
   sphStatusEl.textContent = 'Menyusun dokumen…';
@@ -1329,7 +1336,7 @@ async function sphGenerate() {
     // di-null-in (bukan cuma disembunyiin di render): dokumen buat customer
     // swasta gak boleh nunjukin link e-katalog resmi sama sekali.
     let no = 0;
-    const items = S.clipboard.map(item => {
+    const items = klipSph.map(item => {
       no++;
       const harga = S.modeSwastaOutput ? (item.harga_swasta || 0) : (item.harga_ekat || 0);
       const qty = item.qty || 1;
@@ -1562,9 +1569,9 @@ async function sphGenerate() {
     // lampiran, urutannya ngikutin export: rincian per-SET dulu, lalu item
     // satuan gabungan, baru brosur PDF full-page.
     const lampiranModel = []; // urutan sama dgn halaman lampiran di PDF → dipakai versi .docx
-    if (sphIncludeLampiranCheckbox && sphIncludeLampiranCheckbox.checked && S.clipboard.length) {
-      const sets = S.clipboard.filter(i => i.is_set);
-      const satuans = S.clipboard.filter(i => !i.is_set && i.tipe !== 'UNIT');
+    if (sphIncludeLampiranCheckbox && sphIncludeLampiranCheckbox.checked && klipSph.length) {
+      const sets = klipSph.filter(i => i.is_set);
+      const satuans = klipSph.filter(i => !i.is_set && i.tipe !== 'UNIT');
 
       // -- 1. rincian tiap SET (instrumen satuan di dalamnya) --
       if (sets.length) {
@@ -1642,9 +1649,9 @@ async function sphGenerate() {
       // -- 3. brosur PDF full-page, per item clipboard yang punya lampiran --
       // Dicek satu-satu tiap kode_produk top-level (bukan rincian di dalam
       // set) — sama kayak "SHEET LAMPIRAN" di export Excel.
-      for (let u = 0; u < S.clipboard.length; u++) {
-        const item = S.clipboard[u];
-        sphStatusEl.textContent = `Mengecek lampiran brosur… (${u + 1}/${S.clipboard.length})`;
+      for (let u = 0; u < klipSph.length; u++) {
+        const item = klipSph[u];
+        sphStatusEl.textContent = `Mengecek lampiran brosur… (${u + 1}/${klipSph.length})`;
         const { pages } = await S.getLampiranPagesForKode(item.kode_produk);
         if (!pages.length) continue; // gak ada brosur buat produk ini — lewati
         sphStatusEl.textContent = `Menyusun lampiran brosur "${item.nama_produk}"…`;

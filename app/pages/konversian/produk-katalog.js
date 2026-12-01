@@ -24,7 +24,11 @@ export function installProdukKatalog(S) {
     stok: 'stoknya masih dicek, coba lagi sebentar',
     tidak_ditemukan: 'tidak ada di katalog',
     galat: 'gagal memuat produk',
-    gagal_pasang: 'gagal dipasang ke item'
+    gagal_pasang: 'gagal dipasang ke item',
+    sesi_tanpa_brand: 'brand sesi belum dipilih',
+    brand_tidak_diketahui: 'brand belum terbaca dari server',
+    tanpa_brand: 'produk tanpa brand di database',
+    brand_lain: 'brand lain dari brand sesi'
   };
 
   // ── BACA ──────────────────────────────────────────────────────────────────────────────────
@@ -85,9 +89,11 @@ export function installProdukKatalog(S) {
   // yang toggle). Hasil: { ok, status, kode, detail? } dengan status:
   //   'added' | 'dup'                                   → ok: true
   //   'firm' | 'stok' | 'tidak_ditemukan' | 'galat'     → ok: false
+  //   'sesi_tanpa_brand' | 'brand_tidak_diketahui' | 'tanpa_brand' | 'brand_lain' → ok: false (gerbang brand, brand-sesi.js)
   async function pasangKeClipboard(kode, via) {
     const muat = await muatProduk(kode);
     if (!muat.ok) return { ...muat, kode };
+    try { await S.enrichBrand([muat.produk]); } catch (_) { /* brand gagal terbaca -> gerbang masuk menolak (fail-closed) */ }
     const status = S.tambahProdukKeClip(muat.produk, { noToggle: true, via });
     const ok = status === 'added' || status === 'dup';
     return { ok, status, kode: muat.produk.kode_produk };
@@ -98,7 +104,7 @@ export function installProdukKatalog(S) {
   async function pasangBanyakKeClipboard(kodes, via) {
     const ok = [], gagal = [];
     for (const kode of kodes) {
-      const h = await pasangKeClipboard(kode);
+      const h = await pasangKeClipboard(kode, via); // dulu `via` tidak diteruskan -> semua item bundle tercatat 'manual'
       if (h.ok) ok.push(h.kode); else gagal.push(h);
     }
     return { ok, gagal };

@@ -77,6 +77,10 @@ async function enrichBrand(rows) {
 }
 S.enrichBrand = enrichBrand;
 S.brandDari = (kode) => brandCache.get(kode) || ''; // sinkron, dari cache enrichBrand ('' = belum dibaca / memang tanpa brand)
+// Versi yang membedakan: undefined = belum/gagal terbaca (TIDAK DIKETAHUI), '' = terbaca & memang tanpa brand. Dipakai gerbang brand (brand-sesi.js).
+S.brandTahu = (kode) => (brandCache.has(kode) ? brandCache.get(kode) : undefined);
+// Gerbang keluar: buang cache lalu baca ULANG dari server. Gagal baca -> kode tetap TIDAK ada di cache -> brandTahu() = undefined -> diblokir.
+S.segarkanBrand = async (kodes) => { const k = [...new Set(kodes || [])]; k.forEach(x => brandCache.delete(x)); await enrichBrand(k.map(x => ({ kode_produk: x }))); };
 
 // Warna lampiran SET per brand (2026-11-20). ROBUST = biru (default, sama seperti sebelumnya), ADLER = merah.
 // Brand lain / kosong / gagal fetch -> biru, jadi lampiran lama gak berubah.

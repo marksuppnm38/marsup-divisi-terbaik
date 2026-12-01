@@ -5326,6 +5326,7 @@ async function openSesi(id, opts) {
     S.updateEndSesiBtnState();
 
     S.clipboard = items.map(S.mapSesiItemRowToClipItem);
+    S.resetBrandSesi(); // brand sesi belum tersimpan di DB: sesi yang dibuka WAJIB dipilih ulang (sesi lama bisa sudah campur; status brand menandainya)
 
     // Mode harga ikut sesi (ditetapkan pembuatnya), bukan default lokal —
     // setModeSwastaOutput() di bawah juga manggil updateClipboard().
@@ -5452,23 +5453,10 @@ S.applyPicLogin = applyPicLogin;
 applyPicLogin();
 
 // Hitung kategori (Instrumen / Set / Unit / Campuran) + total value dari clipboard
+// Hanya untuk PRATINJAU di modal Record. Rumusnya SATU (S.summarizeItems di auto-record.js; dulu ada dua salinan yang bisa menyimpang).
+// Angka yang benar-benar disimpan/dikirim dihitung dari potret gerbang keluar di handler Record.
 function computeKonversiSummary() {
-  const tipeSet = new Set(S.clipboard.map(i => (i.tipe || '').toUpperCase()));
-  let kategori;
-  if (tipeSet.size === 0) kategori = '-';
-  else if (tipeSet.size > 1) kategori = 'Campuran';
-  else {
-    const t = [...tipeSet][0];
-    kategori = t === 'INSTRUMENT' ? 'Instrumen' : t === 'SET' ? 'Set' : t === 'UNIT' ? 'Unit' : t;
-  }
-
-  let grandTotal = 0;
-  S.clipboard.forEach(item => {
-    const hargaPakai = S.modeSwastaOutput ? (item.harga_swasta || 0) : (item.harga_ekat || 0);
-    grandTotal += hargaPakai * (item.qty || 1);
-  });
-
-  return { kategori, grandTotal };
+  return S.summarizeItems(S.clipboard, S.modeSwastaOutput);
 }
 
 function openRecordModal() {
@@ -5531,12 +5519,17 @@ S.recordSubmitBtn.addEventListener('click', async () => {
     return;
   }
 
-  // Penjaga yang sama dengan Export: Record membaca S.clipboard juga. Tombol belum dimatikan di sini, jadi batal = bisa klik lagi.
-  if (!S.recordSubmitBtn.dataset.retryRecordId && S.jagaBrandClipboard && !(await S.jagaBrandClipboard())) return;
+  // Gerbang keluar yang sama dengan Export: SATU potret imutabel (layar==data, brand sesi) untuk Record ini. Tombol belum dimatikan
+  // di sini, jadi batal = bisa klik lagi. Retry (Tahap 1 sudah sukses) TIDAK membaca clipboard lagi: angka Sheet = angka Record tersimpan.
+  const snapRecord = S.recordSubmitBtn.dataset.retryRecordId ? null : await S.ambilSnapshotKeluar('Record');
+  if (!S.recordSubmitBtn.dataset.retryRecordId && !snapRecord) return;
 
   const namaRs = inpRs.value.trim() || 'RS';
   const namaSales = inpSales.value.trim() || 'Sales';
-  const { kategori, grandTotal } = computeKonversiSummary();
+  const ringkasan = snapRecord
+    ? S.summarizeItems(snapRecord, S.modeSwastaOutput)
+    : { kategori: S.recordSubmitBtn.dataset.retryKategori || '-', grandTotal: Number(S.recordSubmitBtn.dataset.retryTotal || 0) };
+  const { kategori, grandTotal } = ringkasan;
   const tanggalIso = new Date().toISOString().slice(0, 10);
 
   S.recordSubmitBtn.disabled = true;
@@ -5572,7 +5565,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
       p_grand_total: grandTotal,
       p_notes: S.recNotes.value.trim(),
       p_link: S.recLink.value.trim(),
-      p_items: S.clipboard.map(item => ({
+      p_items: snapRecord.map(item => ({
         produk_id: item.produk_id || null,
         kode_produk: item.kode_produk,
         nama_produk: item.nama_produk,
@@ -5710,6 +5703,8 @@ S.recordSubmitBtn.addEventListener('click', async () => {
     S.recordSubmitBtn.disabled = false;
     S.recordSubmitBtn.textContent = 'Coba Sync ke Sheet Lagi';
     S.recordSubmitBtn.dataset.retryRecordId = newRecordId || '';
+    S.recordSubmitBtn.dataset.retryKategori = kategori; // retry memakai angka yang sama dengan Record tersimpan, bukan hitung ulang dari layar
+    S.recordSubmitBtn.dataset.retryTotal = String(grandTotal);
   }
 });
 
