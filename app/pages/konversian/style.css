@@ -3974,3 +3974,11 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root #results .rcard .btn-banding i{font-size:14px}
 #app-root #results .rcard .btn-banding:hover{background:var(--surface-3);color:var(--accent-text)}
 #app-root #results .rcard .btn-banding:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+/* Brand sesi (brand-sesi.js): pilihan sadar user + status gerbang. Warna merah = Export/Record/SPH sedang diblokir. */
+.brand-sesi-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px solid var(--border,#d8dde6);border-radius:8px}
+.brand-sesi-lbl{font-weight:600;font-size:12px}
+.brand-sesi-row select{padding:3px 6px;border-radius:6px}
+.brand-sesi-campur{font-size:12px;display:flex;gap:4px;align-items:center}
+.brand-sesi-status{flex-basis:100%;font-size:12px;line-height:1.35}
+.brand-sesi-status.brand-sesi-bahaya{color:var(--danger,#c62828);font-weight:600}

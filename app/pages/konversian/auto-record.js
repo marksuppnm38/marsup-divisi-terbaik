@@ -286,6 +286,7 @@ export function installAutoRecord(S) {
   S.nextRevisi = nextRevisi;
   S.settleAutoRecord = settleAutoRecord;
   S.autoRecordCurrent = autoRecordCurrent;
+  S.summarizeItems = summarizeItems;
   S.autoRecordSesiById = autoRecordSesiById;
   S.sendRecordToSheet = sendRecordToSheet;
   S.sendRecordToSheetById = sendRecordToSheetById;
