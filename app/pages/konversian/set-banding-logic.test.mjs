@@ -20,7 +20,7 @@ const d = hitungDraft(rows);
 assert.deepEqual(d.map(i => [i.kode, i.qty]).sort(), [['A-1-1', 2], ['B-2-2', 1], ['C-3-3', 3]]);
 assert.deepEqual(ringkasDraft(rows), { tambah: 1, ganti: 1, buang: 1 });
 assert.equal(draftToTsv(d).split('\n').length, 3);
-assert.ok(toTsv(rows).split('\n')[0].startsWith('No\tKode diminta'));
+assert.ok(toTsv(rows).split('\n')[0].startsWith('No\tKode permintaan'));
 assert.ok(toHtml(rows).includes('<table') && !toHtml([{ ...rows[0], inNama: '<b>x' }]).includes('<b>x'));
 // kode sama dari dua sumber digabung
 assert.equal(hitungDraft([{ aksi: 'tambah', inKode: 'Z', inQty: 2 }, { aksi: 'tetap', setKode: 'Z', setQty: 1 }])[0].qty, 3);

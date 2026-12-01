@@ -3,8 +3,8 @@
 // bisa ditempel ke Excel/Sheets (TSV + tabel HTML). Dipisah dari set-banding.js supaya bisa dites di Node.
 
 export const STATUS_TXT = {
-  persis: 'Persis', substitusi: 'Substitusi', beda_ukuran: 'Beda ukuran',
-  hanya_set: 'Tambahan di SET', hanya_input: 'Tidak ada di SET', tidak_dikenal: 'Kode tidak dikenal'
+  persis: 'Sesuai', substitusi: 'Substitusi', beda_ukuran: 'Ukuran berbeda',
+  hanya_set: 'Tidak diminta', hanya_input: 'Tidak terdapat di SET', tidak_dikenal: 'Kode tidak dikenal'
 };
 
 // Aksi yang boleh dipilih per status. Aksi pertama = default (tidak mengubah SET induk).
@@ -16,7 +16,7 @@ export const AKSI_BOLEH = {
   hanya_input: ['abaikan', 'tambah'],
   tidak_dikenal: ['abaikan']
 };
-export const AKSI_TXT = { tetap: '', ganti: 'Diganti', buang: 'Dibuang', tambah: 'Ditambah', abaikan: '' };
+export const AKSI_TXT = { tetap: '', ganti: 'Diganti', buang: 'Dihapus', tambah: 'Ditambahkan', abaikan: '' };
 
 const num = v => (v == null || v === '' || Number.isNaN(Number(v))) ? null : Number(v);
 
@@ -68,7 +68,7 @@ const bersih = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim()
 // namaSet dipakai di judul kolom supaya tabel yang ditempel ke Sheets langsung terbaca tanpa konteks.
 export const kolomTabel = namaSet => {
   const n = bersih(namaSet) || 'SET';
-  return ['No', 'Kode diminta', 'Nama diminta', 'Qty diminta', 'Status', `Kode di ${n}`, `Nama di ${n}`, `Qty di ${n}`, 'Perubahan di SET baru'];
+  return ['No', 'Kode permintaan', 'Nama permintaan', 'Qty permintaan', 'Status', `Kode di ${n}`, `Nama di ${n}`, `Qty di ${n}`, 'Perubahan di SET baru'];
 };
 export const KOLOM_TABEL = kolomTabel('');
 

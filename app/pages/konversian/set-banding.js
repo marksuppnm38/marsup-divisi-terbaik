@@ -18,16 +18,16 @@ export function installSetBanding(S) {
 
   // Pilihan per status, dengan bahasa yang langsung menjelaskan akibatnya di SET baru.
   const PILIHAN = {
-    substitusi:  [['tetap', 'Pakai item SET'], ['ganti', 'Pakai yang diminta']],
-    beda_ukuran: [['tetap', 'Pakai item SET'], ['ganti', 'Pakai yang diminta']],
-    hanya_input: [['abaikan', 'Lewati'], ['tambah', 'Masukkan ke SET']],
-    hanya_set:   [['tetap', 'Tetap'], ['buang', 'Buang']]
+    substitusi:  [['tetap', 'Pertahankan item SET'], ['ganti', 'Gunakan item permintaan']],
+    beda_ukuran: [['tetap', 'Pertahankan item SET'], ['ganti', 'Gunakan item permintaan']],
+    hanya_input: [['abaikan', 'Abaikan'], ['tambah', 'Tambahkan ke SET']],
+    hanya_set:   [['tetap', 'Pertahankan'], ['buang', 'Hapus dari SET']]
   };
   const KET = {
-    persis: 'Sudah sama',
-    substitusi: 'Ada pengganti',
-    beda_ukuran: 'Ukuran beda',
-    hanya_input: 'Belum ada di SET',
+    persis: 'Sesuai',
+    substitusi: 'Substitusi tersedia',
+    beda_ukuran: 'Ukuran berbeda',
+    hanya_input: 'Tidak terdapat di SET',
     hanya_set: 'Tidak diminta',
     tidak_dikenal: 'Kode tidak dikenal'
   };
@@ -55,7 +55,7 @@ export function installSetBanding(S) {
         </div>
         <button type="button" class="sb-x" id="sb-close" aria-label="Tutup"><i class="ti ti-x"></i></button>
       </header>
-      <p class="sb-how">Kiri permintaan RS, kanan isi SET. Pilih apa yang dipakai untuk <b>SET baru</b>. SET aslinya tidak berubah dan belum ada yang disimpan.</p>
+      <p class="sb-how">Kiri: permintaan RS. Kanan: isi SET yang ada. Tentukan item yang digunakan pada <b>SET baru</b>. SET asli tidak berubah dan tidak ada data yang disimpan.</p>
       <div class="sb-cover" id="sb-cover"></div>
       <div class="sb-bar">
         <div class="sb-tabs" id="sb-tabs" role="tablist" aria-label="Tampilkan"></div>
@@ -65,8 +65,8 @@ export function installSetBanding(S) {
       <footer class="sb-foot">
         <div class="sb-draft" id="sb-draft" aria-live="polite"></div>
         <div class="sb-btns">
-          <button type="button" class="sb-btn" id="sb-copy-tabel" title="Tabel perbandingan lengkap, siap tempel ke Excel atau Google Sheets"><i class="ti ti-table-export"></i> Salin tabel</button>
-          <button type="button" class="sb-btn primary" id="sb-copy-draft" title="Kode dan qty isi SET baru. Tempel di Product Manager, SET, Tempel Komposisi"><i class="ti ti-copy"></i> Salin isi SET baru</button>
+          <button type="button" class="sb-btn" id="sb-copy-tabel" title="Tabel lengkap, siap ditempel ke Excel atau Google Sheets"><i class="ti ti-table-export"></i> Salin tabel perbandingan</button>
+          <button type="button" class="sb-btn primary" id="sb-copy-draft" title="Kode dan qty komposisi SET baru. Tempel melalui Product Manager › Tempel Komposisi"><i class="ti ti-copy"></i> Salin komposisi SET baru</button>
         </div>
       </footer>
     </div>`;
@@ -105,12 +105,12 @@ export function installSetBanding(S) {
       S.showToast(pesan);
     } catch (e) { S.showToast('Gagal menyalin: ' + e.message, 'error'); }
   }
-  const salinTabel = () => ctx && salin(toTsv(ctx.rows, ctx.namaSet), toHtml(ctx.rows, ctx.namaSet), 'Tabel disalin. Tempel di Excel atau Sheets.');
+  const salinTabel = () => ctx && salin(toTsv(ctx.rows, ctx.namaSet), toHtml(ctx.rows, ctx.namaSet), 'Tabel perbandingan disalin. Siap ditempel ke Excel atau Google Sheets.');
   function salinDraft() {
     if (!ctx) return;
     const items = hitungDraft(ctx.rows);
     const html = `<table>${items.map(i => `<tr><td>${esc(i.kode)}</td><td>${i.qty}</td></tr>`).join('')}</table>`;
-    salin(draftToTsv(items), html, `Isi SET baru (${items.length} item) disalin. Tempel di Product Manager › Tempel Komposisi.`);
+    salin(draftToTsv(items), html, `Komposisi SET baru (${items.length} item) disalin. Tempel melalui Product Manager › Tempel Komposisi.`);
   }
 
   function onBodyClick(e) {
@@ -134,18 +134,18 @@ export function installSetBanding(S) {
     const pct = diminta ? Math.round((sama / diminta) * 100) : 0;
 
     overlay.querySelector('#sb-cover').innerHTML = `
-      <div class="sb-cover-txt"><b>${sama}</b> dari ${diminta} permintaan sudah ada di SET
-        <span class="sb-cover-det">${pengganti ? ` · ${pengganti} punya pengganti` : ''}${belum ? ` · ${belum} belum ada` : ''}</span></div>
-      <div class="sb-meter" role="img" aria-label="${pct} persen permintaan sudah ada di SET"><span style="width:${pct}%"></span></div>`;
+      <div class="sb-cover-txt"><b>${sama}</b> dari ${diminta} item permintaan sesuai dengan isi SET
+        <span class="sb-cover-det">${pengganti ? ` · ${pengganti} dapat disubstitusi` : ''}${belum ? ` · ${belum} tidak terdapat di SET` : ''}</span></div>
+      <div class="sb-meter" role="img" aria-label="${pct} persen item permintaan sesuai dengan isi SET"><span style="width:${pct}%"></span></div>`;
 
     const perlu = rows.filter(PERLU).length;
     if (filter === 'perlu' && !perlu) filter = 'semua';
     const tab = (k, label, c) => `<button type="button" role="tab" class="sb-tab${filter === k ? ' on' : ''}" data-filter="${k}" aria-selected="${filter === k}">${label} <span>${c}</span></button>`;
-    overlay.querySelector('#sb-tabs').innerHTML = tab('perlu', 'Perlu dicek', perlu) + tab('semua', 'Semua', rows.length) + tab('sama', 'Sudah sama', sama);
+    overlay.querySelector('#sb-tabs').innerHTML = tab('perlu', 'Perlu ditinjau', perlu) + tab('semua', 'Semua', rows.length) + tab('sama', 'Sesuai', sama);
 
     const bulk = [];
-    if (n('hanya_input')) bulk.push(`<button type="button" class="sb-link" data-bulk="hanya_input:tambah">Masukkan semua yang belum ada</button>`);
-    if (pengganti) bulk.push(`<button type="button" class="sb-link" data-bulk="sub:ganti">Pakai semua yang diminta</button>`);
+    if (n('hanya_input')) bulk.push(`<button type="button" class="sb-link" data-bulk="hanya_input:tambah">Tambahkan semua item yang tidak terdapat di SET</button>`);
+    if (pengganti) bulk.push(`<button type="button" class="sb-link" data-bulk="sub:ganti">Gunakan semua item permintaan</button>`);
     overlay.querySelector('#sb-bulk').innerHTML = bulk.join('');
 
     const tampil = rows.map((r, i) => ({ r, i }))
@@ -154,39 +154,39 @@ export function installSetBanding(S) {
 
     const kolSet = `Isi ${esc(ctx.namaSet || ctx.kodeSet)}`;
     overlay.querySelector('#sb-body').innerHTML = tampil.length
-      ? `<div class="sb-grid sb-gh" role="row"><div>Diminta</div><div>${kolSet}</div><div>Untuk SET baru</div></div>`
+      ? `<div class="sb-grid sb-gh" role="row"><div>Permintaan RS</div><div>${kolSet}</div><div>Pada SET baru</div></div>`
         + tampil.map(({ r, i }) => {
           const opsi = PILIHAN[r.status];
           const sel = (r.status === 'substitusi' || r.status === 'beda_ukuran') && r.selisihMm
             ? `<span class="sb-sel">selisih ${cm(r.selisihMm)} cm</span>` : '';
           const kurang = r.setQty != null && r.inQty != null && r.setQty < r.inQty
-            ? `<div class="sb-warn">qty di SET ${r.setQty}, diminta ${r.inQty}</div>` : '';
-          const kiri = r.status === 'hanya_set' ? '<span class="sb-none">tidak diminta</span>' : sisi(r.inKode, r.inNama, r.inQty);
-          const kanan = (r.status === 'hanya_input' || r.status === 'tidak_dikenal') ? '<span class="sb-none">tidak ada di SET</span>' : sisi(r.setKode, r.setNama, r.setQty, kurang);
+            ? `<div class="sb-warn">Qty di SET ${r.setQty}, diminta ${r.inQty}</div>` : '';
+          const kiri = r.status === 'hanya_set' ? '<span class="sb-none">Tidak diminta</span>' : sisi(r.inKode, r.inNama, r.inQty);
+          const kanan = (r.status === 'hanya_input' || r.status === 'tidak_dikenal') ? '<span class="sb-none">Tidak terdapat di SET</span>' : sisi(r.setKode, r.setNama, r.setQty, kurang);
           const ctl = opsi
             ? `<div class="sb-seg" role="group" aria-label="Pilihan untuk baris ini">${opsi.map(([a, label]) => `<button type="button" data-aksi="${a}" data-i="${i}" aria-pressed="${r.aksi === a}" class="${r.aksi === a ? 'on' : ''}">${label}</button>`).join('')}</div>`
-            : (r.status === 'persis' ? '<span class="sb-ok"><i class="ti ti-check"></i> Dipakai</span>' : '<span class="sb-none">Tidak dipakai</span>');
+            : (r.status === 'persis' ? '<span class="sb-ok"><i class="ti ti-check"></i> Digunakan</span>' : '<span class="sb-none">Tidak digunakan</span>');
           return `<div class="sb-grid sb-row st-${r.status} aksi-${r.aksi}">
             <div class="sb-c sb-l">${kiri}</div>
             <div class="sb-c sb-r">${kanan}</div>
             <div class="sb-c sb-d"><span class="sb-st">${KET[r.status] || r.status}${sel}</span>${ctl}</div>
           </div>`;
         }).join('')
-      : '<div class="sb-empty">Tidak ada baris di tampilan ini.</div>';
+      : '<div class="sb-empty">Tidak ada item pada tampilan ini.</div>';
 
     const d = ringkasDraft(rows), items = hitungDraft(rows);
-    const bagian = [d.ganti && `${d.ganti} diganti`, d.tambah && `${d.tambah} ditambah`, d.buang && `${d.buang} dibuang`].filter(Boolean);
-    overlay.querySelector('#sb-draft').innerHTML = `<b>SET baru: ${items.length} item</b><span>${bagian.length ? bagian.join(' · ') : 'sama dengan ' + esc(ctx.namaSet || 'SET asli')}</span>`;
+    const bagian = [d.ganti && `${d.ganti} diganti`, d.tambah && `${d.tambah} ditambahkan`, d.buang && `${d.buang} dihapus`].filter(Boolean);
+    overlay.querySelector('#sb-draft').innerHTML = `<b>SET baru: ${items.length} item</b><span>${bagian.length ? bagian.join(' · ') : 'identik dengan ' + esc(ctx.namaSet || 'SET asli')}</span>`;
   }
 
   S.bukaBandingSet = async function bukaBandingSet(kodeSet) {
     const kodeList = [...clipMap().keys()];
-    if (!kodeList.length) { S.showToast('Clipboard masih kosong. Tambahkan item permintaan dulu.', 'error'); return; }
+    if (!kodeList.length) { S.showToast('Clipboard masih kosong. Tambahkan item permintaan terlebih dahulu.', 'error'); return; }
     ensureOverlay();
     filter = 'perlu';
     overlay.classList.add('open');
     overlay.querySelector('#sb-title').textContent = kodeSet; // diganti nama SET begitu terbaca
-    overlay.querySelector('#sb-sub').textContent = `Dibandingkan dengan ${kodeList.length} item di Clipboard`;
+    overlay.querySelector('#sb-sub').textContent = `Dibandingkan dengan ${kodeList.length} item permintaan di Clipboard`;
     ['#sb-cover', '#sb-tabs', '#sb-bulk', '#sb-draft'].forEach(q => { overlay.querySelector(q).innerHTML = ''; });
     overlay.querySelector('#sb-body').innerHTML = '<div class="sb-empty">Membandingkan…</div>';
     overlay.querySelector('#sb-close').focus();
@@ -204,7 +204,7 @@ export function installSetBanding(S) {
       overlay.querySelector('#sb-title').textContent = ctx.namaSet;
       render();
     } catch (err) {
-      overlay.querySelector('#sb-body').innerHTML = `<div class="sb-empty">Gagal membandingkan: ${esc(err.message)}. Tutup lalu coba lagi.</div>`;
+      overlay.querySelector('#sb-body').innerHTML = `<div class="sb-empty">Perbandingan gagal: ${esc(err.message)}. Tutup jendela ini lalu coba kembali.</div>`;
     }
   };
 }
