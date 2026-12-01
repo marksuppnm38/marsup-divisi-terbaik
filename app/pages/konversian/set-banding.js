@@ -15,7 +15,8 @@ export function installSetBanding(S) {
   function clipMap() {
     const m = new Map();
     (S.clipboard || []).forEach(c => {
-      const kode = (c.kode_asli && c.kode_asli.trim()) ? c.kode_asli.trim() : c.kode_produk; // konvensi sama dgn Cari SET
+      // Pakai kode_produk (RB…): isi SET juga memakai kode ini. kode_asli = kode vendor (AD… / ADLER), BUKAN kode yang kita jual.
+      const kode = c.kode_produk;
       if (kode && !m.has(kode)) m.set(kode, { nama: c.nama_produk || '', qty: c.qty });
     });
     return m;
