@@ -754,12 +754,13 @@ function renderResults(data) {
         <div class="rcard-kat">${S.modeSwasta ? '' : katalogBadgeHtml(r)}</div>
       </div>
       <div class="rcard-harga">${priceHtml}</div>
-      <div class="rcard-cta">${ctaHtml}${isSet ? `<button type="button" class="btn-banding" data-kode="${kode}" title="Bandingkan isi SET dengan permintaan di Clipboard" aria-label="Bandingkan SET dengan permintaan di Clipboard"><i class="ti ti-columns-2"></i><span>Bandingkan</span></button>` : ''}</div>
+      <div class="rcard-cta">${ctaHtml}</div>
       <div class="rcard-meta">
         <span class="brand-slot">${brandChipHtml(r.brand, S.escapeHtmlAttr)}</span>
         <span class="mi mi-kode"${kode ? ` data-copy="${kode}" data-copy-label="Kode"` : ''} title="Kode produk — klik untuk salin"><span>${kode||'—'}</span></span>
         ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc}</span></span>`:''}
         ${adaKodeAsli?`<span class="mi mi-asli" data-copy="${kodeAsli}" data-copy-label="Kode asli" title="Kode asli — klik untuk salin"><b class="mi-lab">ASLI</b><span>${kodeAsli}</span></span>`:''}
+        ${isSet ? `<button type="button" class="btn-banding" data-kode="${kode}" title="Bandingkan isi SET dengan permintaan di Clipboard" aria-label="Bandingkan SET dengan permintaan di Clipboard"><i class="ti ti-columns-2"></i><span>Bandingkan</span></button>` : ''}
       </div>
       <div class="rcard-sub-wrap">${subHtml}</div>
       <div class="rcard-tools">
