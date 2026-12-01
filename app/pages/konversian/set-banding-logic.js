@@ -16,7 +16,7 @@ export const AKSI_BOLEH = {
   hanya_input: ['abaikan', 'tambah'],
   tidak_dikenal: ['abaikan']
 };
-export const AKSI_TXT = { tetap: '', ganti: 'Ganti', buang: 'Buang', tambah: 'Tambah', abaikan: '' };
+export const AKSI_TXT = { tetap: '', ganti: 'Diganti', buang: 'Dibuang', tambah: 'Ditambah', abaikan: '' };
 
 const num = v => (v == null || v === '' || Number.isNaN(Number(v))) ? null : Number(v);
 
@@ -65,7 +65,12 @@ export function ringkasDraft(rows) {
 
 const bersih = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
 
-export const KOLOM_TABEL = ['No', 'Kode diminta', 'Nama diminta', 'Qty diminta', 'Status', 'Kode di SET', 'Nama di SET', 'Qty di SET', 'Aksi'];
+// namaSet dipakai di judul kolom supaya tabel yang ditempel ke Sheets langsung terbaca tanpa konteks.
+export const kolomTabel = namaSet => {
+  const n = bersih(namaSet) || 'SET';
+  return ['No', 'Kode diminta', 'Nama diminta', 'Qty diminta', 'Status', `Kode di ${n}`, `Nama di ${n}`, `Qty di ${n}`, 'Perubahan di SET baru'];
+};
+export const KOLOM_TABEL = kolomTabel('');
 
 export function barisTabel(rows) {
   return rows.map((r, i) => [
@@ -75,16 +80,16 @@ export function barisTabel(rows) {
 }
 
 // TSV: tempel langsung ke Excel / Google Sheets. Satu sel = satu nilai (tab/enter di dalam teks dibuang).
-export function toTsv(rows) {
-  return [KOLOM_TABEL].concat(barisTabel(rows)).map(l => l.map(bersih).join('\t')).join('\n');
+export function toTsv(rows, namaSet) {
+  return [kolomTabel(namaSet)].concat(barisTabel(rows)).map(l => l.map(bersih).join('\t')).join('\n');
 }
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // HTML tabel bergaris: Excel/Sheets/Word menempelkannya sebagai tabel berformat (header tebal).
-export function toHtml(rows) {
+export function toHtml(rows, namaSet) {
   const td = (v, tebal) => `<td style="border:1px solid #999;padding:3px 6px;${tebal ? 'font-weight:bold;background:#eee;' : ''}">${esc(bersih(v))}</td>`;
-  const head = `<tr>${KOLOM_TABEL.map(h => td(h, true)).join('')}</tr>`;
+  const head = `<tr>${kolomTabel(namaSet).map(h => td(h, true)).join('')}</tr>`;
   const body = barisTabel(rows).map(l => `<tr>${l.map(v => td(v)).join('')}</tr>`).join('');
   return `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11px">${head}${body}</table>`;
 }

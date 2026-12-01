@@ -1,21 +1,41 @@
 // "Bandingkan SET dengan Clipboard" (tombol di kartu SET hasil Cari Produk).
-// Kiri = isi Clipboard (permintaan RS yang sudah dikonversi), kanan = isi SET existing. Per baris user bisa
-// memutuskan: ganti item SET dengan item Clipboard (substitusi), tambah item Clipboard yang belum ada di SET,
-// atau buang item SET -> hasilnya "draft SET baru berbasis SET induk". Tabel & draft bisa disalin ke Excel/Sheets.
-// Data perbandingan memakai RPC yang sudah ada (bandingkan_input_set, sama dengan tab Cari SET) -> tanpa migrasi DB.
-// Logika murni ada di set-banding-logic.js (dites di Node); file ini hanya DOM + pemanggilan RPC.
-import { bangunBaris, hitungDraft, ringkasDraft, toTsv, toHtml, draftToTsv, draftToTsvLengkap, STATUS_TXT, AKSI_BOLEH } from './set-banding-logic.js';
+// Kiri = permintaan RS yang sudah ada di Clipboard, kanan = isi SET existing. Per baris user memilih apa yang
+// dipakai di SET baru; hasilnya "draft SET baru berbasis SET induk". SET induk tidak pernah berubah dan tidak ada
+// yang disimpan ke database: draft hanya disalin (Excel/Sheets, atau Tempel Komposisi di Product Manager).
+// Data perbandingan: RPC bandingkan_input_set yang sudah ada (sama dengan tab Cari SET). Logika murni: set-banding-logic.js.
+import { bangunBaris, hitungDraft, ringkasDraft, toTsv, toHtml, draftToTsv } from './set-banding-logic.js';
 
 export function installSetBanding(S) {
   const esc = s => S.escapeHtmlAttr(s == null ? '' : String(s));
-  const cmCm = mm => (mm == null ? '' : (Number(mm) / 10).toLocaleString('id-ID', { maximumFractionDigits: 2 }));
-  let ctx = null; // { kodeSet, namaSet, rows }
+  const cm = mm => (mm == null ? '' : (Number(mm) / 10).toLocaleString('id-ID', { maximumFractionDigits: 2 }));
+  let ctx = null;      // { kodeSet, namaSet, rows }
+  let filter = 'perlu'; // perlu | semua | sama
   let overlay = null;
+
+  // Urutan tampil: yang butuh keputusan dulu. Urutan asli (sesuai Clipboard) tetap dipakai di dalam tiap kelompok.
+  const PRIORITAS = { substitusi: 0, beda_ukuran: 0, hanya_input: 1, hanya_set: 2, tidak_dikenal: 3, persis: 4 };
+  const PERLU = r => r.status !== 'persis';
+
+  // Pilihan per status, dengan bahasa yang langsung menjelaskan akibatnya di SET baru.
+  const PILIHAN = {
+    substitusi:  [['tetap', 'Pakai item SET'], ['ganti', 'Pakai yang diminta']],
+    beda_ukuran: [['tetap', 'Pakai item SET'], ['ganti', 'Pakai yang diminta']],
+    hanya_input: [['abaikan', 'Lewati'], ['tambah', 'Masukkan ke SET']],
+    hanya_set:   [['tetap', 'Tetap'], ['buang', 'Buang']]
+  };
+  const KET = {
+    persis: 'Sudah sama',
+    substitusi: 'Ada pengganti',
+    beda_ukuran: 'Ukuran beda',
+    hanya_input: 'Belum ada di SET',
+    hanya_set: 'Tidak diminta',
+    tidak_dikenal: 'Kode tidak dikenal'
+  };
 
   function clipMap() {
     const m = new Map();
     (S.clipboard || []).forEach(c => {
-      // Pakai kode_produk (RB…): isi SET juga memakai kode ini. kode_asli = kode vendor (AD… / ADLER), BUKAN kode yang kita jual.
+      // kode_produk (RB…), sama dengan kode di isi SET. kode_asli = kode vendor (AD…), bukan yang kita jual.
       const kode = c.kode_produk;
       if (kode && !m.has(kode)) m.set(kode, { nama: c.nama_produk || '', qty: c.qty });
     });
@@ -28,33 +48,50 @@ export function installSetBanding(S) {
     overlay.className = 'modal-overlay';
     overlay.id = 'set-banding-modal';
     overlay.innerHTML = `<div class="modal-box sb-box" role="dialog" aria-modal="true" aria-labelledby="sb-title">
-      <div class="sb-head">
-        <div><div class="modal-title sb-title" id="sb-title">Bandingkan SET</div><div class="sb-sub" id="sb-sub"></div></div>
-        <button type="button" class="sb-x" id="sb-close" aria-label="Tutup">&times;</button>
-      </div>
-      <div class="sb-chips" id="sb-chips"></div>
-      <div class="sb-scroll" id="sb-body"></div>
-      <div class="sb-foot">
-        <div class="sb-draft" id="sb-draft"></div>
-        <div class="sb-btns">
-          <button type="button" class="setcari-detail-btn" id="sb-copy-tabel"><i class="ti ti-table-export"></i> Salin tabel</button>
-          <button type="button" class="setcari-detail-btn" id="sb-copy-draft"><i class="ti ti-copy"></i> Salin draft SET baru</button>
+      <header class="sb-head">
+        <div class="sb-head-txt">
+          <h3 class="sb-title" id="sb-title">Bandingkan SET</h3>
+          <p class="sb-sub" id="sb-sub"></p>
         </div>
+        <button type="button" class="sb-x" id="sb-close" aria-label="Tutup"><i class="ti ti-x"></i></button>
+      </header>
+      <p class="sb-how">Kiri permintaan RS, kanan isi SET. Pilih apa yang dipakai untuk <b>SET baru</b>. SET aslinya tidak berubah dan belum ada yang disimpan.</p>
+      <div class="sb-cover" id="sb-cover"></div>
+      <div class="sb-bar">
+        <div class="sb-tabs" id="sb-tabs" role="tablist" aria-label="Tampilkan"></div>
+        <div class="sb-bulk" id="sb-bulk"></div>
       </div>
+      <div class="sb-scroll" id="sb-body"></div>
+      <footer class="sb-foot">
+        <div class="sb-draft" id="sb-draft" aria-live="polite"></div>
+        <div class="sb-btns">
+          <button type="button" class="sb-btn" id="sb-copy-tabel" title="Tabel perbandingan lengkap, siap tempel ke Excel atau Google Sheets"><i class="ti ti-table-export"></i> Salin tabel</button>
+          <button type="button" class="sb-btn primary" id="sb-copy-draft" title="Kode dan qty isi SET baru. Tempel di Product Manager, SET, Tempel Komposisi"><i class="ti ti-copy"></i> Salin isi SET baru</button>
+        </div>
+      </footer>
     </div>`;
     (document.getElementById('app-root') || document.body).appendChild(overlay);
     overlay.addEventListener('click', e => { if (e.target === overlay) tutup(); });
-    overlay.querySelector('#sb-close').addEventListener('click', tutup);
     overlay.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); tutup(); } });
+    overlay.querySelector('#sb-close').addEventListener('click', tutup);
     overlay.querySelector('#sb-copy-tabel').addEventListener('click', salinTabel);
     overlay.querySelector('#sb-copy-draft').addEventListener('click', salinDraft);
-    overlay.querySelector('#sb-body').addEventListener('click', onAksiClick);
+    overlay.querySelector('#sb-body').addEventListener('click', onBodyClick);
+    overlay.querySelector('#sb-tabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-filter]'); if (!b) return;
+      filter = b.dataset.filter; render();
+    });
+    overlay.querySelector('#sb-bulk').addEventListener('click', e => {
+      const b = e.target.closest('[data-bulk]'); if (!b || !ctx) return;
+      const [dari, ke] = b.dataset.bulk.split(':');
+      ctx.rows.forEach(r => { if (r.status === dari || (dari === 'sub' && (r.status === 'substitusi' || r.status === 'beda_ukuran'))) r.aksi = ke; });
+      render();
+    });
     return overlay;
   }
   function tutup() { if (overlay) overlay.classList.remove('open'); }
 
-  // Salin ke clipboard sistem: HTML + TSV sekaligus. Excel/Sheets/Word memilih HTML (tabel berformat),
-  // editor teks/terminal memilih TSV. Fallback writeText kalau ClipboardItem tidak tersedia.
+  // HTML + TSV sekaligus: Excel/Sheets/Word memakai HTML (tabel bergaris), editor teks memakai TSV.
   async function salin(plain, html, pesan) {
     try {
       if (html && window.ClipboardItem && navigator.clipboard.write) {
@@ -68,85 +105,106 @@ export function installSetBanding(S) {
       S.showToast(pesan);
     } catch (e) { S.showToast('Gagal menyalin: ' + e.message, 'error'); }
   }
-  const salinTabel = () => ctx && salin(toTsv(ctx.rows), toHtml(ctx.rows), 'Tabel perbandingan disalin (tempel ke Excel/Sheets)');
+  const salinTabel = () => ctx && salin(toTsv(ctx.rows, ctx.namaSet), toHtml(ctx.rows, ctx.namaSet), 'Tabel disalin. Tempel di Excel atau Sheets.');
   function salinDraft() {
     if (!ctx) return;
     const items = hitungDraft(ctx.rows);
-    // Tanpa header & 2 kolom (kode, qty) = format "Tempel Komposisi" di Product Manager. Tabel berbentuk HTML ikut untuk Sheets.
     const html = `<table>${items.map(i => `<tr><td>${esc(i.kode)}</td><td>${i.qty}</td></tr>`).join('')}</table>`;
-    salin(draftToTsv(items), html, `Draft ${items.length} item disalin: paste di Product Manager › SET › Tempel Komposisi`);
+    salin(draftToTsv(items), html, `Isi SET baru (${items.length} item) disalin. Tempel di Product Manager › Tempel Komposisi.`);
   }
 
-  function onAksiClick(e) {
+  function onBodyClick(e) {
     const b = e.target.closest('[data-aksi]');
     if (!b || !ctx) return;
     const r = ctx.rows[Number(b.dataset.i)];
-    if (!r) return;
-    r.aksi = b.dataset.aksi;
-    render();
+    if (r) { r.aksi = b.dataset.aksi; render(); }
   }
 
-  function cell(kode, nama, uk, qty) {
-    if (!kode && !nama) return '<div class="sc-cmp-kosong">—</div>';
-    return `<div class="sc-cmp-kode">${esc(kode)}</div><div class="sc-cmp-nama">${esc(nama)}</div>`
-      + (uk ? `<div class="sc-cmp-uk">${esc(uk)}</div>` : '')
-      + (qty != null ? `<div class="sc-cmp-qty">qty ${qty}</div>` : '');
+  const qtyChip = q => (q == null ? '' : `<span class="sb-qty">×${q}</span>`);
+  function sisi(kode, nama, qty, extra) {
+    if (!kode && !nama) return '<span class="sb-none">—</span>';
+    return `<div class="sb-name">${esc(nama || kode)}${qtyChip(qty)}</div><div class="sb-kode">${esc(kode)}</div>${extra || ''}`;
   }
-  const AKSI_LABEL = {
-    tetap: 'Pakai item SET', ganti: 'Ganti dgn item diminta', buang: 'Buang dari SET baru',
-    tambah: 'Tambah ke SET baru', abaikan: 'Jangan tambah'
-  };
 
   function render() {
     const rows = ctx.rows;
-    const cnt = {};
-    rows.forEach(r => { cnt[r.status] = (cnt[r.status] || 0) + 1; });
-    overlay.querySelector('#sb-chips').innerHTML = Object.keys(STATUS_TXT).filter(k => cnt[k])
-      .map(k => `<span class="sc-chip st-${k}">${cnt[k]} ${STATUS_TXT[k].toLowerCase()}</span>`).join('');
-    overlay.querySelector('#sb-body').innerHTML = `<div class="sb-grid sb-gh"><div>Diminta (Clipboard)</div><div></div><div>Isi SET ${esc(ctx.kodeSet)}</div><div>Keputusan</div></div>`
-      + rows.map((r, i) => {
-        const opsi = (AKSI_BOLEH[r.status] || []);
-        const sel = (r.status === 'substitusi' || r.status === 'beda_ukuran') && r.selisihMm != null ? `selisih ${cmCm(r.selisihMm)} cm` : '';
-        const qtyWarn = r.setQty != null && r.inQty != null && r.setQty < r.inQty;
-        return `<div class="sb-grid sb-row st-${r.status} aksi-${r.aksi}">
-          <div>${r.status === 'hanya_set' ? '<div class="sc-cmp-kosong">tidak diminta</div>' : cell(r.inKode, r.inNama, '', r.inQty)}</div>
-          <div class="sc-cmp-mid"><span class="sc-cmp-badge">${esc(STATUS_TXT[r.status] || r.status)}</span>${sel ? `<span class="sc-cmp-sel">${esc(sel)}</span>` : ''}</div>
-          <div>${(r.status === 'hanya_input' || r.status === 'tidak_dikenal') ? '<div class="sc-cmp-kosong">tidak ada di SET</div>' : cell(r.setKode, r.setNama, '', r.setQty)}${qtyWarn ? '<div class="sc-cmp-qty warn">qty SET kurang dari diminta</div>' : ''}</div>
-          <div class="sb-aksi">${opsi.length > 1 ? opsi.map(a => `<button type="button" class="sb-aksi-btn${r.aksi === a ? ' on' : ''}" data-aksi="${a}" data-i="${i}" aria-pressed="${r.aksi === a}">${AKSI_LABEL[a]}</button>`).join('') : '<span class="sc-cmp-kosong">—</span>'}</div>
-        </div>`;
-      }).join('');
+    const n = k => rows.filter(r => r.status === k).length;
+    const diminta = rows.filter(r => r.status !== 'hanya_set').length;
+    const sama = n('persis'), pengganti = n('substitusi') + n('beda_ukuran'), belum = n('hanya_input') + n('tidak_dikenal');
+    const pct = diminta ? Math.round((sama / diminta) * 100) : 0;
+
+    overlay.querySelector('#sb-cover').innerHTML = `
+      <div class="sb-cover-txt"><b>${sama}</b> dari ${diminta} permintaan sudah ada di SET
+        <span class="sb-cover-det">${pengganti ? ` · ${pengganti} punya pengganti` : ''}${belum ? ` · ${belum} belum ada` : ''}</span></div>
+      <div class="sb-meter" role="img" aria-label="${pct} persen permintaan sudah ada di SET"><span style="width:${pct}%"></span></div>`;
+
+    const perlu = rows.filter(PERLU).length;
+    if (filter === 'perlu' && !perlu) filter = 'semua';
+    const tab = (k, label, c) => `<button type="button" role="tab" class="sb-tab${filter === k ? ' on' : ''}" data-filter="${k}" aria-selected="${filter === k}">${label} <span>${c}</span></button>`;
+    overlay.querySelector('#sb-tabs').innerHTML = tab('perlu', 'Perlu dicek', perlu) + tab('semua', 'Semua', rows.length) + tab('sama', 'Sudah sama', sama);
+
+    const bulk = [];
+    if (n('hanya_input')) bulk.push(`<button type="button" class="sb-link" data-bulk="hanya_input:tambah">Masukkan semua yang belum ada</button>`);
+    if (pengganti) bulk.push(`<button type="button" class="sb-link" data-bulk="sub:ganti">Pakai semua yang diminta</button>`);
+    overlay.querySelector('#sb-bulk').innerHTML = bulk.join('');
+
+    const tampil = rows.map((r, i) => ({ r, i }))
+      .filter(({ r }) => filter === 'semua' || (filter === 'perlu' ? PERLU(r) : !PERLU(r)))
+      .sort((a, b) => (PRIORITAS[a.r.status] - PRIORITAS[b.r.status]) || (a.i - b.i));
+
+    const kolSet = `Isi ${esc(ctx.namaSet || ctx.kodeSet)}`;
+    overlay.querySelector('#sb-body').innerHTML = tampil.length
+      ? `<div class="sb-grid sb-gh" role="row"><div>Diminta</div><div>${kolSet}</div><div>Untuk SET baru</div></div>`
+        + tampil.map(({ r, i }) => {
+          const opsi = PILIHAN[r.status];
+          const sel = (r.status === 'substitusi' || r.status === 'beda_ukuran') && r.selisihMm
+            ? `<span class="sb-sel">selisih ${cm(r.selisihMm)} cm</span>` : '';
+          const kurang = r.setQty != null && r.inQty != null && r.setQty < r.inQty
+            ? `<div class="sb-warn">qty di SET ${r.setQty}, diminta ${r.inQty}</div>` : '';
+          const kiri = r.status === 'hanya_set' ? '<span class="sb-none">tidak diminta</span>' : sisi(r.inKode, r.inNama, r.inQty);
+          const kanan = (r.status === 'hanya_input' || r.status === 'tidak_dikenal') ? '<span class="sb-none">tidak ada di SET</span>' : sisi(r.setKode, r.setNama, r.setQty, kurang);
+          const ctl = opsi
+            ? `<div class="sb-seg" role="group" aria-label="Pilihan untuk baris ini">${opsi.map(([a, label]) => `<button type="button" data-aksi="${a}" data-i="${i}" aria-pressed="${r.aksi === a}" class="${r.aksi === a ? 'on' : ''}">${label}</button>`).join('')}</div>`
+            : (r.status === 'persis' ? '<span class="sb-ok"><i class="ti ti-check"></i> Dipakai</span>' : '<span class="sb-none">Tidak dipakai</span>');
+          return `<div class="sb-grid sb-row st-${r.status} aksi-${r.aksi}">
+            <div class="sb-c sb-l">${kiri}</div>
+            <div class="sb-c sb-r">${kanan}</div>
+            <div class="sb-c sb-d"><span class="sb-st">${KET[r.status] || r.status}${sel}</span>${ctl}</div>
+          </div>`;
+        }).join('')
+      : '<div class="sb-empty">Tidak ada baris di tampilan ini.</div>';
+
     const d = ringkasDraft(rows), items = hitungDraft(rows);
     const bagian = [d.ganti && `${d.ganti} diganti`, d.tambah && `${d.tambah} ditambah`, d.buang && `${d.buang} dibuang`].filter(Boolean);
-    overlay.querySelector('#sb-draft').innerHTML = `Draft SET baru: <b>${items.length}</b> item`
-      + (bagian.length ? ` (${bagian.join(', ')} dari SET induk)` : ' (sama dengan SET induk)');
+    overlay.querySelector('#sb-draft').innerHTML = `<b>SET baru: ${items.length} item</b><span>${bagian.length ? bagian.join(' · ') : 'sama dengan ' + esc(ctx.namaSet || 'SET asli')}</span>`;
   }
 
   S.bukaBandingSet = async function bukaBandingSet(kodeSet) {
     const kodeList = [...clipMap().keys()];
-    if (!kodeList.length) { S.showToast('Clipboard masih kosong — tambahkan item permintaan dulu.', 'error'); return; }
+    if (!kodeList.length) { S.showToast('Clipboard masih kosong. Tambahkan item permintaan dulu.', 'error'); return; }
     ensureOverlay();
+    filter = 'perlu';
     overlay.classList.add('open');
-    overlay.querySelector('#sb-title').textContent = 'Bandingkan dengan ' + kodeSet;
-    overlay.querySelector('#sb-sub').textContent = `${kodeList.length} item di Clipboard`;
-    overlay.querySelector('#sb-chips').innerHTML = '';
-    overlay.querySelector('#sb-draft').textContent = '';
-    overlay.querySelector('#sb-body').innerHTML = '<div class="sb-loading">Membandingkan…</div>';
+    overlay.querySelector('#sb-title').textContent = kodeSet; // diganti nama SET begitu terbaca
+    overlay.querySelector('#sb-sub').textContent = `Dibandingkan dengan ${kodeList.length} item di Clipboard`;
+    ['#sb-cover', '#sb-tabs', '#sb-bulk', '#sb-draft'].forEach(q => { overlay.querySelector(q).innerHTML = ''; });
+    overlay.querySelector('#sb-body').innerHTML = '<div class="sb-empty">Membandingkan…</div>';
+    overlay.querySelector('#sb-close').focus();
     try {
       const r1 = await S.sesiFetch(`produk?kode_produk=eq.${encodeURIComponent(kodeSet)}&select=id,nama_produk&limit=1`);
       const p = (await r1.json())[0];
       if (!p) throw new Error('SET tidak ditemukan');
-      // Toleransi/TC mengikuti pilihan di tab Cari SET kalau elemennya ada; default sama dengan tab itu.
       const tolEl = document.getElementById('setcari-tol'), tcEl = document.getElementById('setcari-tc-chk');
       const { data, error } = await S.rpc('bandingkan_input_set', {
         p_set_id: Number(p.id), kode_list: kodeList,
         p_toleransi_mm: tolEl ? Number(tolEl.value) : 5.01, p_lintas_tc: !!(tcEl && tcEl.checked)
       });
       if (error) throw new Error(error.message || 'Gagal membandingkan');
-      ctx = { kodeSet, namaSet: p.nama_produk || '', rows: bangunBaris(data || [], clipMap()) };
-      overlay.querySelector('#sb-sub').textContent = `${p.nama_produk || ''} · ${kodeList.length} item di Clipboard`;
+      ctx = { kodeSet, namaSet: p.nama_produk || kodeSet, rows: bangunBaris(data || [], clipMap()) };
+      overlay.querySelector('#sb-title').textContent = ctx.namaSet;
       render();
     } catch (err) {
-      overlay.querySelector('#sb-body').innerHTML = `<div class="sb-loading">Gagal: ${esc(err.message)}</div>`;
+      overlay.querySelector('#sb-body').innerHTML = `<div class="sb-empty">Gagal membandingkan: ${esc(err.message)}. Tutup lalu coba lagi.</div>`;
     }
   };
 }

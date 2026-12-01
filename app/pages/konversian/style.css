@@ -3901,27 +3901,69 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .kb-anchor-why{display:flex;flex-wrap:wrap;gap:0;font-size:11px;line-height:1.4;color:var(--text-muted)}
 #app-root .kb-anchor-why span+span::before{content:"·";margin:0 5px}
 
-/* ── Bandingkan SET dengan Clipboard (set-banding.js) ── */
-#app-root .sb-box{width:min(1040px,96vw);max-height:90vh;display:flex;flex-direction:column;padding:16px 18px 12px;text-align:left}
+/* ── Bandingkan SET dengan Clipboard (set-banding.js) ── datar + garis tipis, sama dengan Cari SET/Kebutuhan RS */
+#app-root .sb-box{width:min(980px,96vw);max-height:90vh;display:flex;flex-direction:column;padding:18px 22px 14px;text-align:left}
 #app-root .sb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-#app-root .sb-title{margin:0;text-align:left}
-#app-root .sb-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
-#app-root .sb-x{border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-muted)}
-#app-root .sb-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 6px}
-#app-root .sb-scroll{overflow:auto;min-height:120px;flex:1}
-#app-root .sb-grid{display:grid;grid-template-columns:minmax(0,1.1fr) 104px minmax(0,1.1fr) minmax(0,.9fr);gap:10px;align-items:start}
-#app-root .sb-gh{position:sticky;top:0;z-index:1;background:var(--surface);font-size:11px;font-weight:600;color:var(--text-muted);padding:4px 0;border-bottom:1px solid var(--border)}
-#app-root .sb-row{padding:7px 0;border-bottom:1px dashed var(--border);font-size:12px}
-#app-root .sb-row.aksi-ganti,#app-root .sb-row.aksi-tambah{background:var(--accent-bg)}
-#app-root .sb-row.aksi-buang{opacity:.55;text-decoration:line-through}
-#app-root .sb-aksi{display:flex;flex-direction:column;gap:4px}
-#app-root .sb-aksi-btn{font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-secondary);cursor:pointer;text-align:left}
-#app-root .sb-aksi-btn.on{border-color:var(--accent,var(--text));color:var(--text);font-weight:600}
-#app-root .sb-row.st-persis .sc-cmp-badge{background:var(--accent-bg);color:var(--success)}
-#app-root .sb-row.st-substitusi .sc-cmp-badge,#app-root .sb-row.st-beda_ukuran .sc-cmp-badge{color:var(--warn)}
-#app-root .sb-row.st-hanya_input .sc-cmp-badge,#app-root .sb-row.st-tidak_dikenal .sc-cmp-badge{color:var(--danger,var(--text-muted))}
-#app-root .sb-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
-#app-root .sb-draft{font-size:12px;color:var(--text-secondary)}
-#app-root .sb-btns{display:flex;gap:6px}
-#app-root .sb-loading{padding:28px 0;text-align:center;color:var(--text-muted);font-size:13px}
-@media (max-width:768px){#app-root .sb-grid{grid-template-columns:1fr;gap:4px}#app-root .sb-gh{display:none}#app-root .sb-row{padding:10px 0}}
+#app-root .sb-title{margin:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+#app-root .sb-sub{margin:2px 0 0;font-size:12px;color:var(--text-muted)}
+#app-root .sb-x{border:0;background:none;color:var(--text-muted);font-size:18px;line-height:1;cursor:pointer;padding:4px;border-radius:var(--radius-sm)}
+#app-root .sb-x:hover{color:var(--text);background:var(--surface-3)}
+#app-root .sb-how{margin:10px 0 0;font-size:12.5px;line-height:1.55;color:var(--text-secondary);max-width:68ch}
+#app-root .sb-how b{color:var(--text);font-weight:600}
+#app-root .sb-cover{margin:12px 0 2px}
+#app-root .sb-cover-txt{font-size:13px;color:var(--text)}
+#app-root .sb-cover-txt b{font-variant-numeric:tabular-nums}
+#app-root .sb-cover-det{color:var(--text-muted)}
+#app-root .sb-meter{height:4px;border-radius:2px;background:var(--surface-3);margin-top:6px;overflow:hidden}
+#app-root .sb-meter span{display:block;height:100%;background:var(--success);border-radius:2px}
+#app-root .sb-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;border-bottom:1px solid var(--border)}
+#app-root .sb-tabs{display:flex;gap:2px}
+#app-root .sb-tab{border:0;background:none;padding:7px 10px;font:inherit;font-size:12.5px;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+#app-root .sb-tab span{font-variant-numeric:tabular-nums;margin-left:2px}
+#app-root .sb-tab:hover{color:var(--text)}
+#app-root .sb-tab.on{color:var(--text);font-weight:600;border-bottom-color:var(--accent)}
+#app-root .sb-bulk{display:flex;gap:12px;flex-wrap:wrap}
+#app-root .sb-link{border:0;background:none;padding:4px 0;font:inherit;font-size:12px;color:var(--accent-text);cursor:pointer}
+#app-root .sb-link:hover{text-decoration:underline}
+#app-root .sb-scroll{overflow:auto;flex:1;min-height:140px}
+#app-root .sb-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:16px;align-items:start}
+#app-root .sb-gh{position:sticky;top:0;z-index:1;background:var(--surface);padding:8px 0 6px;font-size:11.5px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)}
+#app-root .sb-row{padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px}
+#app-root .sb-row:last-child{border-bottom:0}
+#app-root .sb-name{font-weight:500;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+#app-root .sb-qty{margin-left:6px;font-size:11px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-root .sb-kode{margin-top:2px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);overflow-wrap:anywhere}
+#app-root .sb-none{color:var(--text-muted);font-style:italic}
+#app-root .sb-warn{margin-top:3px;font-size:11px;font-weight:600;color:var(--warn)}
+#app-root .sb-d{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#app-root .sb-st{font-size:11.5px;font-weight:600;color:var(--text-secondary)}
+#app-root .sb-sel{margin-left:6px;font-weight:400;color:var(--text-muted)}
+#app-root .st-persis .sb-st,#app-root .sb-ok{color:var(--success)}
+#app-root .sb-ok{font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+#app-root .st-substitusi .sb-st,#app-root .st-beda_ukuran .sb-st{color:var(--warn)}
+#app-root .st-hanya_input .sb-st,#app-root .st-tidak_dikenal .sb-st{color:var(--danger,var(--text-secondary))}
+#app-root .sb-seg{display:inline-flex;background:var(--surface-3);border-radius:var(--radius);padding:2px;gap:2px;max-width:100%}
+#app-root .sb-seg button{border:0;background:none;padding:4px 9px;font:inherit;font-size:11.5px;color:var(--text-secondary);border-radius:6px;cursor:pointer;white-space:nowrap}
+#app-root .sb-seg button:hover{color:var(--text)}
+#app-root .sb-seg button.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+/* efek keputusan: bagian yang tidak dipakai dicoret, bagian yang masuk SET baru diberi garis aksen */
+#app-root .aksi-ganti .sb-r .sb-name,#app-root .aksi-buang .sb-r .sb-name{text-decoration:line-through;color:var(--text-muted)}
+#app-root .aksi-ganti .sb-l,#app-root .aksi-tambah .sb-l{box-shadow:-9px 0 0 -7px var(--accent)}
+#app-root .sb-empty{padding:32px 0;text-align:center;color:var(--text-muted);font-size:13px}
+#app-root .sb-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding-top:12px;border-top:1px solid var(--border)}
+#app-root .sb-draft{display:flex;flex-direction:column;gap:1px;font-size:12px;color:var(--text-muted)}
+#app-root .sb-draft b{font-size:13px;color:var(--text)}
+#app-root .sb-btns{display:flex;gap:8px}
+#app-root .sb-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--border-strong,var(--border));border-radius:var(--radius);cursor:pointer}
+#app-root .sb-btn:hover{background:var(--surface-3)}
+#app-root .sb-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+#app-root .sb-btn.primary:hover{filter:brightness(1.08)}
+#app-root .sb-x:focus-visible,#app-root .sb-tab:focus-visible,#app-root .sb-link:focus-visible,#app-root .sb-seg button:focus-visible,#app-root .sb-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:768px){
+  #app-root .sb-box{padding:16px 14px 12px;max-height:94vh}
+  #app-root .sb-gh{display:none}
+  #app-root .sb-grid{grid-template-columns:1fr;gap:6px}
+  #app-root .sb-r::before{content:'Di SET';display:block;font-size:10.5px;color:var(--text-muted);margin-bottom:1px}
+  #app-root .sb-btns{width:100%}#app-root .sb-btn{flex:1;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){#app-root .sb-box *{transition:none!important}}
