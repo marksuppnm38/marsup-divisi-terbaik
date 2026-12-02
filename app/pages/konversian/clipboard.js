@@ -1419,6 +1419,13 @@ async function ambilSnapshotKeluar(aksi) {
     S._campurDikonfirmasi = a.tandaTangan;
     console.info('[brand] campur brand disetujui user untuk', label, a.grup.map(g => `${g.brand}:${g.jumlah}`).join(','), 'sesi', sesiAwal || '(belum ada)');
   }
+  // Link Kebutuhan RS ke produk yang TIDAK ada di Clipboard = sisa yang seharusnya sudah dilepas trigger saat produk dihapus (biasanya tanda
+  // tambah/hapus yang tidak sinkron). Export hanya menulis produk dari potret, jadi ini tidak ikut ke file; hanya diberitahukan, tidak memblokir.
+  const yatim = [...new Set((S.checklistItems || []).flatMap(it => (it.matched_items || []).map(l => l.kode_produk)).filter(k => k && !awal.some(c => c.kode_produk === k)))];
+  if (yatim.length) {
+    console.warn('[kebutuhan-rs] link ke produk yang tidak ada di Clipboard', yatim);
+    S.showToast(`${yatim.length} link Kebutuhan RS menunjuk produk yang tidak ada di Clipboard`, 'warning', { detail: `${yatim.slice(0, 5).join(', ')}. Tidak ikut ke ${label}. Lepas link-nya di Kebutuhan RS.` });
+  }
   if ((S.currentSesiId || null) !== sesiAwal || !samaIsi(S.clipboard, awal)) {
     S.showToast(`Isi Clipboard berubah saat ${label} disiapkan — dibatalkan`, 'warning', { detail: 'Ada perubahan (kolaborator / Auto-Match / hapus). Cek isinya lalu ulangi.' });
     return null;

@@ -53,6 +53,7 @@ import { picDariEmail } from './pic-login.js';
 import { installShiftSelect } from './shift-select.js';
 import { installProject } from './project.js';
 import { installAutoRecord } from './auto-record.js';
+import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
 import { installMobileNav } from './mobile.js';
@@ -3630,6 +3631,7 @@ async function sweepSesiMandek(rows) {
   if (!cand.length) return false;
   sesiSweepRunning = true;
   let closed = 0;
+  const tanpaRecordBrand = [];
   try {
     for (const s of cand) {
       try {
@@ -3647,12 +3649,17 @@ async function sweepSesiMandek(rows) {
         if (Array.isArray(out) && out.length) {
           closed++;
           // Sesi yang ditutup sweep ikut dibuatkan Record (tahap database SAJA, bukan Sheet) — lihat auto-record.js.
-          try { if (S.autoRecordSesiById) await S.autoRecordSesiById(s.id, 'mandek'); } catch { /* opsional */ }
+          // Kalau brand campur / tidak terbaca, Record TIDAK dibuat (tidak ada yang bisa ditanya saat sweep) dan itu dilaporkan di toast.
+          try { if (S.autoRecordSesiById) await S.autoRecordSesiById(s.id, 'mandek'); }
+          catch (e) {
+            if (e && (e.kode === 'brand_campur' || e.kode === 'brand_tidak_diketahui')) { tanpaRecordBrand.push(s.id); console.warn('[sweep] Record otomatis tidak dibuat', s.id, e.message); }
+          }
         }
       } catch { /* satu sesi gagal jangan matiin yang lain */ }
     }
   } finally { sesiSweepRunning = false; }
   if (closed) S.showToast(`${closed} sesi mandek otomatis ditutup`, 'info', { detail: `Tidak aktif lebih dari ${SESI_STALE_DAYS} hari. Lihat di Riwayat.` });
+  if (tanpaRecordBrand.length) S.showToast(`${tanpaRecordBrand.length} sesi mandek tidak dibuatkan Record`, 'warning', { detail: 'Isinya campur brand atau brand belum terbaca, jadi perlu keputusan manual. Buka dari Riwayat lalu Record.' });
   return closed > 0;
 }
 
@@ -3719,9 +3726,9 @@ async function fetchSesiItems(sesiId, stamp) {
   }
   const hit = S.sesiPeekCache.get(key);
   if (!isCurrent && hit && hit.stamp === stamp) return hit.items;
-  const res = await S.sesiFetch(`${S.SESI_ITEM_TABLE}?sesi_id=eq.${encodeURIComponent(sesiId)}&select=kode_produk,nama_produk,qty,harga_ekat&order=nama_produk.asc`);
+  const res = await S.sesiFetch(`${S.SESI_ITEM_TABLE}?sesi_id=eq.${encodeURIComponent(sesiId)}&select=kode_produk,nama_produk,qty,harga_ekat,tipe&order=nama_produk.asc`);
   if (!res.ok) throw new Error('Gagal memuat isi sesi.');
-  const items = (await res.json()).map(i => ({ kode: i.kode_produk, nama: i.nama_produk, qty: i.qty, harga: i.harga_ekat }));
+  const items = (await res.json()).map(i => ({ kode: i.kode_produk, nama: i.nama_produk, qty: i.qty, harga: i.harga_ekat, tipe: i.tipe }));
   if (isCurrent && Array.isArray(S.clipboard)) {
     const mem = new Map(S.clipboard.map(c => [c.kode_produk, c]));
     items.forEach(i => {
@@ -3927,6 +3934,22 @@ function riwayatHl(text, tokens) {
 // Dipakai juga sama modal Riwayat Konversi (dictionary.js) lewat S.copyItemsToSheet.
 async function copyItemsToSheet(items, btn) {
   if (!items || !items.length) { S.showToast('Gak ada item buat dicopy', 'error'); return; }
+  // Gerbang brand yang sama dengan Export/Record (brand-sesi.js): isi yang disalin dibaca dari server (bukan dari layar), jadi bisa
+  // memuat produk yang tidak terlihat. Brand dibaca ULANG; tidak terbaca = tidak disalin; campur brand = tanya sekali. Item tanpa
+  // tipe (baris konversi_item) diperlakukan sebagai Instrumen/Set (ketat).
+  {
+    const dasar = items.map(i => ({ kode_produk: i.kode, nama_produk: i.nama, tipe: i.tipe }));
+    try { await S.segarkanBrand(dasar.filter(kenaDikotomi).map(i => i.kode_produk)); } catch (_) { /* tetap tidak diketahui -> diblokir */ }
+    const a = analisisBrand({ items: dasar, brandOf: (k) => S.brandTahu(k) });
+    if (!a.ok) {
+      S.showToast('Copy dibatalkan: brand belum bisa dipastikan', 'error', { detail: `Belum terbaca dari server: ${a.tidakDiketahui.slice(0, 5).join(', ')}. Coba lagi sebentar.` });
+      return;
+    }
+    if (a.campur) {
+      const lanjut = await S.showConfirmModal({ title: 'Ada brand lain di isi yang disalin', text: teksPopupCampur(a, { label: 'Copy' }), okText: 'Lanjut Copy', cancelText: 'Batal', danger: true, multiline: true });
+      if (!lanjut) return;
+    }
+  }
   const clean = (v) => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
   const num = (v) => (v != null && v !== '' && !isNaN(Number(v))) ? String(Number(v)) : '';
   const withKlik = items.some(i => typeof i.klik === 'boolean');
@@ -4078,9 +4101,9 @@ async function loadRiwayatPeek(sesiId, box, tokens) {
       }
     }
     if (!items.length) {
-      const sRes = await S.sesiFetch(`${S.SESI_ITEM_TABLE}?sesi_id=eq.${idSafe}&select=kode_produk,nama_produk,qty,harga_ekat&order=nama_produk.asc`);
+      const sRes = await S.sesiFetch(`${S.SESI_ITEM_TABLE}?sesi_id=eq.${idSafe}&select=kode_produk,nama_produk,qty,harga_ekat,tipe&order=nama_produk.asc`);
       if (!sRes.ok) throw new Error('Gagal memuat isi sesi.');
-      items = (await sRes.json()).map(i => ({ kode: i.kode_produk, nama: i.nama_produk, qty: i.qty, harga: i.harga_ekat }));
+      items = (await sRes.json()).map(i => ({ kode: i.kode_produk, nama: i.nama_produk, qty: i.qty, harga: i.harga_ekat, tipe: i.tipe }));
       head = 'Isi clipboard sesi (belum ada Record tersimpan)';
     }
     if (!items.length) { box.innerHTML = '<div style="padding:8px;color:var(--text-muted);font-size:11.5px">Sesi ini gak punya item tersimpan.</div>'; box.dataset.loaded = '1'; return; }
@@ -4728,7 +4751,7 @@ async function loadRiwayatList(keepPage) {
           else S.showToast(withSheet ? 'Record tersimpan dan terkirim ke Sheet' : 'Record tersimpan');
           loadRiwayatList(true);
           if (S.loadTodoInbox) S.loadTodoInbox(true);
-        } catch (err) { S.showToast('Gagal Record: ' + err.message, 'error'); restore(); }
+        } catch (err) { if (err && err.kode === 'dibatalkan') S.showToast('Record dibatalkan'); else S.showToast('Gagal Record: ' + err.message, 'error'); restore(); }
       });
     });
     S.riwayatList.querySelectorAll('.riwayat-sheet-btn').forEach(btn => {

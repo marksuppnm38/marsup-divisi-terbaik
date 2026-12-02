@@ -61,6 +61,7 @@ export function latestUnsynced(unsynced, allRev) {
 }
 
 import { namaPicSaya } from './pic-login.js';
+import { analisisBrand, teksPopupCampur } from './brand-sesi.js';
 
 export const samePic = (pic, mine) => {
   const a = String(pic || '').trim().toLowerCase(), b = String(mine || '').trim().toLowerCase();
@@ -213,6 +214,19 @@ export function installAutoRecord(S) {
       ]);
       const s = sesi && sesi[0];
       if (!s || !items || !items.length) return null;
+      // Gerbang brand untuk Record yang dibuat dari DB (sama aturannya dengan Export/Record di layar, brand-sesi.js).
+      // Brand dibaca ULANG dari server. Tidak terbaca = berhenti (fail-closed). Campur brand: aksi MANUSIA (Record cepat) ditanya lewat
+      // popup yang sama; sweep tanpa orang (auto_*) TIDAK membuat Record karena tidak ada yang bisa ditanya, dan penolakannya dilaporkan
+      // ke pemanggil lewat error ber-kode, bukan ditelan.
+      try { await S.segarkanBrand(items.filter((i) => String(i.tipe || '').toUpperCase() !== 'UNIT').map((i) => i.kode_produk)); } catch (_) { /* tetap tidak diketahui -> diblokir */ }
+      const a = analisisBrand({ items, brandOf: (k) => S.brandTahu(k) });
+      if (!a.ok) throw Object.assign(new Error(`Brand belum terbaca dari server: ${a.tidakDiketahui.slice(0, 5).join(', ')}. Record tidak dibuat; coba lagi sebentar.`), { kode: 'brand_tidak_diketahui' });
+      if (a.campur) {
+        const manusia = (o.sumber || '') === 'manual';
+        if (!manusia) throw Object.assign(new Error('Sesi ini memuat lebih dari satu brand (' + a.grup.map((g) => `${g.brand} ${g.jumlah}`).join(', ') + '). Record otomatis tidak dibuat; Record cepat dari daftar akan menanyakannya.'), { kode: 'brand_campur' });
+        const lanjut = await S.showConfirmModal({ title: 'Ada brand lain di sesi ini', text: teksPopupCampur(a, { label: 'Record' }), okText: 'Lanjut Record', cancelText: 'Batal', danger: true, multiline: true });
+        if (!lanjut) throw Object.assign(new Error('Record dibatalkan.'), { kode: 'dibatalkan' });
+      }
       return createRecord({
         sesiId, namaRs: s.nama_rs, namaSales: s.nama_sales,
         picMarsup: (s.pic_marsup || '').trim() || o.picFallback || '',
