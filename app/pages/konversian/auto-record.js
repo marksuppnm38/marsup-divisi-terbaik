@@ -132,6 +132,9 @@ export function installAutoRecord(S) {
 
   // Bikin Record REV0 + item-itemnya lewat RPC record_konversi (atomik: header+item satu transaksi, diserialkan
   // per sesi, unique(sesi_id, revisi)). Sesi yang sudah punya Record -> RPC mengembalikan yang ada (mode 'exists').
+  const ringkasSelisih = (v) => v.tidakBisaDiverifikasi ? 'Isi Record tidak bisa diverifikasi ke server.'
+    : [v.hanyaDb.length ? `Ada di Record tapi tidak di layar: ${v.hanyaDb.slice(0, 5).join(', ')}.` : '', v.hanyaLokal.length ? `Di layar tapi tidak di Record: ${v.hanyaLokal.slice(0, 5).join(', ')}.` : '', v.qtyBeda.length ? `Qty beda: ${v.qtyBeda.slice(0, 3).map(q => q.kode + ' ' + q.layar + '→' + q.db).join(', ')}.` : ''].filter(Boolean).join(' ');
+  S.ringkasSelisihRecord = ringkasSelisih;
   async function createRecord(o) {
     const { kategori, grandTotal } = summarizeItems(o.items, o.swasta);
     const { data, error } = await S.rpc('record_konversi', {
@@ -153,6 +156,11 @@ export function installAutoRecord(S) {
     }
     const rows = await api(`konversi_record?id=eq.${enc(data.record_id)}&select=*`);
     if (!rows || !rows[0]) throw new Error('Gagal membuat record.');
+    const v = await S.verifikasiRecord(data.record_id, o.items);
+    if (!v.ok) {
+      console.error('[record] isi tersimpan TIDAK sama dengan potret', data.record_id, v);
+      if (S.showToast) S.showToast('Record otomatis tidak sama dengan isi Clipboard', 'error', { detail: ringkasSelisih(v) + ' Cek di Riwayat sebelum dipakai.' });
+    }
     return rows[0];
   }
 
@@ -287,6 +295,16 @@ export function installAutoRecord(S) {
   S.settleAutoRecord = settleAutoRecord;
   S.autoRecordCurrent = autoRecordCurrent;
   S.summarizeItems = summarizeItems;
+  // Baca BALIK item yang benar-benar tersimpan untuk sebuah Record dan bandingkan dengan potret yang dikirim.
+  // Mengembalikan { ok, tidakBisaDiverifikasi?, hanyaDb, hanyaLokal, qtyBeda }. Gagal baca = ok:false (tidak pernah dianggap beres).
+  S.verifikasiRecord = async function (recordId, items) {
+    try {
+      const rows = await api(`konversi_item?konversi_record_id=eq.${enc(recordId)}&select=kode_produk,qty&limit=2000`);
+      const { selisihDb, adaSelisihDb } = await import('./brand-guard.js');
+      const d = selisihDb(items, rows || []);
+      return { ok: !adaSelisihDb(d), ...d };
+    } catch (e) { return { ok: false, tidakBisaDiverifikasi: true, hanyaDb: [], hanyaLokal: [], qtyBeda: [], galat: String(e && e.message || e) }; }
+  };
   S.autoRecordSesiById = autoRecordSesiById;
   S.sendRecordToSheet = sendRecordToSheet;
   S.sendRecordToSheetById = sendRecordToSheetById;

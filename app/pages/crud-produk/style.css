@@ -1025,6 +1025,7 @@ html[data-theme="dark"] .pm-logo.is-warna{align-self:flex-start;width:fit-conten
 #tableBody .link-v6{display:inline-block;vertical-align:bottom;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--accent-text);text-decoration:none}
 #tableBody .link-v6:hover{text-decoration:underline}
 #tableBody .link-bad{font-size:12px;color:var(--amber-text)}
+#tableBody .link-note{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--amber-text);cursor:help;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* popover pilih kolom (di-append ke <body>, jadi tidak di-scope ke #appWrap) */
 .col-pop{min-width:300px}
