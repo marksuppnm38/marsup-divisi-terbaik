@@ -593,21 +593,8 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
 
       <div class="clip-tab-panel" id="clip-tab-panel-list">
         <div class="clip-body">
-          <!-- Brand sesi: PILIHAN SADAR user (tidak pernah ditebak sistem). Tanpa brand = tidak ada produk masuk, tidak ada Export/Record/SPH. -->
-          <div class="brand-sesi-row" id="brand-sesi-row">
-            <label for="brand-sesi-select" class="brand-sesi-lbl">Brand sesi</label>
-            <select id="brand-sesi-select" aria-describedby="brand-sesi-status">
-              <option value="">— pilih brand —</option>
-              <option value="ROBUST">ROBUST</option>
-              <option value="ADLER">ADLER</option>
-              <option value="SKYLAR">SKYLAR</option>
-              <option value="NASHORN">NASHORN</option>
-              <option value="PICMA">PICMA</option>
-              <option value="SCHAFER">SCHAFER</option>
-            </select>
-            <label class="brand-sesi-campur"><input type="checkbox" id="brand-sesi-campur"> Izinkan campur brand di sesi ini</label>
-            <div id="brand-sesi-status" class="brand-sesi-status brand-sesi-bahaya" role="status" aria-live="polite"></div>
-          </div>
+          <!-- Status brand PASIF (tanpa kontrol): campur Instrumen/Set kelihatan sebelum Export/Record/SPH, yang menanyakan sekali. -->
+          <div id="brand-sesi-status" class="brand-sesi-status" role="status" aria-live="polite" hidden></div>
           <div class="clip-empty" id="clip-empty">
             <i class="ti ti-clipboard"></i>
             <p>Belum ada produk.<br>Klik hasil pencarian untuk menambahkan.</p>
