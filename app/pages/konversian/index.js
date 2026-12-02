@@ -5326,7 +5326,8 @@ async function openSesi(id, opts) {
     S.updateEndSesiBtnState();
 
     S.clipboard = items.map(S.mapSesiItemRowToClipItem);
-    S.resetBrandSesi(); // brand sesi belum tersimpan di DB: sesi yang dibuka WAJIB dipilih ulang (sesi lama bisa sudah campur; status brand menandainya)
+    S.resetBrandSesi();
+    S.restoreBrandSesi(sesi); // brand sesi dari server; sesi lama (brand_sesi kosong) tetap null -> user WAJIB memilih, dan isinya yang campur ditandai di panel
 
     // Mode harga ikut sesi (ditetapkan pembuatnya), bukan default lokal —
     // setModeSwastaOutput() di bawah juga manggil updateClipboard().
@@ -5579,6 +5580,14 @@ S.recordSubmitBtn.addEventListener('click', async () => {
       throw new Error((recErr && (recErr.message || recErr.hint)) || 'Gagal menyimpan record (cek RPC record_konversi sudah dijalankan)');
     }
     newRecordId = rec.record_id;
+    // Baca balik isi Record yang tersimpan: harus SAMA dengan potret yang dikirim (RPC bisa mengadopsi Record auto / menambah baris sendiri).
+    const verif = await S.verifikasiRecord(newRecordId, snapRecord);
+    if (!verif.ok) {
+      console.error('[record] isi tersimpan TIDAK sama dengan potret', newRecordId, verif);
+      S.recordStatus.textContent = 'PERINGATAN: Record tersimpan tidak sama dengan isi Clipboard. ' + S.ringkasSelisihRecord(verif) + ' Jangan kirim ke pelanggan sebelum dicek di Riwayat.';
+      S.recordStatus.style.color = 'var(--danger)';
+      S.showToast('Record tidak sama dengan Clipboard', 'error', { detail: S.ringkasSelisihRecord(verif) });
+    }
     const revisiKe = Number(rec.revisi) || 0;
     reuseSynced = rec.mode === 'reused' && !!rec.synced_to_sheet;
 

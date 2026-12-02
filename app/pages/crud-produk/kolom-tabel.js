@@ -132,6 +132,8 @@ export const TABLE_COLS = [
       const l = parseLinkV6(p.link_v6);
       if (l.state === 'kosong') return '—';
       if (!l.url) return `<span class="link-bad" title="${esc(l.catatan)}">Bukan URL</span>`;
+      // Link + catatan (mis. "MIKOM ONLY"): bukan link siap pakai -> jangan tampil sebagai link & tanpa tombol salin.
+      if (l.state === 'catatan') return `<span class="link-note" title="${esc(p.link_v6)}"><i class="ti ti-alert-circle"></i> ${esc(l.catatan.slice(0, 40) || 'Ada catatan')}</span>`;
       const label = l.url.replace(/^https?:\/\//i, '');
       return `<a class="link-v6" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.link_v6)}">${esc(label)}</a>${c.h.btn('link', 'Salin link V6')}`;
     },

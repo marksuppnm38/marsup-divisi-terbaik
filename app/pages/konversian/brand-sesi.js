@@ -10,7 +10,8 @@
 //  - Campur brand hanya lewat izinCampur (aksi terpisah). Itu hanya melonggarkan 'brand_lain'; TIDAK DIKETAHUI dan
 //    TANPA BRAND tetap memblokir, dan setiap output tetap butuh konfirmasi (perluKonfirmasi).
 
-export const BRAND_PILIHAN = Object.freeze(['ROBUST', 'ADLER']);
+// Brand yang ada di produk.brand (query 2026-12-01). Brand sesi harus salah satunya; mencampur brand tetap hanya lewat izin eksplisit.
+export const BRAND_PILIHAN = Object.freeze(['ROBUST', 'ADLER', 'SKYLAR', 'NASHORN', 'PICMA', 'SCHAFER']);
 
 export const norm = (b) => String(b == null ? '' : b).trim().toUpperCase();
 

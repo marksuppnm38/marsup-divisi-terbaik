@@ -600,6 +600,10 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
               <option value="">— pilih brand —</option>
               <option value="ROBUST">ROBUST</option>
               <option value="ADLER">ADLER</option>
+              <option value="SKYLAR">SKYLAR</option>
+              <option value="NASHORN">NASHORN</option>
+              <option value="PICMA">PICMA</option>
+              <option value="SCHAFER">SCHAFER</option>
             </select>
             <label class="brand-sesi-campur"><input type="checkbox" id="brand-sesi-campur"> Izinkan campur brand di sesi ini</label>
             <div id="brand-sesi-status" class="brand-sesi-status brand-sesi-bahaya" role="status" aria-live="polite"></div>

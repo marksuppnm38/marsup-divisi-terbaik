@@ -16,3 +16,18 @@ export function selisihDom(domKodes, items) {
     hanyaLayar: [...dom].filter((k) => !data.has(k))
   };
 }
+
+// Bandingkan isi yang dipegang layar/potret dengan baris di DB (item sesi, atau item Record yang baru disimpan).
+// hanyaDb = ada di DB tapi TIDAK terlihat di layar (berbahaya: ikut ke output tanpa terlihat); hanyaLokal = di layar tapi belum/tidak di DB;
+// qtyBeda = kode sama, qty beda. Kode dinormalkan huruf besar.
+export function selisihDb(lokal, dbRows) {
+  const k = (x) => String(x || '').trim().toUpperCase();
+  const L = new Map((lokal || []).map((i) => [k(i.kode_produk), Number(i.qty || 1)]));
+  const D = new Map((dbRows || []).map((i) => [k(i.kode_produk), Number(i.qty || 1)]));
+  return {
+    hanyaDb: [...D.keys()].filter((x) => !L.has(x)),
+    hanyaLokal: [...L.keys()].filter((x) => !D.has(x)),
+    qtyBeda: [...L.keys()].filter((x) => D.has(x) && D.get(x) !== L.get(x)).map((x) => ({ kode: x, layar: L.get(x), db: D.get(x) }))
+  };
+}
+export const adaSelisihDb = (d) => !!(d.hanyaDb.length || d.hanyaLokal.length || d.qtyBeda.length);

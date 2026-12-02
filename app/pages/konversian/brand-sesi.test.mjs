@@ -9,7 +9,9 @@ assert.equal(brandSesiSah(null), null);
 assert.equal(brandSesiSah(''), null);
 assert.equal(brandSesiSah('undefined'), null);
 assert.equal(brandSesiSah(' adler '), 'ADLER');
-assert.equal(brandSesiSah('PICMA'), null); // di luar pilihan = tidak sah (lihat pertanyaan #2)
+assert.equal(brandSesiSah('picma'), 'PICMA');
+assert.equal(brandSesiSah('ACME'), null); // di luar daftar = tidak sah
+assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: 'SKYLAR' }).alasan, ALASAN.BRAND_LAIN);
 
 // --- gerbang masuk
 assert.deepEqual(cekMasuk({ brandSesi: null, brandProduk: 'ROBUST' }), { ok: false, alasan: ALASAN.SESI_TANPA_BRAND });
