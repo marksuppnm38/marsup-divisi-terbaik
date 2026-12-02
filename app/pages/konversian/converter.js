@@ -239,41 +239,23 @@ S.btnConvAddAll.addEventListener('click', async () => {
     // sesi kosong di "Konversi Berjalan").
     await S.ensureSesi();
     const checks = [...S.convResultsEl.querySelectorAll('.conv-check')];
-    let added = 0, skipped = 0;
+    let added = 0, skipped = 0, ditolak = 0, gagalSimpan = 0;
     for (const chk of checks) {
       if (!chk.checked) continue;
       const row = S.convRows[parseInt(chk.dataset.idx, 10)];
       if (!row || !row.produk) continue;
       const r = row.produk;
-      if (S.clipboard.some(c => c.kode_produk === r.kode_produk)) { skipped++; continue; }
-      const isSet = r.tipe && r.tipe.toLowerCase() === 'set';
-      const newItem = {
-        kode_produk: r.kode_produk,
-        kode_asli: r.kode_asli || null,
-        nama_produk: r.nama_produk,
-        tipe: r.tipe,
-        is_set: isSet,
-        produk_id: r.id || null,
-        no_akd: r.no_akd,
-        kode_kfa: r.kode_kfa,
-        link_v6: r.link_v6,
-        harga_ekat: r.harga_ekat || null,
-        tahun_harga: r.tahun_harga || null,
-        harga_swasta: r.harga_swasta || null,
-        tahun_harga_swasta: r.tahun_harga_swasta || null,
-        stok_status: r.stok_status || null,
-        stok_qty: r.stok_qty ?? null,
-        qty: 1
-      };
-      // Produk ini sudah dialokasikan di Kebutuhan RS (qty permintaan terisi) → qty langsung ikut, bukan 1.
-      const rsQtyAwal = typeof S.rsQtyForClipItem === 'function' ? S.rsQtyForClipItem(newItem) : null;
-      if (rsQtyAwal != null) newItem.qty = rsQtyAwal;
-      S.clipboard.push(newItem);
-      await S.persistAddItem(newItem); // ditunggu satu-satu biar gak ada race lain & gak nge-flood API
+      // Jalur tambah yang SAMA dengan Cari Cepat (tambahProdukKeClip): aturan penolakan, qty dari Kebutuhan RS, dan penanda _via
+      // hidup di satu tempat, tidak ada lagi push ke S.clipboard dengan cara sendiri.
+      const status = S.tambahProdukKeClip(r, { via: 'converter', noToggle: true });
+      if (status === 'dup') { skipped++; continue; }
+      if (status !== 'added') { ditolak++; continue; }
+      const item = S.clipboard.find(c => c.kode_produk === r.kode_produk);
+      if (item && !(await S.tungguSimpanItem(item))) gagalSimpan++; // satu-satu biar gak ada race & gak nge-flood API
       added++;
     }
     S.updateClipboard();
-    S.showToast(`${added} produk ditambahkan ke Clipboard` + (skipped ? `, ${skipped} sudah ada di Clipboard` : ''), added > 0 ? 'success' : 'error');
+    S.showToast(`${added} produk ditambahkan ke Clipboard` + (skipped ? `, ${skipped} sudah ada di Clipboard` : '') + (ditolak ? `, ${ditolak} ditolak (belum firm / stok masih dicek)` : '') + (gagalSimpan ? `, ${gagalSimpan} BELUM tersimpan di server` : ''), added > 0 && !gagalSimpan ? 'success' : (added > 0 ? 'warning' : 'error'));
   } finally {
     S.btnConvAddAll.disabled = false;
   }

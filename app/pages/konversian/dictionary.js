@@ -1167,7 +1167,8 @@ async function muatRevisiKeClipboard(idx, btnEl) {
         tahun_harga_swasta: null,
         stok_status: (p && p.stok_status) || null,
         stok_qty: p ? (p.stok_qty ?? null) : null,
-        qty: it.qty || 1
+        qty: it.qty || 1,
+        _via: 'revisi' // tampil di popup campur-brand: item ini masuk dari catatan lama, bukan dari katalog
       };
     });
 
@@ -1191,11 +1192,15 @@ async function muatRevisiKeClipboard(idx, btnEl) {
 
     // ---- Persist jadi SESI BARU (bukan nimpa sesi lama yang udah 'selesai') ----
     await S.ensureSesi();
-    await Promise.all(mapped.map(item => S.persistAddItem(item)));
+    // Revisi sengaja TIDAK lewat tambahProdukKeClip (harga dari catatan lama, produk yang hilang dari katalog tetap ikut), tapi
+    // kegagalan simpannya sekarang dihitung dan dilaporkan, bukan ditelan.
+    const hasilSimpan = await Promise.all(mapped.map(item => S.persistAddItem(item)));
+    const gagalSimpan = hasilSimpan.filter(ok => ok === false).length;
     S.updateEndSesiBtnState();
     S.loadSesiList();
 
-    S.showToast(`${mapped.length} produk dari REV${row.revisi || 0} dimuat ke clipboard ✓`);
+    if (gagalSimpan) S.showToast(`${gagalSimpan} dari ${mapped.length} produk REV${row.revisi || 0} belum tersimpan di server`, 'warning', { detail: 'Tampil di Clipboard tapi belum masuk sesi. Export/Record mencoba menyimpannya lagi dan diblokir kalau tetap gagal.' });
+    else S.showToast(`${mapped.length} produk dari REV${row.revisi || 0} dimuat ke clipboard ✓`);
     if (notFound.length) {
       S.showToast(`${notFound.length} produk tidak ada lagi di katalog`, 'warning', { detail: `${notFound.slice(0, 3).join(', ')}${notFound.length > 3 ? ', …' : ''}. Gambar, link, dan badge stok tidak ikut terbawa; nama, qty, dan harga tetap dari catatan lama.` });
     }
