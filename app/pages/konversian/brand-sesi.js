@@ -1,81 +1,77 @@
-// Brand sesi + dua gerbang (masuk & keluar) untuk Clipboard. Logika MURNI (tanpa DOM / jaringan), dites di Node.
+// Pemeriksaan brand saat OUTPUT (Export / Record / SPH). Logika MURNI (tanpa DOM / jaringan), dites di Node.
 //
-// Aturan bisnis yang ditegakkan di sini:
-//  - Brand sesi dipilih SADAR oleh user. Modul ini TIDAK PERNAH menebaknya (bukan dari mayoritas isi, bukan dari pill pencarian,
-//    bukan fallback 'ROBUST'). Tidak ada brand sesi = tidak ada yang boleh masuk dan tidak ada output.
-//  - brandProduk punya TIGA keadaan yang tidak boleh dicampur:
-//        undefined = belum / gagal terbaca dari server  -> TIDAK DIKETAHUI  (fail-closed, memblokir)
-//        ''        = terbaca, produk memang tanpa brand -> TANPA BRAND      (memblokir sampai ada keputusan; lihat pertanyaan #3)
-//        'ADLER'   = terbaca                            -> dibandingkan dengan brand sesi
-//  - Campur brand hanya lewat izinCampur (aksi terpisah). Itu hanya melonggarkan 'brand_lain'; TIDAK DIKETAHUI dan
-//    TANPA BRAND tetap memblokir, dan setiap output tetap butuh konfirmasi (perluKonfirmasi).
+// Aturan (keputusan pemilik produk, 2026-12-01):
+//  - Tidak ada langkah pilih brand di depan. Brand tidak ditebak dan tidak disimpan di sesi; yang diperiksa adalah ISI Clipboard
+//    saat user akan membuat output.
+//  - Dikotomi brand (mis. ROBUST vs ADLER) hanya berlaku untuk INSTRUMEN dan SET. UNIT bebas lintas brand dan tidak dihitung.
+//  - Semua Instrumen/Set satu brand (apa pun brand-nya) -> langsung lanjut, tanpa popup.
+//  - Ada lebih dari satu brand -> SATU popup yang menyebut persis produk mana yang bukan brand utamanya; user memilih lanjut / batal.
+//  - Brand tidak bisa dibaca dari server (undefined) = TIDAK DIKETAHUI -> output diblokir (fail-closed), bukan dianggap seragam.
+//  - Produk yang tidak punya brand / kodenya tidak ada di tabel produk dihitung sebagai grup "(TANPA BRAND)" -> ikut memicu popup.
+//  - Item tanpa field tipe diperlakukan sebagai Instrumen/Set (ketat), bukan Unit.
 
-// Brand yang ada di produk.brand (query 2026-12-01). Brand sesi harus salah satunya; mencampur brand tetap hanya lewat izin eksplisit.
-export const BRAND_PILIHAN = Object.freeze(['ROBUST', 'ADLER', 'SKYLAR', 'NASHORN', 'PICMA', 'SCHAFER']);
+export const TIPE_BEBAS = 'UNIT';
+export const TANPA_BRAND = '(TANPA BRAND)';
 
 export const norm = (b) => String(b == null ? '' : b).trim().toUpperCase();
+export const tipeNorm = (t) => String(t == null ? '' : t).trim().toUpperCase();
 
-// Brand sesi yang sah = salah satu pilihan. Apa pun selain itu (null, '', 'robust ' yang dinormalkan tetap sah) -> null.
-export function brandSesiSah(b) {
-  const n = norm(b);
-  return BRAND_PILIHAN.includes(n) ? n : null;
-}
+// Item yang kena dikotomi brand (Instrumen / Set / tipe tak diketahui). UNIT = bebas.
+export const kenaDikotomi = (item) => tipeNorm(item && item.tipe) !== TIPE_BEBAS;
 
-export const ALASAN = Object.freeze({
-  SESI_TANPA_BRAND: 'sesi_tanpa_brand',
-  TIDAK_DIKETAHUI: 'brand_tidak_diketahui',
-  TANPA_BRAND: 'tanpa_brand',
-  BRAND_LAIN: 'brand_lain'
-});
-
-export const PESAN = Object.freeze({
-  sesi_tanpa_brand: 'Pilih brand sesi dulu (panel Clipboard → Brand sesi).',
-  brand_tidak_diketahui: 'Brand produk belum terbaca dari server. Coba lagi sebentar.',
-  tanpa_brand: 'Produk ini tidak punya brand di database, jadi tidak bisa dipastikan sesuai brand sesi.',
-  brand_lain: 'Produk ini brand lain dari brand sesi.'
-});
-
-// GERBANG MASUK: boleh satu produk masuk Clipboard?
-export function cekMasuk({ brandSesi, izinCampur, brandProduk }) {
-  const sesi = brandSesiSah(brandSesi);
-  if (!sesi) return { ok: false, alasan: ALASAN.SESI_TANPA_BRAND };
-  if (brandProduk === undefined || brandProduk === null) return { ok: false, alasan: ALASAN.TIDAK_DIKETAHUI };
-  const b = norm(brandProduk);
-  if (!b) return { ok: false, alasan: ALASAN.TANPA_BRAND };
-  if (b !== sesi && !izinCampur) return { ok: false, alasan: ALASAN.BRAND_LAIN, brand: b };
-  return { ok: true, brand: b };
-}
-
-// GERBANG KELUAR: boleh isi (potret) ini menjadi output (Export/Record/SPH/lampiran/Copy)?
-// brandOf(kode) -> undefined | '' | 'BRAND' (dibaca ULANG dari sumber, bukan dari item.brand yang bisa basi).
-// Mengembalikan { ok, alasan, masalah:[{kode, brand, alasan}], campur, perluKonfirmasi }.
-export function cekKeluar({ brandSesi, izinCampur, items, brandOf }) {
-  const daftar = items || [];
-  if (!daftar.length) return { ok: true, masalah: [], campur: false, perluKonfirmasi: false };
-  const sesi = brandSesiSah(brandSesi);
-  if (!sesi) return { ok: false, alasan: ALASAN.SESI_TANPA_BRAND, masalah: [], campur: false, perluKonfirmasi: false };
-  const masalah = [];
-  const brandTerlihat = new Set();
-  for (const it of daftar) {
+// items: [{kode_produk, tipe, nama_produk, _via,...}]
+// brandOf(kode) -> undefined (belum/gagal terbaca) | '' (tanpa brand) | 'BRAND'
+// -> { ok, alasan, tidakDiketahui:[kode], campur, grup:[{brand, jumlah, items}], jumlahUnitBebas, tandaTangan }
+export function analisisBrand({ items, brandOf }) {
+  const semua = items || [];
+  const dihitung = semua.filter(kenaDikotomi);
+  const tidakDiketahui = [];
+  const peta = new Map();
+  for (const it of dihitung) {
     const raw = brandOf(it.kode_produk);
-    if (raw === undefined || raw === null) { masalah.push({ kode: it.kode_produk, brand: undefined, alasan: ALASAN.TIDAK_DIKETAHUI }); continue; }
-    const b = norm(raw);
-    if (!b) { masalah.push({ kode: it.kode_produk, brand: '', alasan: ALASAN.TANPA_BRAND }); continue; }
-    brandTerlihat.add(b);
-    if (b !== sesi && !izinCampur) masalah.push({ kode: it.kode_produk, brand: b, alasan: ALASAN.BRAND_LAIN });
+    if (raw === undefined || raw === null) { tidakDiketahui.push(it.kode_produk); continue; }
+    const b = norm(raw) || TANPA_BRAND;
+    if (!peta.has(b)) peta.set(b, []);
+    peta.get(b).push(it);
   }
-  const campur = [...brandTerlihat].some((b) => b !== sesi);
-  if (masalah.length) {
-    // alasan utama: yang paling tidak bisa dilonggarkan dulu
-    const urut = [ALASAN.TIDAK_DIKETAHUI, ALASAN.TANPA_BRAND, ALASAN.BRAND_LAIN];
-    const alasan = urut.find((a) => masalah.some((m) => m.alasan === a));
-    return { ok: false, alasan, masalah, campur, perluKonfirmasi: false };
-  }
-  return { ok: true, masalah: [], campur, perluKonfirmasi: !!(campur && izinCampur) };
+  const grup = [...peta].map(([brand, list]) => ({ brand, jumlah: list.length, items: list }))
+    .sort((a, b) => b.jumlah - a.jumlah || a.brand.localeCompare(b.brand));
+  const campur = grup.length > 1;
+  // Tanda tangan komposisi campur: dipakai agar konfirmasi yang SAMA tidak ditanya dua kali (Export lalu Record), tapi
+  // begitu isi / brand berubah, ditanya lagi.
+  const tandaTangan = campur ? grup.flatMap((g) => g.items.map((i) => `${i.kode_produk}|${g.brand}`)).sort().join(';') : '';
+  return {
+    ok: tidakDiketahui.length === 0,
+    alasan: tidakDiketahui.length ? 'brand_tidak_diketahui' : null,
+    tidakDiketahui, campur, grup, jumlahUnitBebas: semua.length - dihitung.length, tandaTangan
+  };
 }
 
-// Dua potret isi Clipboard sama? (kode + qty + harga yang ikut ke output). Dipakai untuk mendeteksi perubahan
-// yang terjadi saat gerbang keluar menunggu (fetch brand, modal konfirmasi).
+// Teks popup campur-brand. Produk dari brand yang BUKAN satu-satunya terbanyak disebut satu per satu (dipotong maksPerGrup);
+// grup terbanyak hanya disebut jumlahnya. (Urutan ini hanya untuk TAMPILAN; tidak ada keputusan yang diambil dari "mayoritas".)
+export function teksPopupCampur(a, { label = 'output', maksPerGrup = 8 } = {}) {
+  const g = a.grup;
+  const terbanyakTunggal = g.length > 1 && g[0].jumlah > g[1].jumlah;
+  const baris = g.map((x, idx) => {
+    const kepala = `• ${x.brand} — ${x.jumlah} produk`;
+    if (terbanyakTunggal && idx === 0) return kepala;
+    const rinci = x.items.slice(0, maksPerGrup).map((i) => `    ${i.kode_produk} — ${i.nama_produk || ''}${i._via ? ` [masuk lewat: ${i._via}]` : ''}`);
+    if (x.items.length > maksPerGrup) rinci.push(`    …dan ${x.items.length - maksPerGrup} lainnya`);
+    return [kepala + ':', ...rinci].join('\n');
+  });
+  const unit = a.jumlahUnitBebas ? `\n\n(${a.jumlahUnitBebas} Unit tidak dihitung: boleh lintas brand.)` : '';
+  return `Instrumen/Set di Clipboard terdiri dari lebih dari satu brand:\n${baris.join('\n')}${unit}\n\nPastikan RS tujuan memang boleh melihat semuanya. Lanjut ${label}?`;
+}
+
+// Ringkas satu baris untuk status di panel Clipboard.
+export function ringkasStatus(a) {
+  if (!a.grup.length && !a.tidakDiketahui.length) return { teks: '', bahaya: false };
+  if (a.tidakDiketahui.length) return { teks: `Memeriksa brand ${a.tidakDiketahui.length} produk…`, bahaya: false };
+  if (!a.campur) return { teks: `Brand: ${a.grup[0].brand}`, bahaya: false };
+  return { teks: `Campur brand: ${a.grup.map((x) => `${x.brand} ${x.jumlah}`).join(' · ')} — akan ditanyakan saat Export/Record/SPH.`, bahaya: true };
+}
+
+// Dua potret isi Clipboard sama? (kode + qty + harga yang ikut ke output).
 export function samaIsi(a, b) {
   const x = a || [], y = b || [];
   if (x.length !== y.length) return false;

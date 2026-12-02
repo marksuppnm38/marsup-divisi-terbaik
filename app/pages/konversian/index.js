@@ -5326,8 +5326,7 @@ async function openSesi(id, opts) {
     S.updateEndSesiBtnState();
 
     S.clipboard = items.map(S.mapSesiItemRowToClipItem);
-    S.resetBrandSesi();
-    S.restoreBrandSesi(sesi); // brand sesi dari server; sesi lama (brand_sesi kosong) tetap null -> user WAJIB memilih, dan isinya yang campur ditandai di panel
+    S._campurDikonfirmasi = ''; // sesi lain = konfirmasi campur brand sebelumnya tidak berlaku
 
     // Mode harga ikut sesi (ditetapkan pembuatnya), bukan default lokal —
     // setModeSwastaOutput() di bawah juga manggil updateClipboard().

@@ -1,72 +1,73 @@
 import assert from 'node:assert/strict';
-import { brandSesiSah, cekMasuk, cekKeluar, samaIsi, potret, ALASAN, norm } from './brand-sesi.js';
+import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret, norm, TANPA_BRAND } from './brand-sesi.js';
 
-const it = (k, q = 1) => ({ kode_produk: k, qty: q, harga_ekat: 100 });
+const it = (k, tipe = 'INSTRUMENT', q = 1, extra = {}) => ({ kode_produk: k, tipe, qty: q, harga_ekat: 100, nama_produk: 'N ' + k, ...extra });
 const peta = (o) => (k) => o[k];
 
-// --- brand sesi tidak pernah ditebak
-assert.equal(brandSesiSah(null), null);
-assert.equal(brandSesiSah(''), null);
-assert.equal(brandSesiSah('undefined'), null);
-assert.equal(brandSesiSah(' adler '), 'ADLER');
-assert.equal(brandSesiSah('picma'), 'PICMA');
-assert.equal(brandSesiSah('ACME'), null); // di luar daftar = tidak sah
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: 'SKYLAR' }).alasan, ALASAN.BRAND_LAIN);
+// --- seragam: langsung lanjut (brand apa pun)
+let a = analisisBrand({ items: [it('RB-1'), it('RB-2', 'SET')], brandOf: peta({ 'RB-1': 'ROBUST', 'RB-2': 'ROBUST' }) });
+assert.deepEqual([a.ok, a.campur], [true, false]);
+a = analisisBrand({ items: [it('AD-1'), it('AD-2')], brandOf: peta({ 'AD-1': 'ADLER', 'AD-2': ' adler ' }) });
+assert.deepEqual([a.ok, a.campur, a.grup[0].brand], [true, false, 'ADLER']);
 
-// --- gerbang masuk
-assert.deepEqual(cekMasuk({ brandSesi: null, brandProduk: 'ROBUST' }), { ok: false, alasan: ALASAN.SESI_TANPA_BRAND });
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: undefined }).alasan, ALASAN.TIDAK_DIKETAHUI); // fail-closed
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: '' }).alasan, ALASAN.TANPA_BRAND);
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: 'ADLER' }).alasan, ALASAN.BRAND_LAIN);
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', brandProduk: ' robust ' }).ok, true);
-// izin campur hanya melonggarkan brand_lain
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', izinCampur: true, brandProduk: 'ADLER' }).ok, true);
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', izinCampur: true, brandProduk: undefined }).ok, false);
-assert.equal(cekMasuk({ brandSesi: 'ROBUST', izinCampur: true, brandProduk: '' }).ok, false);
-assert.equal(cekMasuk({ brandSesi: null, izinCampur: true, brandProduk: 'ROBUST' }).ok, false);
+// --- kasus insiden: 18 instrumen ROBUST + 1 ADLER yang tak terlihat
+const klip = [...Array.from({ length: 18 }, (_, i) => it('RB-' + i)), it('AD42-KE221-B004-U07', 'INSTRUMENT', 1, { _via: 'manual' })];
+const bm = Object.fromEntries(klip.map((i) => [i.kode_produk, i.kode_produk.startsWith('AD') ? 'ADLER' : 'ROBUST']));
+a = analisisBrand({ items: klip, brandOf: peta(bm) });
+assert.equal(a.ok, true); assert.equal(a.campur, true);
+assert.deepEqual(a.grup.map((g) => [g.brand, g.jumlah]), [['ROBUST', 18], ['ADLER', 1]]);
+const teks = teksPopupCampur(a, { label: 'Export' });
+assert.match(teks, /AD42-KE221-B004-U07/);          // produk yang bukan brand utama disebut namanya
+assert.doesNotMatch(teks, /RB-3 /);                  // grup terbanyak tidak dirinci
+assert.match(teks, /Lanjut Export\?/);
+assert.match(ringkasStatus(a).teks, /Campur brand: ROBUST 18 · ADLER 1/); assert.equal(ringkasStatus(a).bahaya, true);
 
-// --- gerbang keluar: kasus insiden (18 ROBUST + 1 ADLER yang tak terlihat)
-const klip = [...Array.from({ length: 18 }, (_, i) => it('RB-' + i)), it('AD42-KE221-B004-U07')];
-const brandMap = Object.fromEntries(klip.map((i) => [i.kode_produk, i.kode_produk.startsWith('AD') ? 'ADLER' : 'ROBUST']));
-let h = cekKeluar({ brandSesi: 'ROBUST', items: klip, brandOf: peta(brandMap) });
-assert.equal(h.ok, false);
-assert.deepEqual(h.masalah.map((m) => m.kode), ['AD42-KE221-B004-U07']);
-assert.equal(h.campur, true);
+// --- UNIT bebas lintas brand: tidak memicu popup, tidak diperiksa brand-nya
+a = analisisBrand({ items: [it('RB-1'), it('U-1', 'UNIT'), it('U-2', 'unit')], brandOf: peta({ 'RB-1': 'ROBUST', 'U-1': 'SKYLAR', 'U-2': 'ADLER' }) });
+assert.deepEqual([a.ok, a.campur, a.jumlahUnitBebas], [true, false, 2]);
+// brand UNIT gagal terbaca tidak memblokir
+a = analisisBrand({ items: [it('RB-1'), it('U-1', 'UNIT')], brandOf: peta({ 'RB-1': 'ROBUST' }) });
+assert.equal(a.ok, true);
+// hanya unit semua: tidak ada yang dihitung
+a = analisisBrand({ items: [it('U-1', 'UNIT'), it('U-2', 'UNIT')], brandOf: () => undefined });
+assert.deepEqual([a.ok, a.campur, a.grup.length], [true, false, 0]);
 
-// TIDAK menebak brand dari mayoritas: sesi ADLER dengan 18 ROBUST -> 18 masalah, bukan 1
-h = cekKeluar({ brandSesi: 'ADLER', items: klip, brandOf: peta(brandMap) });
-assert.equal(h.masalah.length, 18);
+// --- tipe kosong = diperlakukan ketat (kena dikotomi)
+assert.equal(kenaDikotomi({ kode_produk: 'X' }), true);
+assert.equal(kenaDikotomi({ tipe: 'SET' }), true);
+assert.equal(kenaDikotomi({ tipe: 'UNIT' }), false);
 
-// tanpa brand sesi -> blok walau semua item seragam
-h = cekKeluar({ brandSesi: null, items: [it('RB-1')], brandOf: peta({ 'RB-1': 'ROBUST' }) });
-assert.deepEqual([h.ok, h.alasan], [false, ALASAN.SESI_TANPA_BRAND]);
+// --- brand instrumen/set gagal terbaca = BLOK (fail-closed), bukan dianggap seragam
+a = analisisBrand({ items: [it('RB-1'), it('RB-2')], brandOf: peta({ 'RB-1': 'ROBUST' }) });
+assert.deepEqual([a.ok, a.alasan, a.tidakDiketahui], [false, 'brand_tidak_diketahui', ['RB-2']]);
 
-// fetch brand gagal (undefined) = blok, BUKAN lolos
-h = cekKeluar({ brandSesi: 'ROBUST', items: [it('RB-1'), it('RB-2')], brandOf: peta({ 'RB-1': 'ROBUST' }) });
-assert.deepEqual([h.ok, h.alasan, h.masalah.length], [false, ALASAN.TIDAK_DIKETAHUI, 1]);
+// --- tanpa brand / kode tak dikenal = grup sendiri -> popup (bukan blok)
+a = analisisBrand({ items: [it('RB-1'), it('LAMA-1')], brandOf: peta({ 'RB-1': 'ROBUST', 'LAMA-1': '' }) });
+assert.deepEqual([a.ok, a.campur], [true, true]);
+assert.ok(a.grup.some((g) => g.brand === TANPA_BRAND));
+// semua tanpa brand = seragam
+a = analisisBrand({ items: [it('L-1'), it('L-2')], brandOf: peta({ 'L-1': '', 'L-2': '' }) });
+assert.deepEqual([a.ok, a.campur], [true, false]);
 
-// produk tanpa brand = blok
-h = cekKeluar({ brandSesi: 'ROBUST', items: [it('X')], brandOf: peta({ X: '' }) });
-assert.deepEqual([h.ok, h.alasan], [false, ALASAN.TANPA_BRAND]);
+// --- seri: dua grup sama besar -> keduanya dirinci, dan tidak ada "brand utama" yang ditebak
+a = analisisBrand({ items: [it('RB-1'), it('AD-1')], brandOf: peta({ 'RB-1': 'ROBUST', 'AD-1': 'ADLER' }) });
+const t2 = teksPopupCampur(a);
+assert.match(t2, /RB-1/); assert.match(t2, /AD-1/);
 
-// izin campur: brand_lain lolos tapi WAJIB konfirmasi; unknown/tanpa brand tetap blok
-h = cekKeluar({ brandSesi: 'ROBUST', izinCampur: true, items: klip, brandOf: peta(brandMap) });
-assert.deepEqual([h.ok, h.perluKonfirmasi, h.campur], [true, true, true]);
-h = cekKeluar({ brandSesi: 'ROBUST', izinCampur: true, items: [it('A'), it('B')], brandOf: peta({ A: 'ADLER' }) });
-assert.equal(h.ok, false);
-// izin campur tapi isi sebenarnya satu brand: tidak perlu konfirmasi campur
-h = cekKeluar({ brandSesi: 'ROBUST', izinCampur: true, items: [it('A')], brandOf: peta({ A: 'ROBUST' }) });
-assert.deepEqual([h.ok, h.perluKonfirmasi], [true, false]);
+// --- tanda tangan: stabil untuk komposisi sama, berubah jika isi/brand berubah
+const k1 = analisisBrand({ items: klip, brandOf: peta(bm) }).tandaTangan;
+assert.equal(analisisBrand({ items: [...klip].reverse(), brandOf: peta(bm) }).tandaTangan, k1);
+assert.notEqual(analisisBrand({ items: klip.slice(1), brandOf: peta(bm) }).tandaTangan, k1);
+assert.equal(analisisBrand({ items: [it('RB-1')], brandOf: peta({ 'RB-1': 'ROBUST' }) }).tandaTangan, '');
 
-// clipboard kosong aman
-assert.equal(cekKeluar({ brandSesi: null, items: [], brandOf: () => undefined }).ok, true);
+// --- status panel kosong bila tidak ada yang dihitung
+assert.deepEqual(ringkasStatus(analisisBrand({ items: [], brandOf: () => 'X' })), { teks: '', bahaya: false });
 
 // --- samaIsi / potret
-assert.equal(samaIsi([it('A'), it('B', 2)], [it('B', 2), it('A')]), true);
+assert.equal(samaIsi([it('A'), it('B', 'SET', 2)], [it('B', 'SET', 2), it('A')]), true);
 assert.equal(samaIsi([it('A')], [it('A'), it('B')]), false);
-assert.equal(samaIsi([it('A', 1)], [it('A', 2)]), false);
-const asli = [it('A')];
-const p = potret(asli);
+assert.equal(samaIsi([it('A', 'SET', 1)], [it('A', 'SET', 2)]), false);
+const asli = [it('A')]; const p = potret(asli);
 asli[0].qty = 99; asli.push(it('Z'));
 assert.equal(p.length, 1); assert.equal(p[0].qty, 1);
 assert.throws(() => { 'use strict'; p[0].qty = 5; }, TypeError);
