@@ -412,49 +412,86 @@ S.ensureSesi = ensureSesi;
 syncIdleState();
 
 let addInflight = 0; // POST item yang belum balik (dibaca S.hasPendingSesiWrites)
-async function persistAddItem(item) {
-  setSesiSavedStatus('Menyimpan…');
-  addInflight++;
-  try {
-    const sesiId = await ensureSesi();
-    const postedQty = item.qty; // qty yang ikut terkirim di POST ini
-    const res = await sesiFetch(SESI_ITEM_TABLE, {
-      method: 'POST',
-      headers: { 'Prefer': 'return=representation' },
-      body: JSON.stringify({
-        sesi_id: sesiId,
-        kode_produk: item.kode_produk,
-        kode_asli: item.kode_asli,
-        nama_produk: item.nama_produk,
-        tipe: item.tipe,
-        is_set: item.is_set,
-        produk_id: item.produk_id,
-        no_akd: item.no_akd,
-        kode_kfa: item.kode_kfa,
-        link_v6: item.link_v6,
-        harga_ekat: item.harga_ekat,
-        tahun_harga: item.tahun_harga,
-        harga_swasta: item.harga_swasta,
-        tahun_harga_swasta: item.tahun_harga_swasta,
-        stok_status: item.stok_status,
-        stok_qty: item.stok_qty,
-        qty: item.qty
-      })
-    });
-    await assertOk(res, 'Gagal simpan item');
-    const rows = await res.json();
-    item._sesiItemId = rows[0] && rows[0].id;
-    // Qty diubah selagi POST masih jalan (persistUpdateQty belum punya id waktu itu) -> susulkan.
-    if (item._sesiItemId && item.qty !== postedQty) persistUpdateQty(item);
-    await touchSesiUpdatedAt(sesiId);
-    setSesiSavedStatus('Tersimpan ✓');
-  } catch (err) {
-    setSesiSavedStatus('Gagal simpan: ' + err.message, true);
-  } finally {
-    addInflight--;
+const addPromises = new WeakMap(); // item -> Promise simpan yang sedang jalan (WeakMap supaya tidak ikut ter-clone / ter-serialize)
+
+// Satu percobaan simpan. Kalau ini percobaan ulang, cek dulu apakah POST sebelumnya sebenarnya SUDAH masuk (respons yang hilang,
+// bukan insert yang gagal) supaya tidak menggandakan baris. Melempar error kalau gagal.
+async function simpanItemSekali(item, sesiId, sudahCoba) {
+  if (sudahCoba) {
+    const cek = await assertOk(await sesiFetch(`${SESI_ITEM_TABLE}?sesi_id=eq.${encodeURIComponent(sesiId)}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}&select=id&limit=1`), 'Gagal cek item');
+    const ada = await cek.json().catch(() => []);
+    if (Array.isArray(ada) && ada[0] && ada[0].id) { item._sesiItemId = ada[0].id; return; }
   }
+  const postedQty = item.qty; // qty yang ikut terkirim di POST ini
+  const res = await sesiFetch(SESI_ITEM_TABLE, {
+    method: 'POST',
+    headers: { 'Prefer': 'return=representation' },
+    body: JSON.stringify({
+      sesi_id: sesiId,
+      kode_produk: item.kode_produk,
+      kode_asli: item.kode_asli,
+      nama_produk: item.nama_produk,
+      tipe: item.tipe,
+      is_set: item.is_set,
+      produk_id: item.produk_id,
+      no_akd: item.no_akd,
+      kode_kfa: item.kode_kfa,
+      link_v6: item.link_v6,
+      harga_ekat: item.harga_ekat,
+      tahun_harga: item.tahun_harga,
+      harga_swasta: item.harga_swasta,
+      tahun_harga_swasta: item.tahun_harga_swasta,
+      stok_status: item.stok_status,
+      stok_qty: item.stok_qty,
+      qty: item.qty
+    })
+  });
+  await assertOk(res, 'Gagal simpan item');
+  const rows = await res.json();
+  item._sesiItemId = rows[0] && rows[0].id;
+  // Qty diubah selagi POST masih jalan (persistUpdateQty belum punya id waktu itu) -> susulkan.
+  if (item._sesiItemId && item.qty !== postedQty) persistUpdateQty(item);
+}
+
+// Simpan item ke sesi di server. Mengembalikan true/false (tidak pernah melempar).
+// KEGAGALAN TIDAK BOLEH DIAM: item yang tampil di layar tapi tidak ada di DB adalah sumber "produk hantu" (layar != server).
+// Gagal -> item ditandai _gagalSimpan + toast; gerbang keluar mencoba menyimpannya lagi sebelum Export/Record/SPH, dan kalau
+// tetap gagal, output diblokir oleh pemeriksaan layar == DB.
+function persistAddItem(item) {
+  const berjalan = addPromises.get(item);
+  if (berjalan) return berjalan; // item yang sama sedang disimpan: jangan POST dua kali
+  const p = (async () => {
+    setSesiSavedStatus('Menyimpan…');
+    addInflight++;
+    try {
+      let galat = null;
+      for (let coba = 0; coba < 2; coba++) {
+        try {
+          if (coba) await new Promise(r => setTimeout(r, 700));
+          const sesiId = await ensureSesi();
+          await simpanItemSekali(item, sesiId, coba > 0);
+          await touchSesiUpdatedAt(sesiId);
+          delete item._gagalSimpan;
+          setSesiSavedStatus('Tersimpan ✓');
+          return true;
+        } catch (err) { galat = err; }
+      }
+      item._gagalSimpan = true;
+      console.error('[clipboard] gagal simpan item ke sesi', item.kode_produk, 'via', item._via, galat);
+      setSesiSavedStatus('Gagal simpan: ' + (galat && galat.message), true);
+      if (S.showToast) S.showToast(`${item.kode_produk} belum tersimpan di server`, 'error', { detail: `${(galat && galat.message) || galat}. Produk tampil di Clipboard tapi belum masuk sesi; Export/Record akan mencoba menyimpannya lagi dan diblokir kalau tetap gagal.` });
+      return false;
+    } finally {
+      addInflight--;
+    }
+  })();
+  addPromises.set(item, p);
+  p.finally(() => { if (addPromises.get(item) === p) addPromises.delete(item); });
+  return p;
 }
 S.persistAddItem = persistAddItem;
+// Tunggu simpan item (kalau ada yang sedang jalan). Dipakai jalur massal (Converter) yang butuh urutan, dan penghapusan.
+S.tungguSimpanItem = (item) => addPromises.get(item) || Promise.resolve(!item._gagalSimpan);
 
 // DELETE ke sesi_konversi_item bisa DIBLOKIR DIAM-DIAM oleh RLS: policy RESTRICTIVE blok_hapus_tanpa_izin
 // (can_delete(), allowed_users.boleh_hapus) membuat PostgREST membalas 2xx dengan 0 baris terhapus. Tanpa
@@ -490,6 +527,10 @@ async function persistRemoveItem(item) {
   if (!S.currentSesiId) return;
   setSesiSavedStatus('Menyimpan…');
   try {
+    // Dihapus selagi POST tambah masih jalan: tanpa menunggu, DELETE berjalan SEBELUM baris itu ada di server, lalu POST mendarat
+    // -> baris yatim di DB yang tidak tampil di layar (produk hantu). Tunggu dulu supaya _sesiItemId sudah ada.
+    const menunggu = addPromises.get(item);
+    if (menunggu) { try { await menunggu; } catch (_) { /* hasil dibaca dari item._sesiItemId */ } }
     const terhapus = item._sesiItemId
       ? await hapusItemSesiDiServer(`id=eq.${item._sesiItemId}`, item._sesiItemId, 'Gagal hapus item')
       : await hapusItemSesiDiServer(`sesi_id=eq.${S.currentSesiId}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}`, null, 'Gagal hapus item');
@@ -1347,6 +1388,9 @@ async function ambilSnapshotKeluar(aksi) {
     await S.showConfirmModal({ title: `${label} diblokir: brand belum bisa dipastikan`, text: `Brand produk ini belum terbaca dari server: ${a.tidakDiketahui.slice(0, 8).join(', ')}${a.tidakDiketahui.length > 8 ? ' …' : ''}.\n\nFile tidak dibuat supaya tidak ada brand yang lolos tanpa terlihat. Coba lagi sebentar.`, okText: 'Mengerti', multiline: true });
     return null;
   }
+  // Item yang gagal tersimpan (persistAddItem) dicoba lagi SEKARANG; kalau tetap gagal, pemeriksaan layar == DB di bawah memblokir.
+  const gagalSimpan = awal.filter(i => i._gagalSimpan || addPromises.has(i));
+  if (gagalSimpan.length) await Promise.all(gagalSimpan.map(i => persistAddItem(i)));
   // Layar == item sesi di DB. Item yang ada di DB tapi TIDAK terlihat di layar (kolaborator yang realtime-nya terlewat, sisa sesi lama)
   // adalah jalur "diam-diam" ke output; gagal membaca DB = tidak bisa dipastikan = blokir.
   if (S.currentSesiId) {
