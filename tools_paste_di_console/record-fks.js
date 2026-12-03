@@ -172,9 +172,15 @@
       const distributor =
         d.resellerInfo?.company?.name || d.sellerInfo?.company?.name || "";
 
-      const lembaga =
-        d.buyerInfo?.assignedUser?.buyerSnapshot?.institutionName ||
-        d.buyerInfo?.assignedUser?.buyerSnapshot?.nameSatuanKerja || "";
+      // LEMBAGA SATUAN KERJA = Satuan Kerja + Instansi (mis. "Dinas Kesehatan Kota Bekasi")
+      const bs = d.buyerInfo?.assignedUser?.buyerSnapshot || {};
+      if (idx === 1) console.log("DEBUG buyerSnapshot (order pertama):", JSON.stringify(bs));
+      // buang kode di depan, mis. "1.02.1.04.0.00.01.0000 - Dinas Kesehatan" -> "Dinas Kesehatan"
+      const satker = clean(bs.nameSatuanKerja).replace(/^[\d.]+\s*-\s*/, "");
+      const instansi = clean(bs.institutionName);
+      const lembaga = [satker, instansi]
+        .filter((v, i, a) => v && a.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i)
+        .join(" ");
       const tglKlik = fmtDate(d.timestamp);
 
       const groupId = (d.payments || []).find((p) => p.deliveryOrderGroupId)?.deliveryOrderGroupId;
