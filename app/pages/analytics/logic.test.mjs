@@ -119,3 +119,25 @@ test('umurLabel dan deepLink: hanya tujuan yang dikenal', () => {
   assert.equal(L.labelSebab('kamus'), L.LABEL_SEBAB.kamus);
   assert.equal(L.labelSebab('xyz'), 'xyz');
 });
+
+test('tab: normalisasi, panah memutar, filter hanya untuk tab yang memakainya', () => {
+  assert.equal(L.normalizeTab('miss'), 'miss');
+  assert.equal(L.normalizeTab('ngawur'), 'kesiapan');
+  assert.equal(L.normalizeTab(null), 'kesiapan');
+  assert.equal(L.tabBerikut('kesiapan', -1), 'dvd');
+  assert.equal(L.tabBerikut('dvd', 1), 'kesiapan');
+  assert.equal(L.tabBerikut('demand', 1), 'miss');
+  assert.deepEqual(L.TABS.filter((x) => x.pakaiFilter).map((x) => x.id), ['demand', 'miss', 'dvd']);
+});
+
+test('paginate: potong, jepit halaman, kosong aman', () => {
+  const rows = Array.from({ length: 32 }, (_, i) => i);
+  const a = L.paginate(rows, 1, 15);
+  assert.deepEqual([a.rows.length, a.pages, a.dari, a.sampai, a.total], [15, 3, 1, 15, 32]);
+  const c = L.paginate(rows, 99, 15);
+  assert.deepEqual([c.page, c.rows.length, c.dari, c.sampai], [3, 2, 31, 32]);
+  assert.equal(L.paginate(rows, 'x', 15).page, 1);
+  assert.equal(L.paginate(rows, -4, 15).page, 1);
+  const k = L.paginate([], 3);
+  assert.deepEqual([k.page, k.pages, k.dari, k.sampai, k.rows.length], [1, 1, 0, 0, 0]);
+});
