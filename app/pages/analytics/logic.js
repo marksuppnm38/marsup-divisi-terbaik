@@ -59,7 +59,7 @@ export const LABEL_SEBAB = {
 };
 export const URUT_SEBAB = ['kamus', 'katalog', 'lain_brand', 'belum_firm', 'spesifikasi', 'ambigu', 'ada_usulan', 'error', 'lainnya', 'tanpa_log'];
 export function labelSebab(k) { return LABEL_SEBAB[k] || String(k || '—'); }
-export const LABEL_KELAS = { terpenuhi: 'Terpenuhi', miss: 'Miss' };
+export const LABEL_KELAS = { terpenuhi: 'Terpenuhi', miss: 'Miss', belum_diproses: 'Belum diproses', status_lain: 'Status lain' };
 export const LABEL_SINYAL = { sudah_klik: 'Sudah klik e-Kat', jadi_sph: 'SPH beredar', tanpa_sinyal: 'Tanpa sinyal' };
 export const LABEL_SUMBER = { tautan: 'tautan produk', log: 'log automatch', belajar: 'dipelajari dari terpenuhi', teks: 'teks' };
 
@@ -210,3 +210,5 @@ export function umurLabel(hari) {
 // ── Deep link (halaman ini tidak menulis data apa pun; hanya mengarahkan) ──────────────
 const NAV_SAH = new Set(['/konversian/dictionary', '/konversian/cari', '/dashboard', '/crud-produk']);
 export function deepLink(tujuan) { return NAV_SAH.has(tujuan) ? tujuan : null; }
+export const LINK_KAMUS = '/konversian/dictionary';   // aksi tambah alias untuk bucket `kamus`
+export const LINK_KATALOG = '/konversian/cari';       // cari kandidat produk untuk bucket `katalog`

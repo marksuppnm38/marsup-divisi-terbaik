@@ -1,6 +1,6 @@
 // app/pages/analytics/index.js : modul "Analytics & Trends" (Fase 1).
 // Halaman tunggal, HANYA MEMBACA: semua data lewat RPC get_analytics_* (shared/api.js apiRpc), tanpa query ke tabel mentah.
-// Urutan panel (plan §7): Kesiapan data, Demand teratas, Miss per sebab, Dampak harga, Diminta vs dipesan.
+// Urutan panel (plan §7): Kesiapan data, Demand teratas, Miss per sebab (+ kandidat), Dampak harga, Diminta vs dipesan.
 // Tiap panel dimuat sendiri: satu RPC gagal tidak menjatuhkan panel lain. Respons telat dibuang lewat mountSeq.
 // Event: satu set listener delegasi di container (data-action / data-nav), tanpa handler inline dan tanpa fungsi di window.*.
 // Logika murni (format, filter, TSV, kuadran, what-if) ada di logic.js dan dites; normalisasi teks/keluarga/sebab hidup di SQL.
@@ -77,7 +77,7 @@ function freshState() {
   try { f = sessionStorage.getItem(L.FILTER_KEY); } catch (e) { /* storage ditolak: pakai bawaan */ }
   return {
     filter: L.parseFilter(f),
-    kesiapan: null, demand: null, miss: null, dvd: null, dampak: null,
+    kesiapan: null, demand: null, miss: null, kandidat: null, dvd: null, dampak: null,
     ui: { demandSemua: false, sebab: '', kanal: '', periodeSama: false, kuadran: '', kode: '', harga: '', dampakBusy: false,
           drill: { demand: null, miss: null, dvd: null } },
     sort: {},
@@ -159,13 +159,15 @@ function renderKesiapan() {
   const n = (x) => (x ? x.n_item : 0);
   const miss = k.miss || { n_item: 0, n_ber_log: 0 };
   const sumber = (d.keluarga_sumber || []).map((x) => `${L.LABEL_SUMBER[x.sumber] || x.sumber} ${L.fmtInt(x.n_item)}`).join(' · ');
+  const bulan = (d.belum_diproses_per_bulan || []).map((x) => `${L.fmtBulan(x.bulan)}: ${L.fmtInt(x.n_item)}`).join(' · ');
   const ord = (d.order_status_kelas || []).map((x) => `${x.kelas} ${L.fmtInt(x.n_baris)}`).join(' · ');
   const cakupanMiss = miss.n_item ? miss.n_ber_log / miss.n_item : 1;
   b.innerHTML =
     `<dl class="an-stats">` +
       stat('Item permintaan', L.fmtInt(d.n_item), `${L.fmtInt(d.n_permintaan)} permintaan · ${L.fmtInt(d.n_rs)} RS · ${rentang(d.tanggal_min, d.tanggal_max)}`) +
       stat('Terpenuhi', L.fmtInt(n(k.terpenuhi))) +
-      stat('Miss', L.fmtInt(n(k.miss)), 'semua item yang belum TERPENUHI (termasuk PENDING)') +
+      stat('Miss', L.fmtInt(n(k.miss)), 'TIDAK_TERPENUHI, atau PENDING di sesi yang sudah selesai') +
+      stat('Belum diproses', L.fmtInt(n(k.belum_diproses)), 'PENDING lainnya; bukan miss', 'an-muted') +
       stat('Miss yang punya log sebab', `${L.fmtInt(miss.n_ber_log)} <small style="display:inline">dari ${L.fmtInt(miss.n_item)} (${L.fmtPersen(miss.n_ber_log, miss.n_item)})</small>`, `Log automatch baru ada sejak ${L.fmtTanggal(d.log_mulai)}`) +
       stat('Pagu terisi', L.fmtInt(d.pagu_terisi), `${L.fmtPersen(d.pagu_terisi, d.n_item)} item; tidak dijadikan sumber nilai`) +
       stat('Konteks kosong', L.fmtInt(d.konteks_kosong), `${L.fmtPersen(d.konteks_kosong, d.n_item)} item`) +
@@ -175,6 +177,7 @@ function renderKesiapan() {
     `</dl>` +
     (cakupanMiss < 0.5 ? `<div class="an-warn">Sebab miss lama tidak bisa dipulihkan: hanya ${L.fmtPersen(miss.n_ber_log, miss.n_item)} miss yang punya log, jadi bucket “Tanpa log” akan mendominasi. Cakupan membaik sendiri untuk miss baru.</div>` : '') +
     `<p class="an-info"><b>Asal keluarga barang:</b> ${esc(sumber || '—')}. Keluarga dari teks lebih rawan pecah ejaan.</p>` +
+    `<p class="an-info"><b>Belum diproses per bulan:</b> ${esc(bulan || '—')}. Yang menumpuk di bulan berjalan umumnya pekerjaan yang sedang jalan, bukan yang ditinggalkan.</p>` +
     `<p class="an-info"><b>Order aktif</b> (${rentang(d.order_tanggal_min, d.order_tanggal_max)}), menurut status: ${esc(ord || '—')}. Tafsir status order masih perkiraan sampai dikonfirmasi.</p>`;
 }
 
@@ -192,6 +195,7 @@ function renderDemand() {
     { key: 'qty', label: 'Qty', fmt: 'int', num: true },
     { key: 'n_terpenuhi', label: 'Terpenuhi', fmt: 'int', num: true },
     { key: 'n_miss', label: 'Miss', fmt: 'int', num: true },
+    { key: 'n_belum_diproses', label: 'Belum diproses', fmt: 'int', num: true },
     { key: 'tren_txt', label: 'Tren (RS/bulan)', render: (r) => {
       const bars = L.trenBars(r.tren, bulan, 'n_rs');
       return `<span class="an-spark">${bars.map((x) => `<i class="${x.nilai ? '' : 'nol'}" style="height:${x.tinggi}%" title="${esc(L.fmtBulan(x.bulan))}: ${x.nilai} RS"></i>`).join('')}</span>`;
@@ -224,12 +228,12 @@ function drillBox(slot, d) {
   return `<div class="an-drill"><div class="an-drill-h"><span>${judul}</span><button type="button" class="an-btn" data-action="drill-close" data-slot="${slot}">Tutup</button></div>${isi}</div>`;
 }
 
-// ══ 3. Miss per sebab ═════════════════════════════════════════════════════════════
+// ══ 3. Miss per sebab (+ kandidat) ═════════════════════════════════════════════════════
 function renderMiss() {
   const b = $('an-miss-body'); const m = S.miss;
   if (!b || !m) return;
   const kls = {}; (m.per_kelas || []).forEach((x) => { kls[x.kelas] = x; });
-  const miss = kls.miss || { n_item: 0, qty: 0 };
+  const miss = kls.miss || { n_item: 0, qty: 0 }; const bd = kls.belum_diproses || { n_item: 0, qty: 0 };
   const sb = {}; (m.per_sebab || []).forEach((x) => { sb[x.sebab] = x; });
   const urut = L.URUT_SEBAB.filter((s) => sb[s]).concat(Object.keys(sb).filter((s) => !L.URUT_SEBAB.includes(s)));
   const maks = Math.max(1, ...urut.map((s) => sb[s].n_item));
@@ -244,15 +248,34 @@ function renderMiss() {
   const chips = [['', 'Semua sebab']].concat(urut.map((s) => [s, L.labelSebab(s)])).map(([v, t]) => `<button type="button" class="an-chip" data-action="miss-sebab" data-val="${esc(v)}" aria-pressed="${S.ui.sebab === v}">${esc(t)}</button>`).join('');
   const logMulai = S.kesiapan && S.kesiapan.log_mulai;
   b.innerHTML =
-    `<dl class="an-stats">${stat('Miss', L.fmtInt(miss.n_item), `item · qty ${L.fmtInt(miss.qty)}`)}</dl>` +
+    `<dl class="an-stats">${stat('Miss', L.fmtInt(miss.n_item), `item · qty ${L.fmtInt(miss.qty)}`)}${stat('Belum diproses (terpisah)', L.fmtInt(bd.n_item), `item · qty ${L.fmtInt(bd.qty)}; bukan miss`, 'an-muted')}</dl>` +
     (urut.length ? `<ul class="an-bars">${bars}</ul>` : '<div class="an-empty">Tidak ada miss pada filter ini.</div>') +
     (sb.tanpa_log ? `<div class="an-warn">“Tanpa log” ${L.fmtPersen(sb.tanpa_log.n_item, miss.n_item)} dari miss: log automatch baru ada sejak ${esc(L.fmtTanggal(logMulai))}, jadi sebab miss sebelum itu tidak bisa dipulihkan. Ini bukan data hilang di layar.</div>` : '') +
     (sb.lain_brand ? `<p class="an-info">“Ada di brand lain” bukan miss sungguhan bagi sales (ada alternatif brand); jangan dijumlahkan ke “tidak bisa dipenuhi”.</p>` : '') +
     (urut.length ? `<div class="an-chips" role="group" aria-label="Saring sebab">${chips}</div>` +
       tabel('miss', cols, rows, { rowAttrs: (r) => `data-action="miss-drill" data-sebab="${esc(r.sebab)}" data-keluarga="${esc(r.keluarga)}" title="Klik untuk melihat item asli"`, meta: { sheet: 'Miss', title: 'Miss per sebab × keluarga', file: 'analytics-miss' } }) +
       (rowsAll.length > 100 ? `<p class="an-info">Menampilkan 100 dari ${rowsAll.length} baris; saring sebab untuk mempersempit.</p>` : '') : '') +
-    drillBox('miss', S.ui.drill.miss);
+    drillBox('miss', S.ui.drill.miss) +
+    renderKandidat();
 }
+function renderKandidat() {
+  const kd = S.kandidat;
+  if (!kd) return '';
+  const rows = (kd.baris || []).map((r) => ({ ...r, sebab_label: L.labelSebab(r.sebab) }));
+  const cols = [
+    { key: 'sebab_label', label: 'Sebab', render: (r) => tag(r.sebab_label, 'hi') },
+    { key: 'keluarga', label: 'Keluarga barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
+    { key: 'contoh', label: 'Contoh teks' },
+    { key: 'n_item', label: 'Item', fmt: 'int', num: true }, { key: 'n_rs', label: 'RS', fmt: 'int', num: true },
+    { key: 'aksi', label: '', render: (r) => r.sebab === 'kamus'
+      ? `<a class="an-btn" href="${L.LINK_KAMUS}" data-nav="${L.LINK_KAMUS}">Tambah alias</a>`
+      : `<a class="an-btn" href="${L.LINK_KATALOG}" data-nav="${L.LINK_KATALOG}">Cari di katalog</a>` },
+  ];
+  return `<h3 class="an-sub2">Kandidat miss (indikasi)</h3>` +
+    `<p class="an-info">Dari ${L.fmtInt(kd.total_ber_log)} item belum diproses yang sudah punya log. Ini <b>indikasi</b>, belum miss: perbaiki kamus atau katalog, lalu proses ulang. Halaman ini tidak menulis apa pun.</p>` +
+    (rows.length ? tabel('kandidat', cols, rows, { meta: { sheet: 'Kandidat', title: 'Kandidat miss (indikasi)', file: 'analytics-kandidat' } }) : '<div class="an-empty">Tidak ada kandidat pada filter ini.</div>');
+}
+
 // ══ 4. Dampak harga ════════════════════════════════════════════════════════════════════
 function renderDampakShell() {
   const b = $('an-dampak-body');
@@ -398,7 +421,8 @@ const LOADERS = {
   demand: () => muat('demand', [{ key: 'demand', fn: 'get_analytics_demand', params: params() }], (d) => { S.demand = d; renderDemand(); }),
   miss: () => muat('miss', [
     { key: 'miss', fn: 'get_analytics_miss_ringkas', params: params() },
-  ], (m) => { S.miss = m; renderMiss(); }),
+    { key: 'kandidat', fn: 'get_analytics_kandidat_miss', params: params() },
+  ], (m, k) => { S.miss = m; S.kandidat = k; renderMiss(); }),
   dvd: () => muat('dvd', [{ key: 'dvd', fn: 'get_analytics_diminta_vs_dipesan', params: { p_channel: S.ui.kanal || null, ...params(), p_periode_sama: S.ui.periodeSama } }], (d) => { S.dvd = d; renderDvd(); }),
 };
 function muatSemua() { ['kesiapan', 'demand', 'miss', 'dvd'].forEach((k) => LOADERS[k]()); }
@@ -417,7 +441,7 @@ async function drill(slot, fn, p, label, panel) {
   }
   RENDER[panel]();
 }
-const RENDER = { demand: () => renderDemand(), miss: () => renderMiss(), dvd: () => renderDvd(), dampak: () => renderDampakHasil() };
+const RENDER = { demand: () => renderDemand(), miss: () => renderMiss(), dvd: () => renderDvd(), dampak: () => renderDampakHasil(), kandidat: () => renderMiss() };
 
 // ── Salin / Export ─────────────────────────────────────────────────────────────────────
 async function salinTSV(id) {

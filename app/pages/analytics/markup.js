@@ -29,7 +29,7 @@ export const ANALYTICS_MARKUP = `
 
   ${SEC('kesiapan', 'Kesiapan data', 'Seberapa lengkap data di balik kartu-kartu berikut. Dibaca dulu sebelum mempercayai angka lain.')}
   ${SEC('demand', 'Demand teratas', 'Keluarga barang menurut jumlah RS yang meminta (bukan qty saja, supaya satu RS besar tidak mendominasi).')}
-  ${SEC('miss', 'Miss per sebab', 'Permintaan yang belum bisa dipenuhi dan penyebabnya.')}
+  ${SEC('miss', 'Miss per sebab', 'Permintaan yang belum bisa dipenuhi dan penyebabnya. Belum diproses tidak dihitung miss.')}
   ${SEC('dampak', 'Dampak harga', 'Kalau harga produk berubah, konversi mana yang pernah memuat produk itu.')}
   ${SEC('dvd', 'Diminta vs dipesan', 'Qty diminta RS dibandingkan qty yang masuk order. Jendela waktu keduanya berbeda; baca labelnya.')}
 </main>
