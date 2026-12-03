@@ -212,3 +212,28 @@ const NAV_SAH = new Set(['/konversian/dictionary', '/konversian/cari', '/dashboa
 export function deepLink(tujuan) { return NAV_SAH.has(tujuan) ? tujuan : null; }
 export const LINK_KAMUS = '/konversian/dictionary';   // aksi tambah alias untuk bucket `kamus`
 export const LINK_KATALOG = '/konversian/cari';       // cari kandidat produk untuk bucket `katalog`
+
+// ── Tab & halaman (supaya halaman tidak memanjang tanpa batas) ───────────────────────────
+export const TAB_KEY = 'pnm_analytics_tab_v1';
+export const TABS = [
+  { id: 'kesiapan', label: 'Kesiapan data', pakaiFilter: false },
+  { id: 'demand', label: 'Demand', pakaiFilter: true },
+  { id: 'miss', label: 'Miss', pakaiFilter: true },
+  { id: 'dampak', label: 'Dampak harga', pakaiFilter: false },
+  { id: 'dvd', label: 'Diminta vs dipesan', pakaiFilter: true },
+];
+export function normalizeTab(t) { return TABS.some((x) => x.id === t) ? t : 'kesiapan'; }
+/** Tab berikutnya (delta +1 / -1), memutar. Dipakai tombol panah pada tablist. */
+export function tabBerikut(cur, delta) {
+  const i = Math.max(0, TABS.findIndex((x) => x.id === cur));
+  return TABS[(i + (delta < 0 ? -1 : 1) + TABS.length) % TABS.length].id;
+}
+export const UKURAN_HALAMAN = 15;
+/** Potong baris per halaman; nomor halaman dijepit ke rentang sah. */
+export function paginate(rows, page, size = UKURAN_HALAMAN) {
+  const total = rows.length, ukuran = Math.max(1, Math.floor(size) || UKURAN_HALAMAN);
+  const pages = Math.max(1, Math.ceil(total / ukuran));
+  const p = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
+  const start = (p - 1) * ukuran;
+  return { rows: rows.slice(start, start + ukuran), page: p, pages, total, dari: total ? start + 1 : 0, sampai: Math.min(total, start + ukuran) };
+}
