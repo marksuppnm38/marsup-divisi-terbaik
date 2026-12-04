@@ -7,6 +7,7 @@ import { tawarkan as anchorTawarkan, hitung as anchorHitung, labelOpsi as anchor
 import { bandingkan, tokensToHtml } from './auto-konversi/bandingkan.js';
 import { siapChipsHtml, tandaTanpaLinkHtml } from './auto-konversi/siap.js';
 import { suggestKonteks } from './auto-konversi/konteks-suggest.js';
+import { parseTsvPagu } from './tsv-pagu.js';
 import { isTyping } from '../../../shared/shortcuts.js';
 import { urutkanPicker } from './picker-relevansi.js';
 
@@ -125,7 +126,7 @@ async function openPrModal(requestedMode) {
   if (!active) mode = 'create';
   else if (mode === 'create') mode = 'active';
 
-  if (mode === 'add') { S.prTeks.value = ''; S.prFile.value = ''; }
+  if (mode === 'add') { S.prTeks.value = ''; S.prFile.value = ''; S.prPaguTsv.value = ''; }
   prSetMode(mode);
   if (mode === 'active') renderPrActiveView();
   if (mode === 'edit') renderPrEditRows();
@@ -194,6 +195,8 @@ function prShowTab(which) {
   S.prTabTeks.classList.toggle('active', which === 'teks');
   S.prTabExcel.classList.toggle('active', which === 'excel');
   prTabSs.classList.toggle('active', which === 'ss');
+  S.prTabPagu.classList.toggle('active', which === 'pagu');
+  S.prPaguWrap.style.display = which === 'pagu' ? 'block' : 'none';
   S.prTeksWrap.style.display = which === 'teks' ? 'block' : 'none';
   S.prExcelWrap.style.display = which === 'excel' ? 'block' : 'none';
   prSsWrap.style.display = which === 'ss' ? 'block' : 'none';
@@ -201,6 +204,7 @@ function prShowTab(which) {
 S.prTabTeks.addEventListener('click', () => prShowTab('teks'));
 S.prTabExcel.addEventListener('click', () => prShowTab('excel'));
 prTabSs.addEventListener('click', () => prShowTab('ss'));
+S.prTabPagu.addEventListener('click', () => prShowTab('pagu'));
 
 // ---- OCR screenshot pakai Tesseract.js (gratis, jalan di browser, gak ada API key) ----
 prSsRunBtn.addEventListener('click', async () => {
@@ -382,6 +386,10 @@ S.prSubmitBtn.addEventListener('click', async () => {
       if (!file) throw new Error('Pilih file Excel dulu.');
       items = await parseExcelPermintaan(file);
       sumber = 'EXCEL';
+    } else if (prActiveTab === 'pagu') {
+      items = parseTsvPagu(S.prPaguTsv.value, { modePagu: S.prPaguMode.value, isNoise: prIsNoiseLine });
+      if (items._tanpaTab && items.length) throw new Error('Tidak ada pemisah kolom (tab). Copy langsung dari sel Excel/Sheets, jangan diketik manual.');
+      sumber = 'TEKS'; // p_sumber di server cuma kenal TEKS/EXCEL/SCREENSHOT; TSV = teks hasil paste
     } else {
       throw new Error('Klik "Baca Teks dari Gambar" dulu, hasilnya akan dicek di tab Paste Teks sebelum disimpan.');
     }
@@ -1832,7 +1840,7 @@ S.prReviewSaveBtn.addEventListener('click', async () => {
       const n = await addItemsToActivePermintaan(items);
       S.showToast(`${n} item ditambahkan ke Permintaan RS`, 'success', { detail: `Total ${S.checklistItems.length} item.` });
       closePrModal();
-      S.prTeks.value = ''; S.prFile.value = '';
+      S.prTeks.value = ''; S.prFile.value = ''; S.prPaguTsv.value = '';
       // Auto-Match jalan di Kebutuhan RS, hanya untuk item yang BARU ditambahkan (tidak menunggu: modal sudah tutup).
       if (amAutoOn) {
         const baru = new Set((S.checklistItems || []).filter(it => !beforeIds.has(it.id)).map(it => it.id));
@@ -1915,7 +1923,7 @@ S.prReviewSaveBtn.addEventListener('click', async () => {
       PNMToast.show('Permintaan RS terkirim, tapi belum terbaca balik', 'warning', { detail: 'Buka ulang sesi untuk memastikan.' });
     }
 
-    S.prTeks.value = ''; S.prFile.value = '';
+    S.prTeks.value = ''; S.prFile.value = ''; S.prPaguTsv.value = '';
     closePrModal();
     if (typeof S.switchDoor === 'function') S.switchDoor('konversi');
     if (amAutoOn) runWorkspaceAutoMatch(); // semua item sesi ini baru; hasil muncul bertahap di Kebutuhan RS
