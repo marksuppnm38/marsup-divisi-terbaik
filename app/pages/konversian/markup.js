@@ -1039,13 +1039,12 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
       <div class="pr-tabs" role="tablist" aria-label="Sumber daftar permintaan">
         <button class="pr-tab active" id="pr-tab-teks" type="button"><i class="ti ti-clipboard-text"></i> Paste teks</button>
         <button class="pr-tab" id="pr-tab-excel" type="button"><i class="ti ti-file-spreadsheet"></i> Upload Excel</button>
-        <button class="pr-tab" id="pr-tab-pagu" type="button"><i class="ti ti-table-import"></i> Pagu (TSV)</button>
         <button class="pr-tab" id="pr-tab-ss" type="button"><i class="ti ti-photo-scan"></i> Screenshot (OCR)</button>
       </div>
 
       <div id="pr-teks-wrap">
         <div class="pr-field">
-          <label for="pr-teks">Daftar permintaan <span class="pr-opt">1 baris = 1 barang, qty boleh di depan atau belakang</span></label>
+          <label for="pr-teks">Daftar permintaan <span class="pr-opt">1 baris = 1 barang, qty boleh di depan atau belakang. Paste dari Excel (permintaan, qty, pagu satuan) juga bisa</span></label>
           <textarea id="pr-teks" placeholder="10 Trocar 5mm&#10;Laparoscopy set 2&#10;5 Infusion Pump"></textarea>
         </div>
       </div>
@@ -1054,20 +1053,6 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
           <label for="pr-file">File Excel permintaan <span class="pr-opt">kolom nama barang + qty, header bebas</span></label>
           <input type="file" id="pr-file" accept=".xlsx,.xls"/>
         </div>
-      </div>
-      <div id="pr-pagu-wrap" style="display:none;">
-        <div class="pr-field">
-          <label for="pr-pagu-tsv">Permintaan, qty, pagu <span class="pr-opt">copy 3 kolom dari Excel/Sheets, paste di sini</span></label>
-          <textarea id="pr-pagu-tsv" placeholder="Trocar 5mm&#9;10&#9;1.500.000&#10;Bed ICU&#9;2&#9;134.000.000"></textarea>
-        </div>
-        <div class="pr-field">
-          <label for="pr-pagu-mode">Angka pagu di kolom ke-3 adalah</label>
-          <select id="pr-pagu-mode">
-            <option value="satuan">Pagu per satuan (dipakai apa adanya)</option>
-            <option value="total">Total per baris (dibagi qty)</option>
-          </select>
-        </div>
-        <div class="pr-hint">Urutan kolom: permintaan, qty, pagu. Baris header boleh ikut ter-copy (nama/qty/pagu dikenali otomatis, urutan kolom ikut header). Pagu per item langsung terisi di layar Review.</div>
       </div>
       <div id="pr-ss-wrap" style="display:none;">
         <div class="pr-field">
