@@ -5306,6 +5306,19 @@ async function deleteSesi(id, nama, btn) {
 //    segar), dan gagal apa pun juga diam. Auto-resume itu bonus yang tidak diminta user, jadi tidak boleh
 //    bikin error muncul atau layar loncat.
 //  - stay: jangan pindahkan user ke sub 'cari' / tab clipboard HP; cuma pasang sesi ke panel kanan.
+// Segarkan link_v6 item Clipboard dari data produk di latar belakang (tanpa menahan UI, tanpa toast: kalau ada yang
+// berubah, daftar digambar ulang diam-diam). Dipanggil saat sesi dibuka / di-refresh dan saat kembali ke Konversian
+// dari modul lain (mis. habis mengisi link di Product Manager). Export punya penyegaran sendiri di gerbang keluarnya
+// (ambilSnapshotKeluar), jadi ini cuma supaya layar tidak menampilkan "tanpa link" yang sudah basi.
+function segarkanLinkClipboardDiam() {
+  if (S.modeSwastaOutput || !S.clipboard || !S.clipboard.length || typeof S.segarkanLinkDariMaster !== 'function') return;
+  const sesiId = S.currentSesiId || null;
+  S.segarkanLinkDariMaster(S.clipboard).then((h) => {
+    if (h.diubah.length && (S.currentSesiId || null) === sesiId && typeof S.updateClipboard === 'function') S.updateClipboard();
+  }).catch(() => { /* latar belakang: gagal = dicoba lagi di gerbang Export */ });
+}
+S.segarkanLinkClipboardDiam = segarkanLinkClipboardDiam;
+
 async function openSesi(id, opts) {
   const restore = !!(opts && opts.restore);
   const stay = !!(opts && opts.stay);
@@ -5359,6 +5372,7 @@ async function openSesi(id, opts) {
     S.setClipHeaderCollapsed(!!S.inpRs.value.trim(), false);
     S.updateClipHeaderCompact();
     S.setSesiSavedStatus('Sesi dimuat ✓');
+    segarkanLinkClipboardDiam(); // snapshot link di sesi bisa lebih tua dari data produk
     const mobile = window.innerWidth <= 860 && typeof S.switchTab === 'function';
     if (!stay) {
       goSubTab('cari');
@@ -6126,6 +6140,7 @@ S.convManualSearch = convManualSearch;
     try { _syncSesiUrl?.(); } catch (err) { console.warn('konversian resume: sinkron URL gagal', err); } // klik sidebar membuka URL polos: tulis ?sesi= lagi
     try { S.__konvSesiCountInit?.(); } catch (err) { console.error('konversian resume: hidupkan badge sesi gagal', err); }
     if (_pendingRestore) { _pendingRestore = false; restoreSesiIfAny(); return; } // diparkir sebelum restore mount sempat jalan
+    segarkanLinkClipboardDiam(); // balik dari modul lain (mis. Product Manager): link yang baru diisi di sana harus ikut
     await rehidrasiSesiSetelahResume();
   }
 

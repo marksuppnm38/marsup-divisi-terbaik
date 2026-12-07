@@ -39,49 +39,80 @@ export function loadImage(src) {
   });
 }
 
-// Load gambar dengan retry + exponential backoff, khusus menangani 429
-export function loadImageWithRetry(src, maxRetries = 4, baseDelay = 800) {
-  return new Promise(async (resolve, reject) => {
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const img = await loadImage(src);
-        resolve(img);
-        return;
-      } catch (err) {
-        if (attempt === maxRetries) {
-          reject(err);
-          return;
-        }
-        const delay = baseDelay * Math.pow(2, attempt); // 800ms, 1.6s, 3.2s, 6.4s
-        console.warn(`[RETRY] Gagal load gambar (percobaan ${attempt + 1}/${maxRetries}), coba lagi dalam ${delay}ms:`, src);
-        await new Promise(r => setTimeout(r, delay));
-      }
+// Error permanen (file tidak ada / tidak ada akses): JANGAN di-retry -- dulu 404 pun diulang 4x
+// dengan backoff (total ±13 dtk) sebelum gagal, jadi satu kode salah bikin UI menggantung.
+class PermanentImageError extends Error {}
+
+// Satu percobaan: fetch dulu supaya status HTTP kelihatan (Image.onerror tidak membedakan 404 / 429 /
+// jaringan putus), lalu decode lewat blob URL. Kalau fetch sendiri gagal (CORS / jaringan) jatuh ke
+// loadImage() biasa supaya perilaku lama tetap terjaga.
+async function loadImageOnce(src) {
+  let res;
+  try {
+    res = await fetch(src);
+  } catch (e) {
+    return loadImage(src);
+  }
+  if (!res.ok) {
+    const msg = `Gagal memuat gambar (HTTP ${res.status})`;
+    // 429 / 408 / 5xx = sementara -> boleh retry. 4xx lain (400/401/403/404) = permanen.
+    if (res.status === 429 || res.status === 408 || res.status >= 500) throw new Error(msg);
+    throw new PermanentImageError(msg);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode(); // decode di luar main thread render; reject kalau bukan gambar valid
+    return img;
+  } finally {
+    URL.revokeObjectURL(url); // gambar sudah ter-decode, blob URL tidak diperlukan lagi
+  }
+}
+
+// Load gambar dengan retry + exponential backoff, hanya untuk error sementara (429 / 5xx / jaringan).
+export async function loadImageWithRetry(src, maxRetries = 4, baseDelay = 800) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await loadImageOnce(src);
+    } catch (err) {
+      if (err instanceof PermanentImageError || attempt >= maxRetries) throw err;
+      const delay = baseDelay * Math.pow(2, attempt); // 800ms, 1.6s, 3.2s, 6.4s
+      console.warn(`[RETRY] Gagal load gambar (percobaan ${attempt + 1}/${maxRetries}), coba lagi dalam ${delay}ms:`, src);
+      await new Promise(r => setTimeout(r, delay));
     }
-  });
+  }
 }
 
 // Memotong ruang kosong/transparan di sekeliling objek, supaya saat di-fit ke sel
 // grid, objeknya mengisi ruang secara maksimal (bukan ikut ruang kosong di sekitarnya).
 export function trimTransparentEdges(canvas) {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const { width, height } = canvas;
   const data = ctx.getImageData(0, 0, width, height).data;
+  const ALPHA_MIN = 10; // piksel dianggap "ada isi" kalau alpha > 10 (sama seperti versi lama)
+  const rowHas = (y, x0, x1) => {
+    for (let i = (y * width + x0) * 4 + 3, end = (y * width + x1) * 4 + 3; i <= end; i += 4) if (data[i] > ALPHA_MIN) return true;
+    return false;
+  };
+  const colHas = (x, y0, y1) => {
+    for (let y = y0; y <= y1; y++) if (data[(y * width + x) * 4 + 3] > ALPHA_MIN) return true;
+    return false;
+  };
 
-  let minX = width, minY = height, maxX = -1, maxY = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const alpha = data[(y * width + x) * 4 + 3];
-      if (alpha > 10) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-
+  // Cari tepi dari luar ke dalam, berhenti begitu ketemu piksel berisi -- tidak lagi menyapu
+  // seluruh w*h piksel dua kali seperti versi lama. Bounding box yang dihasilkan IDENTIK.
+  let minY = 0;
+  while (minY < height && !rowHas(minY, 0, width - 1)) minY++;
   // fallback: kalau semua transparan (gagal deteksi), kembalikan canvas asli
-  if (maxX < minX || maxY < minY) return canvas;
+  if (minY >= height) return canvas;
+  let maxY = height - 1;
+  while (maxY > minY && !rowHas(maxY, 0, width - 1)) maxY--;
+  let minX = 0;
+  while (minX < width - 1 && !colHas(minX, minY, maxY)) minX++;
+  let maxX = width - 1;
+  while (maxX > minX && !colHas(maxX, minY, maxY)) maxX--;
 
   const trimmedW = maxX - minX + 1;
   const trimmedH = maxY - minY + 1;
@@ -94,7 +125,7 @@ export function trimTransparentEdges(canvas) {
 
 export async function removeBackgroundHighQuality(image) {
   let tempCanvas = document.createElement("canvas");
-  let ctx = tempCanvas.getContext("2d");
+  let ctx = tempCanvas.getContext("2d", { willReadFrequently: true });
   tempCanvas.width = image.width;
   tempCanvas.height = image.height;
   ctx.drawImage(image, 0, 0, image.width, image.height);
