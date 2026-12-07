@@ -1154,6 +1154,34 @@ async function removeBackground(base64) {
 }
 S.removeBackground = removeBackground;
 
+// Baca dimensi PNG dari header IHDR (byte 16-23) tanpa decode gambar -- sinkron & murah.
+// Dipakai export Excel supaya gambar TIDAK di-stretch ke kotak tetap: gambar tipis/panjang
+// (mis. pinset 65x700) dulu dipaksa ke 80x65 sehingga gepeng. null = bukan PNG valid.
+function pngSizeFromBase64(b64) {
+  try {
+    const bin = atob(String(b64).slice(0, 48));
+    if (bin.length < 24 || bin.charCodeAt(1) !== 0x50 || bin.charCodeAt(2) !== 0x4E || bin.charCodeAt(3) !== 0x47) return null;
+    const rd = (o) => ((bin.charCodeAt(o) << 24) | (bin.charCodeAt(o + 1) << 16) | (bin.charCodeAt(o + 2) << 8) | bin.charCodeAt(o + 3)) >>> 0;
+    const w = rd(16), h = rd(20);
+    return (w > 0 && h > 0) ? { w, h } : null;
+  } catch (e) { return null; }
+}
+S.pngSizeFromBase64 = pngSizeFromBase64;
+
+// Tempel gambar ke sheet ExcelJS dengan rasio ASLI: muat (contain) di dalam kotak boxW x boxH,
+// lalu ditengahkan di sel. ws.getColumn/getRow dipakai untuk ukuran sel (px); kalau belum diset
+// dipakai default Excel. Ukuran gambar tidak terbaca -> perilaku lama (kotak penuh).
+S.placeImageFit = function (wb, ws, imgId, b64, row, col, boxW, boxH) {
+  const dim = pngSizeFromBase64(b64);
+  if (!dim) { ws.addImage(imgId, { tl: { col: col - 0.9, row: row - 0.9 }, ext: { width: boxW, height: boxH } }); return; }
+  const k = Math.min(boxW / dim.w, boxH / dim.h);
+  const fw = Math.max(1, Math.round(dim.w * k)), fh = Math.max(1, Math.round(dim.h * k));
+  const cellW = ((ws.getColumn(col).width || 8.43) * 7 + 5);
+  const cellH = ((ws.getRow(row).height || 15) * 96 / 72);
+  const offX = Math.max(0, (cellW - fw) / 2), offY = Math.max(0, (cellH - fh) / 2);
+  ws.addImage(imgId, { tl: { col: (col - 1) + offX / cellW, row: (row - 1) + offY / cellH }, ext: { width: fw, height: fh } });
+};
+
 // FETCH IMAGE AS BASE64
 // SECURITY FIX: bucket 'thumbnails' privat -- dulu `fetch(url)` ke URL public
 // deterministik (S.THUMB_BASE + kode + '.png') gak butuh auth apa pun. Sekarang
@@ -2213,10 +2241,7 @@ async function runExportExcel() {
           imgId = wb.addImage({ base64: b64, extension: 'png' });
           if (cacheKey) imgIdCache[cacheKey] = imgId;
         }
-        ws.addImage(imgId, {
-          tl: { col: col - 0.9, row: row - 0.9 },
-          ext: { width: w, height: h }
-        });
+        S.placeImageFit(wb, ws, imgId, b64, row, col, w, h);
       } catch(e) {
         console.warn('[export] gagal nempel gambar', cacheKey, e);
         if (!imgEmbedFailToasted) {
