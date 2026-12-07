@@ -2653,7 +2653,7 @@ async function downloadSetRincianXlsx(kodeSet, items, imgs, btnEl) {
       if (imgs[idx]) {
         try {
           const imgId = wb.addImage({ base64: imgs[idx], extension: 'png' });
-          ws.addImage(imgId, { tl: { col: 4.1, row: dataRow - 0.9 }, ext: { width: 80, height: 65 } });
+          S.placeImageFit(wb, ws, imgId, imgs[idx], dataRow, 5, 80, 65);
         } catch (e) { /* satu gambar gagal jangan bikin seluruh file batal */ }
       }
     });
