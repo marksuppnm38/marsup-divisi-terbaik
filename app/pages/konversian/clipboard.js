@@ -4,6 +4,7 @@
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
+import { bandingkanLinkMaster } from './link-master.js';
 
 export function installClipboard(S) {
 // ══════════════════════════════════════════
@@ -1386,10 +1387,65 @@ function jadwalPeriksaBrand() {
   }, 0);
 }
 
+// ── SEGARKAN LINK DARI MASTER ──
+// link_v6 item Clipboard adalah SNAPSHOT (disalin saat produk ditambahkan, lalu disimpan di sesi_konversi_item).
+// Link yang baru diisi / diubah di Product Manager sesudahnya TIDAK ikut berubah -- refresh & Export cuma membaca
+// snapshot itu, jadi link baru tidak muncul sampai item dihapus & ditambahkan lagi. Fungsi ini membaca link_v6
+// terbaru dari tabel `produk`, memperbarui item di memori, lalu menyimpannya ke baris sesi supaya refresh,
+// Konversi Berjalan, dan kolaborator memakai nilai yang sama. HANYA link_v6: harga & kolom lain sengaja tetap
+// snapshot (harga yang sudah ditawarkan tidak boleh berubah diam-diam di tengah konversi).
+// Tidak pernah throw. Return { diubah:[{kode,dari,ke}], jadiCatatan:[kode], gagal:boolean }.
+const LINK_MASTER_BATCH = 80;
+async function segarkanLinkDariMaster(items) {
+  const hasil = { diubah: [], jadiCatatan: [], gagal: false };
+  const daftar = (items || []).filter(i => i && i.kode_produk);
+  if (!daftar.length) return hasil;
+  const sesiId = S.currentSesiId || null;
+  const kodes = [...new Set(daftar.map(i => i.kode_produk))];
+  const master = new Map(); // kode_produk -> link_v6
+  for (let n = 0; n < kodes.length; n += LINK_MASTER_BATCH) {
+    const chunk = kodes.slice(n, n + LINK_MASTER_BATCH);
+    const inList = chunk.map(k => '"' + String(k).replace(/["\\]/g, '') + '"').join(',');
+    try {
+      const res = await sesiFetch(`produk?kode_produk=in.(${encodeURIComponent(inList)})&select=kode_produk,link_v6&limit=${chunk.length}`);
+      if (!res.ok) { hasil.gagal = true; continue; }
+      (await res.json()).forEach(r => master.set(r.kode_produk, r.link_v6));
+    } catch (_) { hasil.gagal = true; }
+  }
+  // Selama await di atas, user bisa pindah sesi / Clipboard dikosongkan: jangan menulis ke sesi yang sudah bukan ini.
+  if ((S.currentSesiId || null) !== sesiId) return hasil;
+
+  const beda = bandingkanLinkMaster(daftar, master);
+  beda.forEach(({ item, kode, dari, ke }) => {
+    item.link_v6 = ke;
+    if (S.linkCache) S.linkCache.delete(kode); // cache link Copy-ke-Sheet / Riwayat ikut usang
+    if (S.kodeExactCache) S.kodeExactCache.delete(String(kode).toLowerCase()); // cache Converter
+    if (ke && S.parseLinkV6(ke).state === 'catatan') hasil.jadiCatatan.push(kode);
+    hasil.diubah.push({ kode, dari, ke });
+  });
+
+  // Simpan ke baris sesi (kalau ada) supaya tidak balik ke link lama setelah refresh. Gagal simpan tidak
+  // membatalkan apa pun: nilai di memori sudah benar untuk output saat ini, dan akan disegarkan lagi nanti.
+  if (sesiId && beda.length) {
+    const tersimpan = beda.filter(b => b.item._sesiItemId != null);
+    const ok = await Promise.all(tersimpan.map(async ({ item, ke }) => {
+      try {
+        const r = await sesiFetch(`${SESI_ITEM_TABLE}?id=eq.${item._sesiItemId}`, { method: 'PATCH', body: JSON.stringify({ link_v6: ke }) });
+        return r.ok;
+      } catch (_) { return false; }
+    }));
+    if (ok.some(Boolean) && S.sesiPeekCache) S.sesiPeekCache.delete(String(sesiId)); // isi "Lihat isi" sesi ini sudah usang
+    if (ok.some(v => !v)) console.warn('[clipboard] sebagian link terbaru gagal disimpan ke sesi', tersimpan.filter((_, i) => !ok[i]).map(b => b.kode));
+  }
+  return hasil;
+}
+S.segarkanLinkDariMaster = segarkanLinkDariMaster;
+
 // GERBANG KELUAR. Dipanggil di AWAL Export / Record / SPH (aksi = label untuk pesan). Mengembalikan POTRET imutabel isi Clipboard
 // yang BOLEH diproses, atau null (batal; user sudah diberi tahu alasannya). Seluruh output turunan (sheet, file, Record, SPH, lampiran)
 // WAJIB dibuat dari potret ini, tidak boleh membaca S.clipboard lagi.
 //  1. Layar (DOM) == data (S.clipboard); kalau beda: gambar ulang + berhenti (staf harus melihat isi sebenarnya dulu).
+//  1b. Link e-Katalog (link_v6) dibaca ULANG dari data produk, supaya link yang baru diisi tidak tertinggal di snapshot. Gagal baca = lanjut + peringatan.
 //  2. Brand Instrumen/Set dibaca ULANG dari server (cache dibuang). Gagal baca = blok.
 //  3. Layar == item sesi di DB (item yang ada di server tapi tidak tampil = jalur diam-diam ke output).
 //  4. Brand campur -> popup lanjut/batal (sekali per komposisi yang sama).
@@ -1408,6 +1464,21 @@ async function ambilSnapshotKeluar(aksi) {
     S.showToast('Daftar Clipboard tadi tidak sinkron dengan datanya — sudah digambar ulang', 'warning',
       { detail: `Cek lagi isinya, lalu ulangi ${label}. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
     return null;
+  }
+  // Link e-Katalog: ambil yang terbaru dari data produk SEBELUM potret dibuat (potret = imutabel, jadi harus sekarang).
+  // Mode Swasta tidak memakai kolom link, jadi dilewati. Link bukan soal keamanan seperti brand -> gagal baca tidak memblokir.
+  if (!S.modeSwastaOutput) {
+    const lk = await segarkanLinkDariMaster(awal);
+    if (lk.diubah.length) {
+      updateClipboard();
+      S.showToast(`Link e-Katalog diperbarui dari data produk (${lk.diubah.length} item)`, 'success',
+        { detail: lk.diubah.slice(0, 5).map(d => d.kode).join(', ') + (lk.diubah.length > 5 ? ' …' : '') });
+    }
+    if (lk.jadiCatatan.length) {
+      S.showToast(`${lk.jadiCatatan.length} item kini belum firm (link ada catatan) — link-nya tidak dicantumkan di ${label}`, 'warning',
+        { detail: lk.jadiCatatan.slice(0, 5).join(', ') + (lk.jadiCatatan.length > 5 ? ' …' : '') });
+    }
+    if (lk.gagal) S.showToast('Link terbaru tidak bisa dicek ke server — dipakai link yang tersimpan di Clipboard', 'warning');
   }
   try { await S.segarkanBrand(awal.filter(kenaDikotomi).map(i => i.kode_produk)); } catch (_) { /* brand tetap undefined -> diblokir di bawah */ }
   const a = analisisBrand({ items: awal, brandOf: (k) => S.brandTahu(k) });

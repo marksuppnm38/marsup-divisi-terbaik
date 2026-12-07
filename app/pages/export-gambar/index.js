@@ -132,6 +132,13 @@ let docPasteHandler = null;     // listener paste di document (paste jatuh ke el
 let isMounted = false;
 let unmountBulkThumbFn = null;  // tab Bulk (bulk-thumb.js)
 
+// Cache daftar file bucket di level modul (bertahan antar mount/unmount halaman). Dulu tiap buka
+// halaman me-list SELURUH bucket lagi dari nol -- ribuan file, halaman demi halaman berurutan.
+// Dipakai kalau umurnya < FILE_LIST_TTL_MS; reloadFiles() (dipanggil Bulk sebelum memeriksa) selalu
+// memaksa ambil baru, jadi data yang dipakai untuk render massal tetap segar.
+const FILE_LIST_TTL_MS = 5 * 60 * 1000;
+let fileListCache = null; // { files: [{id,name}], at: ms }
+
 export async function mount(container) {
   mountedContainer = container;
   isMounted = true;
@@ -168,7 +175,9 @@ export async function mount(container) {
       // shared/auth-gate.js konfirmasi sesi valid + whitelisted duluan --
       // begitu mount() jalan, sesi SUDAH PASTI ada. Langsung loadFileList().
       // ══════════════════════════════════════════
-      loadFileList();
+      // Ditunda satu tick: ensureFiles() menyentuh state (allFiles/filesPromise) yang dideklarasikan lebih
+      // bawah di mount() ini. Pakai cache modul kalau masih segar.
+      setTimeout(() => { if (isMounted) ensureFiles(); }, 0);
       // Input kode (auto, tanpa tombol "Terapkan"): textarea dibaca otomatis
       // setelah paste / berhenti mengetik. Tiap kode dicocokkan ke nama file
       // (kode_asli) lalu, kalau tidak ketemu, ke tabel produk (kode_produk).
@@ -201,28 +210,37 @@ export async function mount(container) {
           };
 
           if (!lines.length) { commit([]); setCodeStatus("", ""); return; }
-          if (!allFiles.length) { setCodeStatus("Memuat daftar gambar…", ""); return; } // dilanjutkan dari loadFileList()
+          // Daftar bucket & lookup tabel produk berjalan BERSAMAAN (dulu berurutan: daftar dulu, baru DB).
+          // Kalau daftar sudah ada (cache) tidak ada yang ditunggu sama sekali.
+          setCodeStatus(allFiles.length ? "Mencocokkan kode…" : "Memuat daftar gambar…", "");
+          const listReady = ensureFiles();
+          const dbLookup = lookupByKodeProduk(lines.map(l => l.trim()))
+              .then(map => ({ map }), err => ({ err })); // jangan reject: kegagalan DB ditangani di bawah
+          const okList = await listReady;
+          if (!isMounted || run !== applyRun) return;
+          if (!okList || !allFiles.length) { setCodeStatus("Daftar gambar gagal dimuat. Coba lagi.", "warn"); return; }
 
-          const stripExt = (t) => String(t).trim().toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, "");
           // hasil per baris, urutan SAMA dengan yang diketik (urutan = posisi gambar di slot)
           const byLine = new Map();
           const notFound = [];
           const unresolved = [];
           lines.forEach(line => {
-              const found = allFiles.find(f => stripExt(f.id) === stripExt(line));
+              const found = fileIndex.get(stripExtKey(line));
               if (found) byLine.set(line, found.id);
               else unresolved.push(line);
           });
 
           if (unresolved.length) {
               setCodeStatus(`Mencocokkan ${unresolved.length} kode produk…`, "");
-              try {
-                  const produk = await lookupByKodeProduk(unresolved);
-                  if (!isMounted || run !== applyRun) return;
+              const { map: produk, err } = await dbLookup;
+              if (!isMounted || run !== applyRun) return;
+              if (err) {
+                  unresolved.forEach(line => notFound.push(line));
+                  toast(err.message || "Gagal mencocokkan kode produk.", "error");
+              } else {
                   unresolved.forEach(line => {
                       const pr = produk.get(line.toUpperCase());
-                      const target = pr && pr.kode_asli ? stripExt(pr.kode_asli) : null;
-                      const found = target ? allFiles.find(f => stripExt(f.id) === target) : null;
+                      const found = pr && pr.kode_asli ? fileIndex.get(stripExtKey(pr.kode_asli)) : null;
                       if (found) {
                           produkLabel[found.id] = pr.kode_produk; // label = kode produk yang diketik
                           byLine.set(line, found.id);
@@ -230,10 +248,6 @@ export async function mount(container) {
                           notFound.push(line);
                       }
                   });
-              } catch (err) {
-                  if (!isMounted || run !== applyRun) return;
-                  unresolved.forEach(line => notFound.push(line));
-                  toast(err.message || "Gagal mencocokkan kode produk.", "error");
               }
           }
           if (run !== applyRun) return;
@@ -254,6 +268,7 @@ export async function mount(container) {
       function selectionChanged() {
           renderFileList();
           renderChips();
+          prefetchSelected();
           schedulePreview();
       }
       let previewTimer = null;
@@ -330,7 +345,73 @@ export async function mount(container) {
       // jadi harus difilter supaya nggak nongol sebagai "produk" di daftar pilihan.
       const EXCLUDED_FILENAMES = new Set(Object.values(TEMPLATES).map(t => t.file));
   
-      async function loadFileList() {
+      const LIST_PAGE = 1000;
+      const LIST_PARALLEL = 4; // halaman yang diminta bersamaan
+      // Ambil SEMUA halaman. Halaman pertama dulu (tahu apakah ada lanjutannya), lalu sisanya dalam
+      // gelombang paralel sampai ketemu halaman yang tidak penuh. Dulu: satu-satu berurutan.
+      async function fetchAllListPages(url, session) {
+          const fetchPage = async (offset) => {
+              const response = await fetch(url, {
+                  method: "POST",
+                  headers: {
+                      "Content-Type": "application/json",
+                      "apikey": window.PNM_SUPABASE_ANON_KEY,
+                      "Authorization": `Bearer ${session.access_token}`,
+                  },
+                  // prefix wajib diisi walau kosong (artinya: list semua file di root bucket)
+                  body: JSON.stringify({ prefix: "", limit: LIST_PAGE, offset, sortBy: { column: "name", order: "asc" } }),
+              });
+              if (!response.ok) throw new Error(`HTTP ${response.status}`);
+              return response.json();
+          };
+          const first = await fetchPage(0);
+          if (!Array.isArray(first)) return first;
+          let data = first;
+          if (first.length < LIST_PAGE) return data;
+          for (let next = LIST_PAGE; ; next += LIST_PAGE * LIST_PARALLEL) {
+              const offsets = Array.from({ length: LIST_PARALLEL }, (_, i) => next + i * LIST_PAGE);
+              const pages = await Promise.all(offsets.map(fetchPage));
+              let done = false;
+              for (const page of pages) {
+                  if (!Array.isArray(page)) { done = true; break; }
+                  data = data.concat(page);
+                  if (page.length < LIST_PAGE) { done = true; break; }
+              }
+              if (done) return data;
+          }
+      }
+
+      const filesFromListing = (data) => data
+          .filter(obj => obj.name && !EXCLUDED_FILENAMES.has(obj.name) && obj.id) // obj.id null = folder, bukan file
+          .map(obj => {
+              const kode = obj.name.replace(/\.[a-z0-9]{2,5}$/i, ""); // buang ekstensi buat display
+              return { id: kode, name: kode };
+          });
+
+      // Indeks id (tanpa ekstensi, lowercase) -> id. Pencocokan kode jadi O(1) per baris;
+      // dulu allFiles.find() + regex untuk SETIAP file, SETIAP baris (ribuan x puluhan).
+      const stripExtKey = (t) => String(t).trim().toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, "");
+      let fileIndex = new Map();
+      function rebuildFileIndex() {
+          fileIndex = new Map();
+          allFiles.forEach(f => { const k = stripExtKey(f.id); if (!fileIndex.has(k)) fileIndex.set(k, f); });
+      }
+
+      // Satu pemuatan daftar pada satu waktu; semua yang butuh daftar menunggu promise yang sama.
+      let filesPromise = null;
+      function ensureFiles() {
+          if (allFiles.length) return Promise.resolve(true);
+          if (!filesPromise) filesPromise = loadFileList({ useCache: true }).finally(() => { filesPromise = null; });
+          return filesPromise;
+      }
+
+      async function loadFileList({ useCache = false } = {}) {
+          if (useCache && fileListCache && Date.now() - fileListCache.at < FILE_LIST_TTL_MS) {
+              allFiles = fileListCache.files;
+              rebuildFileIndex();
+              renderFileList();
+              return true;
+          }
           console.log("[INFO] Mengambil daftar file dari Supabase Storage...");
           const url = `${SUPABASE_URL}/storage/v1/object/list/${THUMBNAILS_BUCKET}`;
           try {
@@ -341,38 +422,17 @@ export async function mount(container) {
               if (!session) { window.PNMAuth.logout(); return; } // trigger shared gate via router.js's onLoggedOut, bukan showGateMsg() lokal (sudah dihapus)
               // Paginasi: bucket bisa > 1000 file. Tanpa ini, file ke-1001 dst dianggap
               // "tidak ada" (fatal buat overview Bulk). sortBy name asc = urutan stabil.
-              let data = [];
-              for (let offset = 0; ; offset += 1000) {
-                  const response = await fetch(url, {
-                      method: "POST",
-                      headers: {
-                          "Content-Type": "application/json",
-                          "apikey": window.PNM_SUPABASE_ANON_KEY,
-                          "Authorization": `Bearer ${session.access_token}`,
-                      },
-                      // prefix wajib diisi walau kosong (artinya: list semua file di root bucket)
-                      body: JSON.stringify({ prefix: "", limit: 1000, offset, sortBy: { column: "name", order: "asc" } }),
-                  });
-                  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                  const page = await response.json();
-                  if (!Array.isArray(page)) { data = page; break; }
-                  data = data.concat(page);
-                  if (page.length < 1000) break;
-              }
+              const data = await fetchAllListPages(url, session);
               if (!isMounted) return; // user udah pindah halaman sebelum fetch ini kelar -- lihat isMounted's komentar di atas
-              console.log("[DATA] Data dari Supabase Storage:", data);
               if (!Array.isArray(data) || !data.length) {
                   toast("Daftar file kosong atau tidak ditemukan.", "error");
                   return;
               }
-              allFiles = data
-                  .filter(obj => obj.name && !EXCLUDED_FILENAMES.has(obj.name) && obj.id) // obj.id null = folder, bukan file
-                  .map(obj => {
-                      const kode = obj.name.replace(/\.[a-z0-9]{2,5}$/i, ""); // buang ekstensi buat display
-                      return { id: kode, name: kode };
-                  });
+              allFiles = filesFromListing(data);
+              fileListCache = { files: allFiles, at: Date.now() };
+              rebuildFileIndex();
               renderFileList();
-              if (container.querySelector('#bulkInput').value.trim()) applyCodes(); // kode sudah ditempel sebelum daftar selesai dimuat
+              // applyCodes() menunggu ensureFiles() sendiri, jadi tidak perlu dipicu ulang dari sini.
               return true;
           } catch (error) {
               console.error("[ERROR] Gagal mengambil daftar file dari Supabase Storage!", error);
@@ -456,17 +516,30 @@ export async function mount(container) {
       // Load gambar dengan retry + exponential backoff, khusus menangani 429
   
       // Ambil overlay (sudah diproses hapus background) dengan cache per fileId
-      async function getOverlayCanvasCached(kode) {
-          if (imageCache[kode]) {
-              console.log("[CACHE] Pakai gambar overlay dari cache untuk:", kode);
-              return imageCache[kode];
-          }
-          const overlaySrc = await getSupabaseImageUrl(kode);
-          const overlayImg = await loadImageWithRetry(overlaySrc);
-          const processedOverlay = await removeBackgroundHighQuality(overlayImg);
-          imageCache[kode] = processedOverlay;
-          thumbCache[kode] = makeThumb(processedOverlay);
-          return processedOverlay;
+      // Permintaan yang sedang berjalan dibagi: prefetch saat memilih + preview yang memanggil id yang sama
+      // tidak lagi mengunduh/memproses gambar dua kali. Gagal = tidak disimpan, jadi bisa dicoba lagi.
+      const overlayInflight = new Map();
+      function getOverlayCanvasCached(kode) {
+          if (imageCache[kode]) return Promise.resolve(imageCache[kode]);
+          if (overlayInflight.has(kode)) return overlayInflight.get(kode);
+          const p = (async () => {
+              const overlaySrc = await getSupabaseImageUrl(kode);
+              const overlayImg = await loadImageWithRetry(overlaySrc);
+              const processedOverlay = await removeBackgroundHighQuality(overlayImg);
+              imageCache[kode] = processedOverlay;
+              thumbCache[kode] = makeThumb(processedOverlay);
+              return processedOverlay;
+          })().finally(() => overlayInflight.delete(kode));
+          overlayInflight.set(kode, p);
+          return p;
+      }
+      // Mulai unduh+proses gambar terpilih SEKARANG (tanpa menunggu debounce preview). Error sengaja
+      // ditelan di sini; mergeAndPreview() yang memanggil lagi akan menampilkan galatnya ke user.
+      function prefetchSelected() {
+          selectedIds.forEach(id => {
+              if (isCustomId(id) || !isValidFileId(id) || imageCache[id]) return;
+              getOverlayCanvasCached(id).catch(() => {});
+          });
       }
   
       // Memotong ruang kosong/transparan di sekeliling objek, supaya saat di-fit ke sel
@@ -550,6 +623,16 @@ export async function mount(container) {
           return img;
       }
 
+      // Pemanasan: unduh template yang aktif begitu halaman dibuka (paralel dengan daftar file), supaya
+      // preview pertama tidak menunggu template. Template satunya menyusul saat browser senggang.
+      setTimeout(() => {
+          if (!isMounted) return;
+          getTemplateImage(TEMPLATES[currentTemplate]).catch(() => {});
+          const other = Object.keys(TEMPLATES).find(k => k !== currentTemplate);
+          const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 800));
+          if (other) idle(() => { if (isMounted) getTemplateImage(TEMPLATES[other]).catch(() => {}); });
+      }, 0);
+
       function setTemplate(key) {
           if (!TEMPLATES[key] || key === currentTemplate) return;
           currentTemplate = key;
@@ -602,6 +685,10 @@ export async function mount(container) {
           try {
               // SECURITY FIX: template diambil lewat signed URL (bucket private);
               // cache key-nya nama file template (string tetap). Lihat getTemplateImage().
+              // Template & semua overlay diunduh BERSAMAAN (dulu template dulu, baru overlay).
+              const overlaysPromise = Promise.all(ids.map(id => getOverlayCanvasCached(id)));
+              overlaysPromise.catch(() => {}); // cegah unhandled rejection kalau template gagal duluan
+              const labelsPromise = resolveLabels(ids.filter(id => !isCustomId(id))).catch(() => {}); // buat nama file, jalan paralel
               let templateImg;
               try {
                   templateImg = await getTemplateImage(tpl);
@@ -614,15 +701,17 @@ export async function mount(container) {
                   return;
               }
 
-              // overlay paralel, masing-masing pakai cache + retry sendiri
-              const overlays = await Promise.all(ids.map(id => getOverlayCanvasCached(id)));
+              const overlays = await overlaysPromise;
               if (!isMounted) return;
               drawMergedCanvas(templateImg, overlays, tpl.box);
               canvasTemplateKey = tplKey;
               renderChips(); // thumbnail slot sudah tersedia
-              container.querySelector('#egFileName').textContent = await exportFileName();
-              if (!isMounted) return;
+              // Preview SIAP sekarang; nama file menyusul begitu label produk selesai dicari (tidak menahan UI).
               setPreviewState("ready", `${ids.length} gambar · ${tpl.label} · PNG latar transparan`);
+              labelsPromise.then(() => exportFileName()).then((name) => {
+                  const el = isMounted && container.querySelector('#egFileName');
+                  if (el && canvasTemplateKey === tplKey && !isMerging) el.textContent = name;
+              });
           } catch (error) {
               console.error("[ERROR] Gagal memproses gambar:", error);
               if (isMounted) {
