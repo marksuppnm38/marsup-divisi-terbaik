@@ -18,6 +18,7 @@ import { mountBulkThumb } from './bulk-thumb.js';
 import {
   TEMPLATES, loadImage, loadImageWithRetry, removeBackgroundHighQuality, drawMergedCanvas as coreDrawMergedCanvas,
 } from './render-core.js';
+import { resolveCodes, stripExtKey } from './resolve-codes.js';
 
 // SECURITY FIX: renderFileList() below renders `f.name` (from File.name,
 // the name of a file the user picked/dropped) straight into innerHTML.
@@ -175,9 +176,8 @@ export async function mount(container) {
       // shared/auth-gate.js konfirmasi sesi valid + whitelisted duluan --
       // begitu mount() jalan, sesi SUDAH PASTI ada. Langsung loadFileList().
       // ══════════════════════════════════════════
-      // Ditunda satu tick: ensureFiles() menyentuh state (allFiles/filesPromise) yang dideklarasikan lebih
-      // bawah di mount() ini. Pakai cache modul kalau masih segar.
-      setTimeout(() => { if (isMounted) ensureFiles(); }, 0);
+      // Daftar bucket TIDAK dimuat saat halaman dibuka: tab Satuan tidak membutuhkannya
+      // (lihat resolve-codes.js). Dimuat saat "Cari manual" dibuka; tab Bulk memuat sendiri.
       // Input kode (auto, tanpa tombol "Terapkan"): textarea dibaca otomatis
       // setelah paste / berhenti mengetik. Tiap kode dicocokkan ke nama file
       // (kode_asli) lalu, kalau tidak ketemu, ke tabel produk (kode_produk).
@@ -210,47 +210,26 @@ export async function mount(container) {
           };
 
           if (!lines.length) { commit([]); setCodeStatus("", ""); return; }
-          // Daftar bucket & lookup tabel produk berjalan BERSAMAAN (dulu berurutan: daftar dulu, baru DB).
-          // Kalau daftar sudah ada (cache) tidak ada yang ditunggu sama sekali.
-          setCodeStatus(allFiles.length ? "Mencocokkan kode…" : "Memuat daftar gambar…", "");
-          const listReady = ensureFiles();
-          const dbLookup = lookupByKodeProduk(lines.map(l => l.trim()))
-              .then(map => ({ map }), err => ({ err })); // jangan reject: kegagalan DB ditangani di bawah
-          const okList = await listReady;
-          if (!isMounted || run !== applyRun) return;
-          if (!okList || !allFiles.length) { setCodeStatus("Daftar gambar gagal dimuat. Coba lagi.", "warn"); return; }
-
-          // hasil per baris, urutan SAMA dengan yang diketik (urutan = posisi gambar di slot)
-          const byLine = new Map();
-          const notFound = [];
-          const unresolved = [];
-          lines.forEach(line => {
-              const found = fileIndex.get(stripExtKey(line));
-              if (found) byLine.set(line, found.id);
-              else unresolved.push(line);
-          });
-
-          if (unresolved.length) {
-              setCodeStatus(`Mencocokkan ${unresolved.length} kode produk…`, "");
-              const { map: produk, err } = await dbLookup;
-              if (!isMounted || run !== applyRun) return;
-              if (err) {
-                  unresolved.forEach(line => notFound.push(line));
-                  toast(err.message || "Gagal mencocokkan kode produk.", "error");
-              } else {
-                  unresolved.forEach(line => {
-                      const pr = produk.get(line.toUpperCase());
-                      const found = pr && pr.kode_asli ? fileIndex.get(stripExtKey(pr.kode_asli)) : null;
-                      if (found) {
-                          produkLabel[found.id] = pr.kode_produk; // label = kode produk yang diketik
-                          byLine.set(line, found.id);
-                      } else {
-                          notFound.push(line);
-                      }
-                  });
-              }
+          setCodeStatus("Mencocokkan kode…", "");
+          let result;
+          try {
+              result = await resolveCodes({
+                  lines,
+                  index: fileIndex,
+                  lookupProduk: lookupByKodeProduk,
+                  // sekalian mengisi cache signed URL, jadi unduhan gambar tidak sign ulang
+                  signPaths: (paths) => window.PNM_getSignedUrls(THUMBNAILS_BUCKET, paths),
+                  searchName: searchBucket,
+              });
+          } catch (err) {
+              console.error("[ERROR] Gagal mencocokkan kode:", err);
+              if (isMounted && run === applyRun) setCodeStatus("Gagal mencocokkan kode. Coba lagi.", "warn");
+              return;
           }
-          if (run !== applyRun) return;
+          if (!isMounted || run !== applyRun) return;
+          const { byLine, labels, notFound, dbError } = result;
+          labels.forEach((kode, id) => { produkLabel[id] = kode; }); // label = kode produk yang diketik
+          if (dbError) toast(dbError.message || "Gagal mencocokkan kode produk.", "error");
 
           const matched = [...new Set(lines.map(l => byLine.get(l)).filter(Boolean))];
           const room = Math.max(0, MAX_IMAGES - keep.length);
@@ -329,6 +308,18 @@ export async function mount(container) {
           }
           return map;
       }
+      // Cari satu nama file di bucket (case-insensitive, difilter di server).
+      async function searchBucket(term) {
+          const session = await PNMAuth.getSession();
+          if (!session) throw new Error("Sesi login habis, silakan masuk lagi.");
+          const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${THUMBNAILS_BUCKET}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", apikey: window.PNM_SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` },
+              body: JSON.stringify({ prefix: "", search: term, limit: 20 }),
+          });
+          if (!res.ok) throw new Error(`Gagal mencari file (HTTP ${res.status})`);
+          return (await res.json()).map(o => o.name);
+      }
       // isi produkLabel buat id bucket yang belum punya (kode_asli -> kode_produk)
       async function resolveLabels(ids) {
           const need = ids.filter(id => !isCustomId(id) && !(id in produkLabel));
@@ -388,9 +379,7 @@ export async function mount(container) {
               return { id: kode, name: kode };
           });
 
-      // Indeks id (tanpa ekstensi, lowercase) -> id. Pencocokan kode jadi O(1) per baris;
-      // dulu allFiles.find() + regex untuk SETIAP file, SETIAP baris (ribuan x puluhan).
-      const stripExtKey = (t) => String(t).trim().toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, "");
+      // Indeks id (tanpa ekstensi, lowercase) -> file. Terisi hanya kalau daftar sudah pernah dimuat.
       let fileIndex = new Map();
       function rebuildFileIndex() {
           fileIndex = new Map();
@@ -442,7 +431,13 @@ export async function mount(container) {
           }
       }
   
+      const LIST_RENDER_MAX = 200; // ribuan baris DOM per klik bikin UI tersendat
       function renderFileList() {
+          if (!container.querySelector('.eg-browse').open) return; // tertutup = tidak perlu digambar
+          if (!allFiles.length) {
+              container.querySelector('#fileList').innerHTML = `<div class="eg-file-list-empty">${filesPromise ? "Memuat daftar gambar…" : "Daftar belum dimuat."}</div>`;
+              return;
+          }
           const query = container.querySelector('#' + "searchInput").value.toLowerCase();
           const listEl = container.querySelector('#' + "fileList");
           const filtered = allFiles.filter(f => f.name.toLowerCase().includes(query));
@@ -452,7 +447,8 @@ export async function mount(container) {
               return;
           }
   
-          listEl.innerHTML = filtered.map(f => {
+          const more = filtered.length - LIST_RENDER_MAX;
+          listEl.innerHTML = filtered.slice(0, LIST_RENDER_MAX).map(f => {
               const isSelected = selectedIds.includes(f.id);
               const isDisabled = !isSelected && selectedIds.length >= MAX_IMAGES;
               return `
@@ -462,7 +458,7 @@ export async function mount(container) {
                       <span class="eg-check" aria-hidden="true">${isSelected ? "✓" : ""}</span>
                       <span class="eg-name">${escapeHtml(f.name)}</span>
                   </div>`;
-          }).join("");
+          }).join("") + (more > 0 ? `<div class="eg-file-list-empty">${more} file lagi, ketik untuk mempersempit.</div>` : "");
       }
   
       function toggleFile(id) {
@@ -497,7 +493,7 @@ export async function mount(container) {
               const raw = custom ? custom.name : (produkLabel[id] || (file ? file.name : id));
               const name = escapeHtml(raw);
               const th = custom ? custom.thumb : thumbCache[id];
-              tiles.push(`<div class="eg-slot filled"><span class="eg-slot-n">${i + 1}</span><div class="eg-slot-img">${th ? `<img src="${th}" alt="">` : `<i class="ti ti-photo"></i>`}</div><span class="eg-slot-name" title="${name}">${name}</span><button type="button" class="eg-slot-x" aria-label="Hapus ${name}" data-action="toggle-file" data-id="${escapeHtml(id)}"><i class="ti ti-x" aria-hidden="true"></i></button></div>`);
+              tiles.push(`<div class="eg-slot filled"><span class="eg-slot-n">${i + 1}</span><div class="eg-slot-img">${th ? `<img src="${th}" alt="">` : `<i class="ti ti-photo"></i>`}</div><span class="eg-slot-name" title="${name}${custom ? "" : ` → file: ${escapeHtml(id)}.png`}">${name}</span><button type="button" class="eg-slot-x" aria-label="Hapus ${name}" data-action="toggle-file" data-id="${escapeHtml(id)}"><i class="ti ti-x" aria-hidden="true"></i></button></div>`);
           }
           el.innerHTML = tiles.join("");
       }
@@ -524,7 +520,9 @@ export async function mount(container) {
           if (overlayInflight.has(kode)) return overlayInflight.get(kode);
           const p = (async () => {
               const overlaySrc = await getSupabaseImageUrl(kode);
-              const overlayImg = await loadImageWithRetry(overlaySrc);
+              // cache:'reload' = selalu ambil dari server, bukan salinan HTTP-cache browser: gambar produk
+              // sering diganti (Konversi / Product Manager) di path yang sama, dan hasil export tidak boleh basi.
+              const overlayImg = await loadImageWithRetry(overlaySrc, 4, 800, { cache: 'reload' });
               const processedOverlay = await removeBackgroundHighQuality(overlayImg);
               imageCache[kode] = processedOverlay;
               thumbCache[kode] = makeThumb(processedOverlay);
@@ -815,6 +813,15 @@ export async function mount(container) {
     addImageFiles(files);
   };
   document.addEventListener('paste', docPasteHandler);
+
+  // Event 'toggle' tidak bubbling, jadi dipasang langsung (ikut hilang bersama markup).
+  container.querySelector('.eg-browse').addEventListener('toggle', (e) => {
+    if (!e.target.open) return;
+    ensureFiles().then(() => { if (isMounted) renderFileList(); });
+    renderFileList(); // tampilkan status "Memuat…" selagi menunggu
+  });
+  // Daftar dari kunjungan sebelumnya yang masih segar dipakai langsung (tanpa request).
+  if (fileListCache && Date.now() - fileListCache.at < FILE_LIST_TTL_MS) ensureFiles();
 
   // keadaan awal: 4 slot kosong + panel Hasil kosong (preview muncul otomatis begitu ada gambar)
   renderChips();

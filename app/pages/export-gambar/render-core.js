@@ -46,10 +46,10 @@ class PermanentImageError extends Error {}
 // Satu percobaan: fetch dulu supaya status HTTP kelihatan (Image.onerror tidak membedakan 404 / 429 /
 // jaringan putus), lalu decode lewat blob URL. Kalau fetch sendiri gagal (CORS / jaringan) jatuh ke
 // loadImage() biasa supaya perilaku lama tetap terjaga.
-async function loadImageOnce(src) {
+async function loadImageOnce(src, fetchOpts) {
   let res;
   try {
-    res = await fetch(src);
+    res = await fetch(src, fetchOpts);
   } catch (e) {
     return loadImage(src);
   }
@@ -72,10 +72,11 @@ async function loadImageOnce(src) {
 }
 
 // Load gambar dengan retry + exponential backoff, hanya untuk error sementara (429 / 5xx / jaringan).
-export async function loadImageWithRetry(src, maxRetries = 4, baseDelay = 800) {
+// fetchOpts (opsional) diteruskan ke fetch(), mis. { cache: 'reload' } untuk melewati cache HTTP browser.
+export async function loadImageWithRetry(src, maxRetries = 4, baseDelay = 800, fetchOpts) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await loadImageOnce(src);
+      return await loadImageOnce(src, fetchOpts);
     } catch (err) {
       if (err instanceof PermanentImageError || attempt >= maxRetries) throw err;
       const delay = baseDelay * Math.pow(2, attempt); // 800ms, 1.6s, 3.2s, 6.4s
