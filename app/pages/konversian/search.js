@@ -662,7 +662,8 @@ function katalogBadgeHtml(r) {
 
 // Label tombol lampiran di KARTU hasil: ringkas (ikon + jumlah item). Dialog/Dictionary tetap pakai
 // setLampiranLabelText ("Lihat Lampiran · N item") — jangan disatukan, ruangnya beda.
-function lampiranCardLabel(n) { return n != null ? n + ' item' : 'Lampiran'; }
+// Hanya angka (tanpa kata "item"): deretan ikon di kolom kanan sudah penuh. Angka belum ada -> kosong; ikon + tooltip tetap menjelaskan.
+function lampiranCardLabel(n) { return n != null ? String(n) : ''; }
 
 function renderResults(data) {
   // Filter "Ready" = filter tampilan atas hasil yang sudah ada (lihat blok FILTER TAMBAHAN di atas).
@@ -764,10 +765,10 @@ function renderResults(data) {
         <span class="mi mi-kode"${kode ? ` data-copy="${kode}" data-copy-label="Kode"` : ''} title="Kode produk — klik untuk salin"><span>${kode||'—'}</span></span>
         ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc}</span></span>`:''}
         ${adaKodeAsli?`<span class="mi mi-asli" data-copy="${kodeAsli}" data-copy-label="Kode asli" title="Kode asli — klik untuk salin"><b class="mi-lab">ASLI</b><span>${kodeAsli}</span></span>`:''}
-        <button type="button" class="btn-banding${S.cmpPin === kode ? ' is-pin' : ''}" data-kode="${kode}" aria-pressed="${S.cmpPin === kode}" title="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B' : 'Bandingkan'}" aria-label="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B untuk dibandingkan' : 'Bandingkan produk'}"><i class="ti ti-columns-2"></i></button>
       </div>
       <div class="rcard-sub-wrap">${subHtml}</div>
       <div class="rcard-tools">
+        <button type="button" class="rc-tool btn-banding${S.cmpPin === kode ? ' is-pin' : ' rc-tool-aux'}" data-kode="${kode}" aria-pressed="${S.cmpPin === kode}" title="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B' : 'Bandingkan'}" aria-label="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B untuk dibandingkan' : 'Bandingkan produk'}">${S.cmpPin === kode ? '<b class="cmp-a">A</b>' : ''}<i class="ti ti-columns-2"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-lihat-gambar" data-kode="${kode}" data-kode-asli="${kodeAsli}" data-nama="${namaEsc}" title="Lihat gambar" aria-label="Lihat gambar"><i class="ti ti-eye"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-copy-produk" data-kode="${kode}" title="Copy info produk" aria-label="Copy info produk"><i class="ti ti-copy"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-edit-produk" data-kode="${kode}" title="Edit produk ini" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button>
