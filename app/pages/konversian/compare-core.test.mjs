@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { modeTersedia, profilProduk, bandingAtribut, ringkasanBeda, teksSelisih, atributToTsv, ketStatus, pilihanKomposisi, petaDariItemSet, setVsSetToTsv } from './compare-core.js';
+import { modeTersedia, profilProduk, bandingAtribut, ringkasanBeda, teksSelisih, atributToTsv, ketStatus, pilihanKomposisi, petaDariItemSet, setVsSetToTsv, chipPasangan, potongNama, potongKode, urutKandidat } from './compare-core.js';
 
 const gunting = (o) => ({ kode_produk: 'RB-G1', nama_produk: 'Gunting Mayo Lurus 17 cm', tipe: 'INSTRUMENT', brand: 'ROBUST', harga_ekat: 100000, tahun_harga: 2026, no_akd: 'AKD-1', stok_status: 'READY', stok_qty: 5, ...o });
 const firm = () => true;
@@ -67,7 +67,21 @@ assert.equal(ketStatus('hanya_set', ctxClip), 'Tidak diminta');
 assert.equal(ketStatus('hanya_input', ctxSet), 'Hanya di SET B');
 assert.equal(ketStatus('hanya_set', ctxSet), 'Hanya di SET A');
 assert.equal(pilihanKomposisi(ctxSet).substitusi[1][0], 'ganti');
-assert.equal(pilihanKomposisi(ctxClip).hanya_input[1][1], 'Tambahkan ke SET');
+assert.deepEqual(pilihanKomposisi(ctxSet).substitusi.map(o => o[1]), ['Pakai A', 'Pakai B']);
+assert.deepEqual(pilihanKomposisi({ ...ctxClip, setDiKiri: false }).substitusi, [['ganti', 'Pakai A'], ['tetap', 'Pakai B']], 'SET di B: urutan tetap A lalu B');
+
+// baris tertutup: chip dari data RPC saja
+const pas = { status: 'beda_ukuran', selisihMm: 20, setNama: 'HAEM. FORCEPS, CVD., 12 CM', inNama: 'HAEM. FORCEPS, CVD., 14 CM', setQty: 4, inQty: 6 };
+assert.deepEqual(chipPasangan(pas, ctxSet).map(c => c.teks), ['Ukuran Δ 2 cm', 'Qty 4 → 6']);
+assert.deepEqual(chipPasangan(pas, { ...ctxClip, setDiKiri: false }).map(c => c.teks), ['Ukuran Δ 2 cm', 'Qty 6 → 4'], 'qty mengikuti letak A → B');
+assert.deepEqual(chipPasangan({ status: 'hanya_set' }, ctxSet), [{ teks: 'Hanya di A', jenis: 'netral' }]);
+assert.deepEqual(chipPasangan({ status: 'persis', setQty: 1, inQty: 1 }, ctxSet), [{ teks: 'Sesuai', jenis: 'sama' }]);
+assert.deepEqual(urutKandidat('HOOKLET, GUTHRIE, SHARP, 16 CM', [{ nama: 'BOWL, METAL, 16 CM' }, { nama: 'HOOKLET, DESMARRES, 16 CM' }, { nama: 'HOOKLET, GUTHRIE, BLUNT' }]).map(k => k.nama),
+  ['HOOKLET, GUTHRIE, BLUNT', 'HOOKLET, DESMARRES, 16 CM', 'BOWL, METAL, 16 CM'], 'kata sama terbanyak di atas, satuan CM tidak dihitung');
+const [na, nb] = potongNama(pas.setNama, pas.inNama);
+assert.deepEqual(na.filter(p => p.beda).map(p => p.t), ['12 CM']);
+assert.deepEqual(nb.filter(p => p.beda).map(p => p.t), ['14 CM']);
+assert.deepEqual(potongKode('RB13-KE311-B012-U07', 'RB13-KE311-B014-U07')[1].filter(p => p.beda).map(p => p.t), ['B014']);
 const peta = petaDariItemSet([{ kode_produk: 'K1', nama_produk: 'Pean', qty: 2 }, { kode_produk: 'K1', nama_produk: 'Pean', qty: 1 }, { kode_produk: 'K2', nama_produk: 'Klem' }, {}]);
 assert.deepEqual([...peta], [['K1', { nama: 'Pean', qty: 3 }], ['K2', { nama: 'Klem', qty: 1 }]]);
 const out = setVsSetToTsv([{ status: 'hanya_input', inKode: 'K9', inNama: 'Baru', inQty: 1, setKode: '', setNama: '', setQty: null, aksi: 'tambah' }], ctxSet).split('\n');

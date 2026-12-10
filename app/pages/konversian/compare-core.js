@@ -154,19 +154,78 @@ export function ketStatus(status, ctx) {
   return status === 'hanya_input' ? `Hanya di ${ctx.labList}` : `Hanya di ${ctx.labSet}`;
 }
 
+// Huruf sisi (A/B) untuk SET induk dan sisi daftar. ctx.setDiKiri === false hanya saat SET ada di sisi B (A = Clipboard).
+export function hurufSisi(ctx) {
+  return ctx && ctx.setDiKiri === false ? { set: 'B', list: 'A' } : { set: 'A', list: 'B' };
+}
+
+// Tombol keputusan per baris: [aksi, label]. Untuk pasangan item, urutan tombol selalu "Pakai A" lalu "Pakai B"
+// (sama dengan letak kartunya); aksi 'tetap' = item SET induk, 'ganti' = item sisi daftar.
 export function pilihanKomposisi(ctx) {
-  if (ctx.listKind === 'clipboard') return {
-    substitusi: [['tetap', 'Pertahankan item SET'], ['ganti', 'Gunakan item permintaan']],
-    beda_ukuran: [['tetap', 'Pertahankan item SET'], ['ganti', 'Gunakan item permintaan']],
-    hanya_input: [['abaikan', 'Abaikan'], ['tambah', 'Tambahkan ke SET']],
-    hanya_set: [['tetap', 'Pertahankan'], ['buang', 'Hapus dari SET']]
-  };
+  const h = hurufSisi(ctx);
+  const pasangan = [['tetap', `Pakai ${h.set}`], ['ganti', `Pakai ${h.list}`]];
+  if (h.set === 'B') pasangan.reverse();
   return {
-    substitusi: [['tetap', 'Pakai item SET induk'], ['ganti', 'Pakai item SET pembanding']],
-    beda_ukuran: [['tetap', 'Pakai item SET induk'], ['ganti', 'Pakai item SET pembanding']],
-    hanya_input: [['abaikan', 'Abaikan'], ['tambah', 'Tambahkan ke SET baru']],
-    hanya_set: [['tetap', 'Pertahankan'], ['buang', 'Hapus dari SET baru']]
+    substitusi: pasangan,
+    beda_ukuran: pasangan,
+    hanya_input: [['abaikan', 'Abaikan'], ['tambah', 'Tambah']],
+    hanya_set: [['tetap', 'Pertahankan'], ['buang', 'Hapus']]
   };
+}
+
+// Chip kolom "Bedanya" pada baris tertutup: hanya dari data RPC yang sudah ada (tanpa lookup tambahan).
+// Tiap chip: { teks, jenis: 'beda' | 'netral' | 'sama' }. Urutan qty mengikuti letak A → B.
+export function chipPasangan(r, ctx) {
+  const h = hurufSisi(ctx), clip = ctx.listKind === 'clipboard';
+  if (r.status === 'hanya_set') return [{ teks: clip ? 'Tidak diminta' : `Hanya di ${h.set}`, jenis: 'netral' }];
+  if (r.status === 'hanya_input') return [{ teks: clip ? 'Tidak terdapat di SET' : `Hanya di ${h.list}`, jenis: 'netral' }];
+  if (r.status === 'tidak_dikenal') return [{ teks: 'Kode tidak dikenal', jenis: 'netral' }];
+  const qtyA = h.set === 'A' ? r.setQty : r.inQty, qtyB = h.set === 'A' ? r.inQty : r.setQty;
+  const qty = qtyA != null && qtyB != null && qtyA !== qtyB ? [{ teks: `Qty ${qtyA} → ${qtyB}`, jenis: 'beda' }] : [];
+  if (r.status === 'persis') return qty.length ? qty : [{ teks: 'Sesuai', jenis: 'sama' }];
+
+  const namaA = h.set === 'A' ? r.setNama : r.inNama, namaB = h.set === 'A' ? r.inNama : r.setNama;
+  const out = [];
+  const mm = Math.abs(r.selisihMm || 0);
+  if (mm) out.push({ teks: `Ukuran Δ ${(mm / 10).toLocaleString('id-ID', { maximumFractionDigits: 2 })} cm`, jenis: 'beda' });
+  bandingkan(namaA || '', namaB || '').selisih.forEach(s => {
+    if (s.kelas === 'size' && mm) return;
+    out.push({ teks: `${s.nama[0].toUpperCase()}${s.nama.slice(1)} ${s.minta} → ${s.ada}`, jenis: 'beda' });
+  });
+  if (!out.length) out.push({ teks: ketStatus(r.status, ctx), jenis: 'beda' });
+  return out.concat(qty);
+}
+
+// Urutan calon pembanding untuk item yang tidak punya pasangan: yang paling banyak kata samanya di atas
+// (urutan asli dipertahankan kalau seri). Hanya bantuan memilih; tidak ada yang dipasangkan otomatis.
+export function urutKandidat(nama, kandidat) {
+  const kata = t => new Set(String(t || '').toUpperCase().split(/[^A-Z0-9]+/).filter(k => /[A-Z]{3,}/.test(k)));
+  const acuan = kata(nama);
+  const skor = k => [...kata(k.nama)].filter(x => acuan.has(x)).length;
+  return kandidat.map((k, i) => ({ k, i, s: skor(k) })).sort((x, y) => (y.s - x.s) || (x.i - y.i)).map(x => x.k);
+}
+
+// Potongan teks { t, beda } untuk menyorot bagian yang berbeda pada nama dua item (A dan B), simetris.
+export function potongNama(a, b) {
+  const potong = (x, y) => {
+    const out = [];
+    bandingkan(x || '', y || '').diminta.forEach(tok => {
+      const prev = out[out.length - 1];
+      const satuan = /^(CM|MM)$/i.test(tok.core); // "18 CM": satuan ikut disorot bersama angkanya
+      const beda = !!tok.mark || (satuan && !!prev && prev.beda);
+      const t = `${tok.pre}${tok.core}${tok.post}`;
+      if (prev && prev.beda === beda) prev.t += ' ' + t; else out.push({ t, beda });
+    });
+    return out;
+  };
+  return [potong(a, b), potong(b, a)];
+}
+
+// Sama untuk kode produk, per segmen yang dipisah "-".
+export function potongKode(a, b) {
+  const sa = String(a || '').split('-'), sb = String(b || '').split('-');
+  const tandai = (x, y) => x.map((t, i) => ({ t, beda: t !== y[i] }));
+  return [tandai(sa, sb), tandai(sb, sa)];
 }
 
 // Tabel salin untuk SET vs SET (kolom kiri = A, kanan = B; SET induk = A). Untuk Clipboard dipakai toTsv/toHtml lama

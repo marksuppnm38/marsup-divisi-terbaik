@@ -2,25 +2,28 @@
 // Dua sisi A dan B; masing-masing produk atau Clipboard. Mode ditentukan otomatis (lihat compare-core.js):
 //   Atribut   : dua produk kepala-lawan-kepala (nama, spesifikasi, harga, brand, stok, ...), hanya yang beda disorot.
 //   Komposisi : isi SET vs Clipboard atau SET vs SET, item disejajarkan, lalu draft "SET baru berbasis SET induk".
+//               Tiap pasangan item punya "Detail": panel head-to-head satuan (render yang sama dengan mode Atribut),
+//               datanya baru diambil saat diklik.
 // Tidak ada yang disimpan ke database. Hasil hanya disalin (Excel/Sheets, atau Tempel Komposisi di Product Manager).
 // Data komposisi: RPC bandingkan_input_set (sama dengan tab Cari SET). Logika murni: compare-core.js + set-banding-logic.js.
 import { bangunBaris, hitungDraft, ringkasDraft, toTsv, toHtml, draftToTsv } from './set-banding-logic.js';
 import {
   modeTersedia, isSetRow, profilProduk, bandingAtribut, teksSelisih, fmtRp, singkat,
-  atributToTsv, atributToHtml, ketStatus, pilihanKomposisi, petaDariItemSet, setVsSetToTsv, setVsSetToHtml
+  atributToTsv, atributToHtml, pilihanKomposisi, petaDariItemSet, setVsSetToTsv, setVsSetToHtml,
+  hurufSisi, chipPasangan, potongNama, potongKode, urutKandidat
 } from './compare-core.js';
 import { tokensToHtml } from './auto-konversi/bandingkan.js';
 
 export function installSetBanding(S) {
   const esc = s => S.escapeHtmlAttr(s == null ? '' : String(s));
-  const cm = mm => (mm == null ? '' : (Number(mm) / 10).toLocaleString('id-ID', { maximumFractionDigits: 2 }));
 
   // ── state ─────────────────────────────────────────────────────────────────────────────────
   let A = null, B = null;          // sisi: { kind:'produk', row } | { kind:'clipboard' }
   let tab = 'komposisi';           // komposisi | atribut
   let hanyaBeda = true;            // mode atribut
   let filter = 'perlu';            // mode komposisi: perlu | semua | sama
-  let kom = null;                  // { rows, ctx }  hasil komposisi aktif
+  let kom = null;                  // { rows, ctx, detail }  hasil komposisi aktif; detail: Map indeks baris -> panel yang pernah dibuka
+  let kembali = null;              // keadaan Bandingkan SET saat sedang melihat perbandingan lengkap satu pasangan
   let overlay = null, pickerUntuk = null, pin = null, tray = null;
   let muatId = 0;
   let gbr = { a: undefined, b: undefined }; // url gambar per sisi: undefined = memuat, '' = belum ada gambar
@@ -149,7 +152,7 @@ export function installSetBanding(S) {
           namaSet, labSet: singkat(namaSet, 28), labList: listSisi.kind === 'clipboard' ? 'Clipboard' : singkat(labSisi(listSisi), 28),
           nItemList: peta.size
         };
-        kom = { rows: bangunBaris(data, peta), ctx };
+        kom = { rows: bangunBaris(data, peta), ctx, detail: new Map() };
       }
       if (!mode.komposisi || (tab === 'komposisi' && !kom)) tab = 'atribut';
       if (tab === 'atribut' && !mode.atribut) tab = 'komposisi';
@@ -238,7 +241,10 @@ export function installSetBanding(S) {
     overlay.id = 'set-banding-modal';
     overlay.innerHTML = `<div class="modal-box sb-box" role="dialog" aria-modal="true" aria-labelledby="cmp-title">
       <header class="sb-head">
-        <h3 class="sb-title" id="cmp-title">Bandingkan</h3>
+        <div class="cmp-head-l">
+          <button type="button" class="sb-link cmp-back" id="cmp-back" hidden><i class="ti ti-arrow-left"></i> Kembali ke Bandingkan SET</button>
+          <h3 class="sb-title" id="cmp-title">Bandingkan</h3>
+        </div>
         <button type="button" class="sb-x" id="cmp-close" aria-label="Tutup"><i class="ti ti-x"></i></button>
       </header>
       <div class="cmp-sides" id="cmp-sides"></div>
@@ -270,12 +276,15 @@ export function installSetBanding(S) {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       if (pickerUntuk) { tutupPicker(); return; }
+      if (kembali) { kembaliKeSet(); return; }
       tutup();
     });
     overlay.querySelector('#cmp-close').addEventListener('click', tutup);
+    overlay.querySelector('#cmp-back').addEventListener('click', kembaliKeSet);
     overlay.querySelector('#cmp-copy-tabel').addEventListener('click', salinTabel);
     overlay.querySelector('#cmp-copy-draft').addEventListener('click', salinDraft);
     overlay.querySelector('#cmp-body').addEventListener('click', onBodyClick);
+    overlay.querySelector('#cmp-body').addEventListener('change', onBodyChange);
     overlay.querySelector('#cmp-sides').addEventListener('click', onSidesClick);
     overlay.querySelector('#cmp-gambar').addEventListener('click', e => {
       if (e.target.closest('[data-act="gbr-toggle"]')) { gambarBuka = !gambarBuka; renderGambar(); }
@@ -296,7 +305,7 @@ export function installSetBanding(S) {
     overlay.querySelector('#cmp-picker-list').addEventListener('click', onPickerClick);
     return overlay;
   }
-  function tutup() { tutupLayarPenuh(); if (overlay) overlay.classList.remove('open'); tutupPicker(); }
+  function tutup() { tutupLayarPenuh(); if (overlay) overlay.classList.remove('open'); tutupPicker(); kembali = null; }
 
   function onSidesClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
@@ -312,10 +321,155 @@ export function installSetBanding(S) {
     render();
   }
   function onBodyClick(e) {
-    const b = e.target.closest('[data-aksi]');
+    const b = e.target.closest('[data-aksi],[data-detail],[data-sama],[data-lengkap],[data-ulang],[data-buka]');
     if (!b || !kom) return;
-    const r = kom.rows[Number(b.dataset.i)];
-    if (r) { r.aksi = b.dataset.aksi; render(); }
+    const d = b.dataset;
+    if (d.detail != null) { bukaTutupDetail(Number(d.detail)); return; }
+    if (d.buka != null) { if (!String(window.getSelection())) bukaTutupDetail(Number(d.buka)); return; } // klik kartu; memblok teks untuk disalin tidak membuka
+    if (d.ulang != null) { muatDetail(Number(d.ulang)); return; }
+    if (d.sama != null) {
+      const st = kom.detail.get(Number(d.sama));
+      if (st) { st.semua = !st.semua; isiPanel(Number(d.sama)); const t = elPanel(Number(d.sama))?.querySelector('[data-sama]'); if (t) t.focus({ preventScroll: true }); }
+      return;
+    }
+    if (d.lengkap != null) { bukaLengkap(Number(d.lengkap)); return; }
+    const r = kom.rows[Number(d.i)];
+    if (!r) return;
+    r.aksi = d.aksi; render();
+    const lagi = overlay.querySelector(`#cmp-body [data-i="${d.i}"][data-aksi="${d.aksi}"]`);
+    if (lagi) lagi.focus({ preventScroll: true });
+  }
+
+  // ── detail per pasangan ───────────────────────────────────────────────────────────────────
+  // Kode item di sisi A dan B untuk satu baris (SET induk bisa ada di B kalau A = Clipboard).
+  // lawan = item sisi seberang yang dipilih sendiri, untuk baris yang tidak punya pasangan ("Hanya di A/B").
+  const kodePasangan = (r, ctx, lawan) => {
+    const setKode = r.status === 'hanya_input' ? lawan : r.setKode;
+    const inKode = r.status === 'hanya_set' ? lawan : r.inKode;
+    return ctx.setDiKiri ? [setKode, inKode] : [inKode, setKode];
+  };
+  const tanpaPasangan = r => r.status === 'hanya_set' || r.status === 'hanya_input';
+
+  // Item di sisi seberang yang bisa dipilih. bebas = juga tidak punya pasangan (grup teratas).
+  function kandidatLawan(r) {
+    if (!tanpaPasangan(r)) return [];
+    const dariDaftar = r.status === 'hanya_input'; // baris sisi daftar -> lawannya item SET, dan sebaliknya
+    const semua = kom.rows
+      .filter(x => x.status !== r.status && x.status !== 'tidak_dikenal')
+      .map(x => ({ kode: dariDaftar ? x.setKode : x.inKode, nama: (dariDaftar ? x.setNama : x.inNama) || '', bebas: tanpaPasangan(x) }))
+      .filter(k => k.kode);
+    return urutKandidat(dariDaftar ? r.inNama : r.setNama, semua);
+  }
+  const elPanel = i => overlay.querySelector(`#cmp-pn-${i}`);
+
+  async function muatProdukDetail(kode) {
+    const m = await S.muatProduk(kode);
+    if (!m.ok) throw new Error(m.status === 'tidak_ditemukan' ? `${kode} tidak ditemukan di katalog` : `${kode}: ${m.detail || 'gagal dimuat'}`);
+    const row = { ...m.produk };
+    if (row.stok_status === undefined || row.stok_pending) {
+      try { await S.enrichResultsWithStok([row]); row.stok_pending = false; } catch (_) { /* stok hanya pelengkap */ }
+    }
+    return row;
+  }
+
+  async function muatDetail(i) {
+    const k = kom;
+    const st = k.detail.get(i);
+    const urutan = st.urutan = (st.urutan || 0) + 1;
+    st.status = 'muat'; isiPanel(i);
+    try {
+      const rows = await Promise.all(kodePasangan(k.rows[i], k.ctx, st.lawan).map(muatProdukDetail));
+      const ex = await Promise.all(rows.map(muatExtra));
+      const firm = r => S.isProdukFirm(r);
+      if (st.urutan !== urutan) return; // pembanding sudah diganti selagi memuat
+      st.rows = rows;
+      st.atr = bandingAtribut(profilProduk(rows[0], ex[0], firm), profilProduk(rows[1], ex[1], firm));
+      st.status = 'ok';
+    } catch (err) { if (st.urutan !== urutan) return; st.status = 'gagal'; st.pesan = err.message; }
+    if (kom === k) isiPanel(i); // sisi sudah diganti / dihitung ulang: hasilnya dibuang
+  }
+
+  // Panel disisipkan / dilepas di barisnya saja, supaya posisi gulir dan fokus tombol tidak hilang.
+  function bukaTutupDetail(i) {
+    let st = kom.detail.get(i);
+    if (!st) { st = { buka: false, semua: false, status: '' }; kom.detail.set(i, st); }
+    st.buka = !st.buka;
+    const tombol = overlay.querySelector(`#cmp-body [data-detail="${i}"]`);
+    const baris = tombol.closest('.cmp-r');
+    tombol.setAttribute('aria-expanded', String(st.buka));
+    tombol.querySelector('i').className = `ti ti-chevron-${st.buka ? 'up' : 'down'}`;
+    if (!st.buka) { const p = elPanel(i); if (p) p.remove(); return; }
+    baris.insertAdjacentHTML('beforeend', panelHtml(i));
+    if (tanpaPasangan(kom.rows[i]) && !st.lawan) { elPanel(i).querySelector('select').focus({ preventScroll: true }); return; }
+    if (st.status !== 'ok' && st.status !== 'muat') muatDetail(i);
+  }
+
+  function onBodyChange(e) {
+    const s = e.target.closest('[data-lawan]');
+    if (!s || !kom) return;
+    const i = Number(s.dataset.lawan), st = kom.detail.get(i);
+    st.lawan = s.value; st.semua = false;
+    if (st.lawan) muatDetail(i);
+    else { st.urutan = (st.urutan || 0) + 1; st.status = ''; isiPanel(i); }
+    elPanel(i).querySelector('select').focus({ preventScroll: true });
+  }
+
+  function isiPanel(i) {
+    const p = overlay && elPanel(i);
+    if (p) p.outerHTML = panelHtml(i);
+  }
+
+  function pemilihLawanHtml(i) {
+    const r = kom.rows[i], st = kom.detail.get(i), h = hurufSisi(kom.ctx);
+    const huruf = r.status === 'hanya_set' ? h.list : h.set;
+    const semua = kandidatLawan(r);
+    const grup = (judul, daftar) => (daftar.length ? `<optgroup label="${esc(judul)}">${daftar.map(k => `<option value="${esc(k.kode)}"${st.lawan === k.kode ? ' selected' : ''}>${esc(k.nama || k.kode)} (${esc(k.kode)})</option>`).join('')}</optgroup>` : '');
+    return `<label class="cmp-pn-pick"><span>Bandingkan dengan item di ${huruf}</span><select data-lawan="${i}"><option value="">Pilih item…</option>${grup(`Hanya di ${huruf}`, semua.filter(k => k.bebas))}${grup('Sudah berpasangan', semua.filter(k => !k.bebas))}</select></label>`;
+  }
+
+  function panelHtml(i) {
+    const st = kom.detail.get(i);
+    const pemilih = tanpaPasangan(kom.rows[i]) ? pemilihLawanHtml(i) : '';
+    const bungkus = isi => `<div class="cmp-pn" id="cmp-pn-${i}" role="region" aria-label="Perbandingan detail item">${pemilih}${isi}</div>`;
+    if (pemilih && !st.lawan) return bungkus('<div class="cmp-pn-msg">Hanya untuk melihat perbedaan. Pilihan Masuk SET baru tidak ikut berubah.</div>');
+    if (st.status === 'gagal') return bungkus(`<div class="cmp-pn-msg">Detail gagal dimuat: ${esc(st.pesan)}. <button type="button" class="sb-link" data-ulang="${i}">Coba lagi</button></div>`);
+    if (st.status !== 'ok') return bungkus('<div class="cmp-pn-msg">Mengambil harga dan stok…</div>');
+    // "Nama" tidak diulang kalau kedua kartu sudah tampil di baris itu; identitas diringkas jadi satu baris redup.
+    const isi = st.atr.rows.filter(r => (pemilih || r.key !== 'nama') && !r.identitas);
+    const beda = isi.filter(r => r.dihitung);
+    const sama = isi.filter(r => !r.dihitung && !((r.a == null || r.a === '') && (r.b == null || r.b === '')));
+    const ident = ['kode', 'akd'].map(k => st.atr.rows.find(r => r.key === k));
+    const sisi = k => esc(ident.map(r => r[k]).filter(Boolean).join(' · ') || '—');
+    const toggle = sama.length ? `<button type="button" class="sb-link" data-sama="${i}" aria-expanded="${st.semua}">${st.semua ? 'Sembunyikan' : 'Tampilkan'} ${sama.length} atribut yang sama</button>` : '';
+    return bungkus(`
+      ${ringkasanHtml(st.atr, { ringkas: true, aksi: `<button type="button" class="sb-link cmp-pn-full" data-lengkap="${i}">Buka perbandingan lengkap</button>` })}
+      ${tabelAtributHtml(st.atr, st.semua ? beda.concat(sama) : beda)}
+      <div class="cmp-grid cmp-row identitas"><div class="cmp-lab">Kode · AKD</div><div class="cmp-val">${sisi('a')}</div><div class="cmp-val">${sisi('b')}</div><div class="cmp-sel"></div></div>
+      ${toggle}`);
+  }
+
+  // Modal satuan yang sama, A dan B terisi pasangan ini. Keputusan di Bandingkan SET disimpan untuk "Kembali".
+  function bukaLengkap(i) {
+    const st = kom.detail.get(i);
+    if (!st || st.status !== 'ok') return;
+    kembali = { A, B, tab, filter, hanyaBeda, kom, atr, i, scroll: overlay.querySelector('#cmp-main').scrollTop };
+    A = { kind: 'produk', row: st.rows[0] }; B = { kind: 'produk', row: st.rows[1] };
+    tab = 'atribut'; hanyaBeda = true;
+    overlay.querySelector('#cmp-main').scrollTop = 0;
+    hitung(); // render pertama menampilkan tombol Kembali
+    overlay.querySelector('#cmp-back').focus({ preventScroll: true });
+  }
+  function kembaliKeSet() {
+    if (!kembali) return;
+    const k = kembali; kembali = null;
+    const id = ++muatId; // batalkan perhitungan perbandingan satuan yang mungkin masih berjalan
+    ({ A, B, tab, filter, hanyaBeda, kom, atr } = k);
+    tutupPicker();
+    muatGambar(id);
+    render();
+    overlay.querySelector('#cmp-main').scrollTop = k.scroll;
+    const t = overlay.querySelector(`#cmp-body [data-detail="${k.i}"]`);
+    if (t) t.focus({ preventScroll: true });
   }
 
   // ── picker sisi ───────────────────────────────────────────────────────────────────────────
@@ -363,48 +517,45 @@ export function installSetBanding(S) {
   }
 
   // ── render ────────────────────────────────────────────────────────────────────────────────
-  const qtyChip = q => (q == null ? '' : `<span class="sb-qty">×${q}</span>`);
-  function sisiHtml(kode, nama, qty, extra) {
-    if (!kode && !nama) return '<span class="sb-none">—</span>';
-    return `<div class="sb-name">${esc(nama || kode)}${qtyChip(qty)}</div><div class="sb-kode">${esc(kode)}</div>${extra || ''}`;
-  }
-
   function sidesHtml() {
+    const mode = modeTersedia(A, B);
     const kartu = (s, k) => {
+      const induk = mode.komposisi && mode.setSisi === k ? '<span class="cmp-induk" title="SET induk. SET aslinya tidak berubah dan tidak ada data yang disimpan. Untuk memakai SET lain sebagai induk, tukar A dan B.">INDUK</span>' : '';
       const isi = !s ? '<span class="sb-none">Belum dipilih</span>'
         : s.kind === 'clipboard' ? `<div class="sb-name">Clipboard</div><div class="sb-kode">${clipKodeList().length} item permintaan</div>`
         : `<div class="sb-name">${esc(s.row.nama_produk || s.row.kode_produk)}</div><div class="sb-kode">${esc(s.row.kode_produk)}${isSetRow(s.row) ? ' · SET' : ''}</div>`;
-      return `<div class="cmp-side"><span class="cmp-side-k">${k.toUpperCase()}</span><div class="cmp-side-isi">${isi}</div><button type="button" class="sb-link" data-act="ganti" data-sisi="${k}">Ganti</button></div>`;
+      return `<div class="cmp-side"><span class="cmp-side-k">${k.toUpperCase()}</span><div class="cmp-side-isi">${isi}</div>${induk}<button type="button" class="sb-link" data-act="ganti" data-sisi="${k}">Ganti</button></div>`;
     };
     return `${kartu(A, 'a')}<button type="button" class="cmp-swap" data-act="tukar" title="Tukar A dan B" aria-label="Tukar A dan B"><i class="ti ti-arrows-exchange"></i></button>${kartu(B, 'b')}`;
   }
 
+  // ── render atribut (dipakai tab Atribut dan panel Detail per pasangan) ─────────────────────
   // Ringkasan sekilas: "bedanya apa" dalam chip (ukuran/ujung dari Nama dan Spesifikasi sudah digabung).
-  function ringkasanHtml() {
-    if (!atr) return '';
-    const ch = atr.ringkasan;
-    const catatan = '<div class="cmp-note">Kode, kode asli, AKD, dan KFA tidak dihitung karena pasti berbeda antar produk.</div>';
-    if (!ch.length) return `<div class="cmp-verdict same"><i class="ti ti-equal"></i><span>Tidak ada perbedaan pada atribut yang dibandingkan</span></div>${catatan}`;
-    const chip = c => `<span class="cmp-chip"><b>${esc(c.label)}</b>${c.a || c.b ? `<span class="cmp-chip-v"><span class="cmp-a">${esc(c.a || '—')}</span><span class="cmp-arr" aria-hidden="true">→</span><span class="cmp-b">${esc(c.b || '—')}</span></span>` : ''}${c.ket ? `<em>${esc(c.ket)}</em>` : ''}</span>`;
-    return `<div class="cmp-verdict"><span class="cmp-verdict-h"><b>${ch.length}</b> perbedaan</span><div class="cmp-chips">${ch.map(chip).join('')}</div></div>${catatan}`;
+  // ringkas = versi panel: harga cukup persentasenya.
+  function ringkasanHtml(hasil, { ringkas = false, aksi = '' } = {}) {
+    if (!hasil) return '';
+    const ch = hasil.ringkasan;
+    const catatan = ringkas ? '' : '<div class="cmp-note">Kode, kode asli, AKD, dan KFA tidak dihitung karena pasti berbeda antar produk.</div>';
+    if (!ch.length) return `<div class="cmp-verdict same"><i class="ti ti-equal"></i><span>Tidak ada perbedaan pada atribut yang dibandingkan</span>${aksi}</div>${catatan}`;
+    const chip = c => {
+      const cukupKet = ringkas && c.label === 'Harga' && c.ket;
+      const nilai = !cukupKet && (c.a || c.b) ? `<span class="cmp-chip-v"><span class="cmp-a">${esc(c.a || '—')}</span><span class="cmp-arr" aria-hidden="true">→</span><span class="cmp-b">${esc(c.b || '—')}</span></span>` : '';
+      return `<span class="cmp-chip"><b>${esc(c.label)}</b>${nilai}${c.ket ? `<em>${esc(c.ket)}</em>` : ''}</span>`;
+    };
+    return `<div class="cmp-verdict"><span class="cmp-verdict-h"><b>${ch.length}</b> perbedaan</span><div class="cmp-chips">${ch.map(chip).join('')}</div>${aksi}</div>${catatan}`;
   }
 
-  function atributHtml() {
-    if (!atr) return '<div class="sb-empty">Membandingkan…</div>';
-    // Urutan: yang beda dulu, lalu yang sama, identitas (kode, AKD, KFA) paling bawah.
-    const bobot = r => (r.dihitung ? 0 : r.identitas ? 2 : 1);
-    const rows = atr.rows.map((r, i) => ({ r, i })).filter(({ r }) => !hanyaBeda || r.dihitung)
-      .sort((x, y) => (bobot(x.r) - bobot(y.r)) || (x.i - y.i)).map(({ r }) => r);
-    if (!rows.length) return `<div class="sb-empty">${atr.jumlahBeda ? '' : 'Tidak ada perbedaan pada atribut yang dibandingkan.'}</div>`;
+  // Grid Atribut | A | B | Selisih untuk baris yang diberikan.
+  function tabelAtributHtml(hasil, rows) {
     const sel = (r, tok, nilai) => {
       if (r.teks && tok && tok.length) return tokensToHtml(tok, esc, 'Beda dari sisi lain');
       if (nilai == null || nilai === '') return '<span class="sb-none">—</span>';
       return r.harga ? `<b>${esc(fmtRp(nilai))}</b>` : esc(nilai);
     };
+    const namaRow = rows.find(x => x.key === 'nama'); // panel Detail tidak menampilkan Nama, jadi tidak dirujuk
     return `<div class="cmp-grid cmp-gh" role="row"><div>Atribut</div><div>A</div><div>B</div><div>Selisih</div></div>`
       + rows.map(r => {
         const sub = (th) => (r.harga && th ? `<div class="sb-kode">Harga ${esc(th)}</div>` : '');
-        const namaRow = atr.rows.find(x => x.key === 'nama');
         const tk0 = teksSelisih(r);
         const tk = (r.key === 'spek' && namaRow && tk0 && tk0 === teksSelisih(namaRow)) ? 'sama seperti Nama' : tk0; // hindari selisih dobel
         const ket = tk ? esc(tk) : (r.info ? `<span class="cmp-info">${esc(r.info)}</span>` : '');
@@ -417,35 +568,72 @@ export function installSetBanding(S) {
       }).join('');
   }
 
+  function atributHtml() {
+    if (!atr) return '<div class="sb-empty">Membandingkan…</div>';
+    // Urutan: yang beda dulu, lalu yang sama, identitas (kode, AKD, KFA) paling bawah.
+    const bobot = r => (r.dihitung ? 0 : r.identitas ? 2 : 1);
+    const rows = atr.rows.map((r, i) => ({ r, i })).filter(({ r }) => !hanyaBeda || r.dihitung)
+      .sort((x, y) => (bobot(x.r) - bobot(y.r)) || (x.i - y.i)).map(({ r }) => r);
+    if (!rows.length) return `<div class="sb-empty">${atr.jumlahBeda ? '' : 'Tidak ada perbedaan pada atribut yang dibandingkan.'}</div>`;
+    return tabelAtributHtml(atr, rows);
+  }
+
+  // ── render komposisi ──────────────────────────────────────────────────────────────────────
+  const potonganHtml = (bagian, pemisah) => bagian.map(p => (p.beda ? `<i>${esc(p.t)}</i>` : esc(p.t))).join(pemisah);
+
+  // Satu kartu item. status: 'pick' (masuk SET baru), 'off' (tidak masuk), '' (netral). pasangan = potongan sorotan.
+  function kartuHtml({ sisi, kode, nama, qty, status, qtyBeda, potNama, potKode, kosong, buka }) {
+    if (!kode && !nama) return `<div class="cmp-it vac" data-sisi="${sisi}">${esc(kosong)}</div>`;
+    const q = qty == null ? '' : `<span class="cmp-q-chip${qtyBeda ? ' d' : ''}">×${qty}</span>`;
+    return `<div class="cmp-it${status ? ' ' + status : ''}${buka == null ? '' : ' klik'}" data-sisi="${sisi}"${buka == null ? '' : ` data-buka="${buka}" title="Klik untuk membandingkan"`}>
+      <div class="cmp-nm">${potNama ? potonganHtml(potNama, ' ') : esc(nama || kode)}${q}</div>
+      <div class="cmp-kd">${potKode ? potonganHtml(potKode, '-') : esc(kode)}</div></div>`;
+  }
+
   function komposisiHtml() {
-    const { rows, ctx } = kom;
+    const { rows, ctx, detail } = kom;
     const PRIORITAS = { substitusi: 0, beda_ukuran: 0, hanya_input: 1, hanya_set: 2, tidak_dikenal: 3, persis: 4 };
     const PERLU = r => r.status !== 'persis';
     const PILIHAN = pilihanKomposisi(ctx);
+    const h = hurufSisi(ctx), clip = ctx.listKind === 'clipboard';
     const tampil = rows.map((r, i) => ({ r, i }))
       .filter(({ r }) => filter === 'semua' || (filter === 'perlu' ? PERLU(r) : !PERLU(r)))
       .sort((a, b) => (PRIORITAS[a.r.status] - PRIORITAS[b.r.status]) || (a.i - b.i));
     if (!tampil.length) return '<div class="sb-empty">Tidak ada item pada tampilan ini.</div>';
-    const labA = ctx.setDiKiri ? ctx.labSet : ctx.labList, labB = ctx.setDiKiri ? ctx.labList : ctx.labSet;
-    const isiList = r => (r.status === 'hanya_set') ? `<span class="sb-none">${ctx.listKind === 'clipboard' ? 'Tidak diminta' : 'Tidak ada di ' + esc(ctx.labList)}</span>` : sisiHtml(r.inKode, r.inNama, r.inQty);
-    const isiSet = r => {
-      if (r.status === 'hanya_input' || r.status === 'tidak_dikenal') return `<span class="sb-none">${ctx.listKind === 'clipboard' ? 'Tidak terdapat di SET' : 'Tidak ada di ' + esc(ctx.labSet)}</span>`;
-      const kurang = r.setQty != null && r.inQty != null && r.setQty < r.inQty ? `<div class="sb-warn">Qty di SET ${r.setQty}, diminta ${r.inQty}</div>` : '';
-      return sisiHtml(r.setKode, r.setNama, r.setQty, kurang);
-    };
-    return `<div class="sb-grid sb-gh" role="row"><div>${ctx.listKind === 'clipboard' && !ctx.setDiKiri ? 'Permintaan RS' : esc(labA)}</div><div>${ctx.listKind === 'clipboard' && ctx.setDiKiri ? 'Permintaan RS' : esc(labB)}</div><div>Pada SET baru</div></div>`
+    const judulSet = `Item di ${h.set} (${clip ? 'SET induk' : 'induk'})`;
+    const judulList = clip ? `Permintaan RS (${h.list})` : `Item di ${h.list}`;
+    const kosongSet = clip ? 'Tidak terdapat di SET' : `Tidak ada di ${h.set}`;
+    const kosongList = clip ? 'Tidak diminta' : `Tidak ada di ${h.list}`;
+    return `<div class="cmp-cols cmp-gh-set" role="row"><div>${esc(ctx.setDiKiri ? judulSet : judulList)}</div><div class="c">Bedanya</div><div>${esc(ctx.setDiKiri ? judulList : judulSet)}</div><div>Masuk SET baru</div></div>`
       + tampil.map(({ r, i }) => {
+        const adaSet = r.status !== 'hanya_input' && r.status !== 'tidak_dikenal';
+        const adaList = r.status !== 'hanya_set';
+        const pasangan = adaSet && adaList && r.setKode && r.inKode && r.setKode !== r.inKode;
+        // status kartu mengikuti keputusan: yang masuk SET baru disorot, yang tidak diredupkan
+        const stSet = r.aksi === 'tetap' ? 'pick' : r.aksi === 'ganti' ? 'off' : 'off buang';
+        const stList = r.status === 'persis' ? '' : (r.aksi === 'ganti' || r.aksi === 'tambah') ? 'pick' : 'off';
+        const qtyBeda = adaSet && adaList && r.setQty != null && r.inQty != null && r.setQty !== r.inQty;
+        let potN = [null, null], potK = [null, null]; // [sisi SET, sisi daftar]
+        if (pasangan) {
+          const n = potongNama(r.setNama || r.setKode, r.inNama || r.inKode), k = potongKode(r.setKode, r.inKode);
+          potN = n; potK = k;
+        }
+        const bisa = pasangan || kandidatLawan(r).length > 0;
+        const kSet = kartuHtml({ buka: bisa ? i : null, sisi: h.set, kode: adaSet ? r.setKode : '', nama: adaSet ? r.setNama : '', qty: r.setQty, status: stSet, qtyBeda, potNama: potN[0], potKode: potK[0], kosong: kosongSet });
+        const kList = kartuHtml({ buka: bisa ? i : null, sisi: h.list, kode: adaList ? r.inKode : '', nama: adaList ? r.inNama : '', qty: r.inQty, status: stList, qtyBeda, potNama: potN[1], potKode: potK[1], kosong: kosongList });
+        const st = detail.get(i), buka = !!(st && st.buka);
+        const chips = chipPasangan(r, ctx).map(c => `<span class="cmp-cp ${c.jenis}">${esc(c.teks)}</span>`).join('');
+        const tombol = bisa ? `<button type="button" class="cmp-dt" data-detail="${i}" aria-expanded="${buka}">${pasangan ? 'Detail' : 'Bandingkan'} <i class="ti ti-chevron-${buka ? 'up' : 'down'}" aria-hidden="true"></i></button>` : '';
         const opsi = PILIHAN[r.status];
-        const sel = (r.status === 'substitusi' || r.status === 'beda_ukuran') && r.selisihMm ? `<span class="sb-sel">selisih ${cm(r.selisihMm)} cm</span>` : '';
-        const kiri = ctx.setDiKiri ? isiSet(r) : isiList(r), kanan = ctx.setDiKiri ? isiList(r) : isiSet(r);
         const ctl = opsi
-          ? `<div class="sb-seg" role="group" aria-label="Pilihan untuk baris ini">${opsi.map(([a, label]) => `<button type="button" data-aksi="${a}" data-i="${i}" aria-pressed="${r.aksi === a}" class="${r.aksi === a ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`
-          : (r.status === 'persis' ? '<span class="sb-ok"><i class="ti ti-check"></i> Digunakan</span>' : '<span class="sb-none">Tidak digunakan</span>');
-        // class sb-l / sb-r tetap berarti sisi-daftar / sisi-SET (dipakai CSS efek keputusan), bukan kiri / kanan.
-        return `<div class="sb-grid sb-row st-${r.status} aksi-${r.aksi}">
-          <div class="sb-c ${ctx.setDiKiri ? 'sb-r' : 'sb-l'}">${kiri}</div>
-          <div class="sb-c ${ctx.setDiKiri ? 'sb-l' : 'sb-r'}">${kanan}</div>
-          <div class="sb-c sb-d"><span class="sb-st">${esc(ketStatus(r.status, ctx))}${sel}</span>${ctl}</div>
+          ? `<div class="cmp-sg" role="group" aria-label="Pilihan untuk baris ini">${opsi.map(([a, label]) => `<button type="button" data-aksi="${a}" data-i="${i}" aria-pressed="${r.aksi === a}" class="${r.aksi === a ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`
+          : (r.status === 'persis' ? '<span class="cmp-ok"><i class="ti ti-check"></i> Digunakan</span>' : '<span class="sb-none">Tidak digunakan</span>');
+        return `<div class="cmp-r st-${r.status}">
+          ${ctx.setDiKiri ? kSet : kList}
+          <div class="cmp-mid">${chips}${tombol}</div>
+          ${ctx.setDiKiri ? kList : kSet}
+          <div class="cmp-ctl">${ctl}</div>
+          ${buka ? panelHtml(i) : ''}
         </div>`;
       }).join('');
   }
@@ -454,7 +642,8 @@ export function installSetBanding(S) {
     if (!overlay) return;
     const mode = modeTersedia(A, B);
     overlay.querySelector('#cmp-sides').innerHTML = sidesHtml();
-    overlay.querySelector('#cmp-title').textContent = 'Bandingkan';
+    overlay.querySelector('#cmp-title').textContent = mode.komposisi ? 'Bandingkan SET' : 'Bandingkan';
+    overlay.querySelector('#cmp-back').hidden = !kembali;
 
     const tabs = [];
     const adaAtr = mode.atribut, adaKom = mode.komposisi;
@@ -479,7 +668,7 @@ export function installSetBanding(S) {
 
     if (tab === 'atribut') {
       salinDraftBtn.hidden = true; draft.innerHTML = '';
-      cover.innerHTML = ringkasanHtml();
+      cover.innerHTML = ringkasanHtml(atr);
       bar.innerHTML = atr ? `<div class="sb-tabs"><button type="button" class="sb-tab${hanyaBeda ? ' on' : ''}" data-beda="1">Hanya yang beda</button><button type="button" class="sb-tab${hanyaBeda ? '' : ' on'}" data-beda="0">Semua atribut</button></div>` : '';
       body.innerHTML = atributHtml();
       return;
@@ -493,32 +682,34 @@ export function installSetBanding(S) {
     const samaN = n('persis'), pengganti = n('substitusi') + n('beda_ukuran'), belum = n('hanya_input') + n('tidak_dikenal');
     const pct = diminta ? Math.round((samaN / diminta) * 100) : 0;
     const clip = ctx.listKind === 'clipboard';
-    cover.innerHTML = `
-      <div class="sb-cover-txt"><b>${samaN}</b> dari ${diminta} item ${clip ? 'permintaan' : 'di ' + esc(ctx.labList)} sesuai dengan isi ${clip ? 'SET' : esc(ctx.labSet)}
-        <span class="sb-cover-det">${pengganti ? ` · ${pengganti} dapat disubstitusi` : ''}${belum ? ` · ${belum} ${clip ? 'tidak terdapat di SET' : 'tidak ada di ' + esc(ctx.labSet)}` : ''}</span></div>
-      <div class="sb-meter" role="img" aria-label="${pct} persen item sesuai"><span style="width:${pct}%"></span></div>
-      <div class="sb-how">SET induk: <b>${esc(ctx.namaSet)}</b>. SET induk dan sisi lain tidak berubah, tidak ada data yang disimpan.${clip ? '' : ' Untuk menjadikan SET lainnya sebagai induk, tukar A dan B.'}</div>`;
+    const h = hurufSisi(ctx);
+    const lebar = k => (rows.length ? (k / rows.length) * 100 : 0).toFixed(2);
+    const det = [pengganti && `${pengganti} dapat disubstitusi`, belum && `${belum} ${clip ? 'tidak terdapat di SET' : 'tidak ada di ' + h.set}`].filter(Boolean).join(' · ');
+    cover.innerHTML = `<div class="cmp-sum">
+      <span><b>${samaN}</b> dari ${diminta} item ${clip ? 'permintaan' : 'di ' + h.list} sesuai dengan ${h.set}</span>
+      <div class="cmp-meter" role="img" aria-label="${pct} persen item sesuai"><span class="ok" style="width:${lebar(samaN)}%"></span><span class="sub" style="width:${lebar(pengganti)}%"></span><span class="lain" style="width:${lebar(rows.length - samaN - pengganti)}%"></span></div>
+      <span class="cmp-sum-det">${det}</span></div>`;
 
     const perlu = rows.filter(r => r.status !== 'persis').length;
     if (filter === 'perlu' && !perlu) filter = 'semua';
     const ft = (k, label, c) => `<button type="button" class="sb-tab${filter === k ? ' on' : ''}" data-fk="${k}">${label} <span>${c}</span></button>`;
     const bulk = [];
-    if (n('hanya_input')) bulk.push(`<button type="button" class="sb-link" data-bulk="hanya_input:tambah">Tambahkan semua item yang ${clip ? 'tidak terdapat di SET' : 'hanya ada di ' + esc(ctx.labList)}</button>`);
-    if (pengganti) bulk.push(`<button type="button" class="sb-link" data-bulk="sub:ganti">Gunakan semua item ${clip ? 'permintaan' : 'pembanding'}</button>`);
-    bar.innerHTML = `<div class="sb-tabs" role="tablist" aria-label="Tampilkan" id="cmp-ftabs">${ft('perlu', 'Perlu ditinjau', perlu)}${ft('semua', 'Semua', rows.length)}${ft('sama', 'Sesuai', samaN)}</div><div class="sb-bulk">${bulk.join('')}</div>`;
+    if (n('hanya_input')) bulk.push(`<button type="button" class="sb-link" data-bulk="hanya_input:tambah">Tambahkan semua item yang ${clip ? 'tidak terdapat di SET' : 'hanya ada di ' + h.list}</button>`);
+    if (pengganti) bulk.push(`<button type="button" class="sb-link" data-bulk="sub:ganti">Pakai semua item ${clip ? 'permintaan' : h.list}</button>`);
+    bar.innerHTML = `<div class="sb-tabs cmp-pills" role="tablist" aria-label="Tampilkan" id="cmp-ftabs">${ft('perlu', 'Perlu ditinjau', perlu)}${ft('semua', 'Semua', rows.length)}${ft('sama', 'Sesuai', samaN)}</div><div class="sb-bulk">${bulk.join('')}</div>`;
     bar.querySelectorAll('[data-fk]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.fk; render(); }));
     body.innerHTML = komposisiHtml();
 
     const d = ringkasDraft(rows), items = hitungDraft(rows);
     const bagian = [d.ganti && `${d.ganti} diganti`, d.tambah && `${d.tambah} ditambahkan`, d.buang && `${d.buang} dihapus`].filter(Boolean);
-    draft.innerHTML = `<b>SET baru: ${items.length} item</b><span>${bagian.length ? bagian.join(' · ') : 'identik dengan ' + esc(ctx.labSet)}</span>`;
+    draft.innerHTML = `<b>SET baru: ${items.length} item</b><span>${bagian.length ? bagian.join(' · ') : 'identik dengan ' + h.set}</span>`;
     salinDraftBtn.hidden = false;
   }
 
   // ── buka modal ────────────────────────────────────────────────────────────────────────────
   async function buka(a, b) {
     ensureOverlay();
-    A = a; B = b; filter = 'perlu'; hanyaBeda = true;
+    A = a; B = b; filter = 'perlu'; hanyaBeda = true; kembali = null;
     const mode = modeTersedia(A, B);
     tab = mode.komposisi ? 'komposisi' : 'atribut';
     overlay.classList.add('open');
