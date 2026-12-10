@@ -1466,3 +1466,24 @@ html[data-theme="dark"] .set-detail-head[data-brand="adler"]{--lb:#ff6259;--lb-s
 html[data-theme="dark"] .set-detail-head[data-brand="picma"]{--lb:#8fa3ee;--lb-soft:rgba(143,163,238,.14)}
 .set-detail-head[data-brand]{box-shadow:inset 0 3px 0 var(--lb);background:var(--lb-soft)}
 .set-detail-head .pm-logo:not([hidden]){display:flex}
+
+/* ── Salin satu-satu (2026-12-10): tombol salin di label field, nilai read-only, header, tabel harga ──
+   Dipakai untuk isian upload eKat: tiap isian disalin sendiri-sendiri. Handler: salinKlik() di index.js. */
+.prod-modal .f-lb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.prod-modal .f-lb label{margin:0}
+.salin-btn{flex:none;display:inline-grid;place-items:center;width:32px;height:30px;padding:0;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--text-muted);font-size:15px;line-height:1;cursor:pointer}
+.salin-btn:hover{color:var(--accent-text);border-color:var(--border)}
+.salin-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.salin-btn.is-ok,.salin-btn.is-ok:hover{color:var(--success-text);border-color:var(--success-border)}
+.prod-modal .f-lb .salin-btn{margin:-5px -6px -5px 0}
+.salin-btn-sm{width:26px;height:24px;font-size:13px}
+/* Nilai read-only (Legalitas AKD, KFA): seluruh nilai bisa diklik; tombolnya sungguhan, area klik diperluas lewat ::after. */
+.prod-modal .ro-grid dd.salin-dd{position:relative;display:flex;align-items:center;gap:8px;margin:-3px -6px;padding:3px 6px;border-radius:6px}
+.prod-modal .ro-grid dd.salin-dd output{flex:1;min-width:0}
+.salin-dd .salin-btn::after{content:'';position:absolute;inset:0;cursor:pointer}
+.salin-dd:hover{outline:1px dashed var(--border)}
+.salin-dd:has(output:empty) .salin-btn{display:none}
+.prod-page-meta .pm-masa,.prod-page-meta .pm-akd{font-family:inherit}
+.prod-page-meta .pm-kode.is-ok{color:var(--success-text)}
+.harga-salin{display:inline-flex;align-items:center;gap:4px;margin-right:12px;white-space:nowrap}
+@media (pointer:coarse){.salin-btn,.salin-btn-sm{width:44px;height:44px}.prod-modal .f-lb .salin-btn{margin:-8px -10px -8px 0}}

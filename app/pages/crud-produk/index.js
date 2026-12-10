@@ -48,6 +48,7 @@ import { installKfa } from './kfa.js';
 import { installBulk } from './bulk.js';
 import { installOrphan } from './orphan.js';
 import { createCopyKit } from './copy.js';
+import { teksSumber, bisaDisalin, angkaPolos, pesanTersalin } from './salin.js';
 import { createAtributUi } from './atribut-ui.js';
 import { muatManual, resetManual } from './atribut.js';
 import { createTableColumns, TABLE_COLS } from './kolom-tabel.js';
@@ -2747,7 +2748,14 @@ function renderProdukPageHead(){
   const tipe = baris ? (baris.tipe || '') : val('f_tipe');
   const brand = baris ? (baris.brand || '') : val('f_brand');
   const verified = !!produkVerifiedIdSet && produkVerifiedIdSet.has(currentProdukId);
-  const seal = modalState === 'loading' ? '' : document.getElementById('akdSealHolder').innerHTML; // holder masih berisi produk sebelumnya selagi memuat
+  const sealHolder = document.getElementById('akdSealHolder');
+  const sealIsi = modalState === 'loading' ? '' : sealHolder.innerHTML; // holder masih berisi produk sebelumnya selagi memuat
+  const sealAkd = modalState === 'loading' ? null : sealHolder.querySelector('.seal-akd');
+  const noAkdSeal = sealAkd && sealAkd.firstChild ? sealAkd.firstChild.textContent.trim() : '';
+  // 2026-12-10: nomor AKD di header bisa diklik untuk salin (sama seperti kode produk), buat isian upload eKat.
+  const seal = noAkdSeal
+    ? '<button type="button" class="pm-kode pm-akd" data-salin="' + escapeHtml(noAkdSeal) + '" data-salin-label="No. AKD" aria-label="Salin No. AKD ' + escapeHtml(noAkdSeal) + '">' + sealIsi + '<i class="ti ti-copy" aria-hidden="true"></i></button>'
+    : sealIsi;
   modalTitle.textContent = memuat ? 'Memuat produk…' : (nama || kode || 'Produk');
   // Warna brand hanya untuk yang sudah punya tema (ROBUST, ADLER); brand lain netral, tanpa logo.
   const brandKey = kunciBrand(brand);
@@ -2771,7 +2779,8 @@ function renderProdukPageHead(){
   if (seal) bagian.push(seal);
   if (!baris && modalState !== 'loading') {
     const masa = masaBerlakuInfo(val('f_masa_berlaku'));
-    if (masa.label) bagian.push('<span class="pm-masa is-' + masa.tone + '">Berlaku s/d ' + escapeHtml(masa.label) + (masa.hint ? ' · ' + escapeHtml(masa.hint) : '') + '</span>');
+    // Yang disalin = nilai tersimpan (YYYY-MM-DD), bukan label tampilan "09 Sep 2029".
+    if (masa.label) bagian.push('<button type="button" class="pm-kode pm-masa is-' + masa.tone + '" data-salin="' + escapeHtml(val('f_masa_berlaku')) + '" data-salin-label="Masa berlaku" aria-label="Salin masa berlaku ' + escapeHtml(masa.label) + '">Berlaku s/d ' + escapeHtml(masa.label) + (masa.hint ? ' · ' + escapeHtml(masa.hint) : '') + '<i class="ti ti-copy" aria-hidden="true"></i></button>');
   }
   if (verified) bagian.push('<span><i class="ti ti-rosette-discount-check-filled vbadge" aria-hidden="true"></i>Verified</span>');
   metaEl.innerHTML = bagian.join('');
@@ -2789,11 +2798,37 @@ async function salinTeks(teks){
     return ok;
   } catch (e) { return false; }
 }
-document.getElementById('prodPageMeta').addEventListener('click', async (e) => {
-  const btn = e.target.closest('[data-salin]');
+// 2026-12-10: satu handler untuk SEMUA tombol salin di kartu detail produk (header, label field, nilai read-only, tabel harga).
+//   [data-salin]       = nilai tetap yang disalin.
+//   [data-salin-from]  = id elemen sumber; nilainya dibaca saat klik (yang tampil / baru diketik).
+//   [data-salin-label] = nama field untuk toast ("Nama produk disalin"). Tanpa label = pesan kode lama.
+// Kartu dipindah antar host (modal / halaman / embed), jadi listener dipasang di kartunya, bukan di host.
+const SALIN_IKON_MS = 1400;
+function tandaiTersalin(btn){
+  const ic = btn.querySelector('.ti');
+  clearTimeout(btn._salinT);
+  btn.classList.add('is-ok');
+  if (ic) { ic.classList.remove('ti-copy'); ic.classList.add('ti-check'); }
+  btn._salinT = setTimeout(() => {
+    btn.classList.remove('is-ok');
+    if (ic) { ic.classList.remove('ti-check'); ic.classList.add('ti-copy'); }
+  }, SALIN_IKON_MS);
+}
+async function salinKlik(e){
+  const btn = e.target.closest('[data-salin], [data-salin-from]');
   if (!btn) return;
-  showToast((await salinTeks(btn.dataset.salin)) ? 'Kode ' + btn.dataset.salin + ' disalin' : 'Gagal menyalin kode', false);
-});
+  const label = btn.dataset.salinLabel || '';
+  const teks = btn.dataset.salinFrom ? teksSumber(document.getElementById(btn.dataset.salinFrom)) : (btn.dataset.salin || '');
+  if (!bisaDisalin(teks)) { showToast((label || 'Kolom ini') + ' masih kosong', 'warning', { detail: 'Tidak ada yang disalin.' }); return; }
+  if (await salinTeks(teks)) {
+    tandaiTersalin(btn);
+    const p = pesanTersalin(label, teks);
+    showToast(p.judul, false, p.detail ? { detail: p.detail } : undefined);
+  } else {
+    showToast(label ? 'Gagal menyalin ' + label : 'Gagal menyalin kode', true);
+  }
+}
+modalCard.addEventListener('click', salinKlik);
 let identitasItem = null; // { id, n }: jumlah item set untuk kartu identitas (hanya tipe SET)
 // Segel AKD diisi ulang oleh alur AKD (hubungkan / lepas): header ikut.
 new MutationObserver(renderProdukPageHead).observe(document.getElementById('akdSealHolder'), { childList: true, subtree: true });
@@ -3646,19 +3681,25 @@ function renderHargaGroupInto(tbody, rows, onAfterDelete){
   });
   const tahunList = [...byTahun.keys()].sort((a, b) => b - a);
   tbody.innerHTML = '';
+  // Tabel harga set ada di luar kartu produk, jadi pasang handler salin sendiri (sekali per tbody).
+  if (!modalCard.contains(tbody) && !tbody.dataset.salinBound) { tbody.dataset.salinBound = '1'; tbody.addEventListener('click', salinKlik); }
   tahunList.forEach(tahun => {
     const group = byTahun.get(tahun);
     const ekat = group.EKATALOG;
+    const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
+    // 2026-12-10: tombol salin angka polos (tanpa titik) per harga, buat isian upload eKat. Hapus diikat lewat .perm-hapus,
+    // bukan "tombol pertama di baris", karena sekarang ada tombol salin sebelum tombol hapus.
+    const salinHarga = (n, label) => `<button type="button" class="salin-btn salin-btn-sm" data-salin="${angkaPolos(n)}" data-salin-label="${escapeHtml(label)}" aria-label="Salin ${escapeHtml(label)}" title="Salin angka polos, tanpa titik"><i class="ti ti-copy" aria-hidden="true"></i></button>`;
     const turunan = ['SWASTA', 'UPLOAD'].filter(j => group[j])
-      .map(j => `${j} Rp ${Number(group[j].harga).toLocaleString('id-ID')}`).join(' · ');
+      .map(j => `<span class="harga-salin">${j} ${rp(group[j].harga)}${salinHarga(group[j].harga, 'Harga ' + j + ' ' + tahun)}</span>`).join('');
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${tahun}</td>
-      <td>${ekat ? 'Rp ' + Number(ekat.harga).toLocaleString('id-ID') : '<span style="color:var(--text-muted);">— belum ada</span>'}</td>
+      <td>${ekat ? `<span class="harga-salin">${rp(ekat.harga)}${salinHarga(ekat.harga, 'Harga EKATALOG ' + tahun)}</span>` : '<span style="color:var(--text-muted);">— belum ada</span>'}</td>
       <td style="color:var(--text-muted);font-size:12px;">${turunan || '—'}</td>
       <td>${ekat ? `<button class="btn btn-danger-ghost btn-sm perm-hapus" title="Hapus EKATALOG, SWASTA & UPLOAD tahun ${tahun}"><i class="ti ti-trash"></i></button>` : ''}</td>
     `;
-    const delBtn = tr.querySelector('button');
+    const delBtn = tr.querySelector('.perm-hapus');
     if (delBtn) delBtn.addEventListener('click', async () => {
       if (!guardHapus()) return;
       if (!await crudConfirm(`Hapus harga tahun ${tahun} (EKATALOG, SWASTA & UPLOAD sekaligus)?`, { danger: true, okLabel: 'Ya, Hapus' })) return;
