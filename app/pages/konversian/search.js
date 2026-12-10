@@ -764,7 +764,7 @@ function renderResults(data) {
         <span class="mi mi-kode"${kode ? ` data-copy="${kode}" data-copy-label="Kode"` : ''} title="Kode produk — klik untuk salin"><span>${kode||'—'}</span></span>
         ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc}</span></span>`:''}
         ${adaKodeAsli?`<span class="mi mi-asli" data-copy="${kodeAsli}" data-copy-label="Kode asli" title="Kode asli — klik untuk salin"><b class="mi-lab">ASLI</b><span>${kodeAsli}</span></span>`:''}
-        ${isSet ? `<button type="button" class="btn-banding" data-kode="${kode}" title="Bandingkan isi SET dengan permintaan di Clipboard" aria-label="Bandingkan SET dengan permintaan di Clipboard"><i class="ti ti-columns-2"></i><span>Bandingkan</span></button>` : ''}
+        <button type="button" class="btn-banding${S.cmpPin === kode ? ' is-pin' : ''}" data-kode="${kode}" aria-pressed="${S.cmpPin === kode}" title="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B' : 'Bandingkan'}" aria-label="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B untuk dibandingkan' : 'Bandingkan produk'}"><i class="ti ti-columns-2"></i></button>
       </div>
       <div class="rcard-sub-wrap">${subHtml}</div>
       <div class="rcard-tools">
@@ -792,7 +792,7 @@ function renderResults(data) {
     });
   });
   S.resultsEl.querySelectorAll('.btn-banding').forEach(btn => {
-    btn.addEventListener('click', (e) => { e.stopPropagation(); S.bukaBandingSet(btn.dataset.kode); });
+    btn.addEventListener('click', (e) => { e.stopPropagation(); S.klikBanding(btn.dataset.kode); });
   });
   S.resultsEl.querySelectorAll('.btn-lampiran').forEach(btn => {
     btn.addEventListener('click', (e) => {
