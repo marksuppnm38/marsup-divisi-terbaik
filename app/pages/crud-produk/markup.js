@@ -719,7 +719,7 @@ export const CRUD_PRODUK_MARKUP = `
             <h4>Identitas produk</h4><span class="save-mark save-mark-manual" title="Tertulis ke database setelah klik Simpan"><i class="ti ti-device-floppy" aria-hidden="true"></i>Perlu Simpan</span>
           </div>
           <div class="grid2">
-            <div class="f"><label for="f_kode_produk">Kode produk *</label><input type="text" id="f_kode_produk" autocomplete="off" spellcheck="false"/></div>
+            <div class="f"><div class="f-lb"><label for="f_kode_produk">Kode produk *</label><button type="button" class="salin-btn" data-salin-from="f_kode_produk" data-salin-label="Kode produk" aria-label="Salin Kode produk" title="Salin Kode produk"><i class="ti ti-copy" aria-hidden="true"></i></button></div><input type="text" id="f_kode_produk" autocomplete="off" spellcheck="false"/></div>
             <div class="f"><label for="f_tipe">Tipe *</label>
               <select id="f_tipe" class="f-select">
                 <option value="">Pilih tipe</option>
@@ -732,8 +732,8 @@ export const CRUD_PRODUK_MARKUP = `
               <i class="ti ti-lock" aria-hidden="true"></i>
               <span>Kode dan tipe dikunci karena dipakai sistem lain. Salah input? Hapus produk ini, lalu buat ulang.</span>
             </div>
-            <div class="f full"><label for="f_nama_produk">Nama produk</label><input type="text" id="f_nama_produk"/></div>
-            <div class="f"><label for="f_brand">Brand</label>
+            <div class="f full"><div class="f-lb"><label for="f_nama_produk">Nama produk</label><button type="button" class="salin-btn" data-salin-from="f_nama_produk" data-salin-label="Nama produk" aria-label="Salin Nama produk" title="Salin Nama produk"><i class="ti ti-copy" aria-hidden="true"></i></button></div><input type="text" id="f_nama_produk"/></div>
+            <div class="f"><div class="f-lb"><label for="f_brand">Brand</label><button type="button" class="salin-btn" data-salin-from="f_brand" data-salin-label="Brand" aria-label="Salin Brand" title="Salin Brand"><i class="ti ti-copy" aria-hidden="true"></i></button></div>
               <select id="f_brand" class="f-select"><option value="">Tanpa brand</option></select>
               <div class="brand-hint" id="brandHint" role="status" hidden>
                 <span id="brandHintText"></span>
@@ -783,7 +783,7 @@ export const CRUD_PRODUK_MARKUP = `
             <span class="fs-note">Data vendor, dicari lewat kode asli</span>
           </div>
           <div class="f">
-            <label for="f_kode_asli">Kode asli</label>
+            <div class="f-lb"><label for="f_kode_asli">Kode asli</label><button type="button" class="salin-btn" data-salin-from="f_kode_asli" data-salin-label="Kode asli" aria-label="Salin Kode asli" title="Salin Kode asli"><i class="ti ti-copy" aria-hidden="true"></i></button></div>
             <div class="f-row">
               <input type="text" id="f_kode_asli" placeholder="mis. 35-133-06-07" autocomplete="off" spellcheck="false"/>
               <button class="btn btn-ghost btn-sm" id="cekMasterBtn" type="button"><i class="ti ti-search"></i> Cek</button>
@@ -792,8 +792,8 @@ export const CRUD_PRODUK_MARKUP = `
           </div>
           <div id="masterFields" style="display:none;">
             <div class="grid2 grid-master">
-              <div class="f"><label for="m_deskripsi_vendor">Deskripsi vendor</label><input type="text" id="m_deskripsi_vendor"/></div>
-              <div class="f"><label for="m_family">Family</label><input type="text" id="m_family"/></div>
+              <div class="f"><div class="f-lb"><label for="m_deskripsi_vendor">Deskripsi vendor</label><button type="button" class="salin-btn" data-salin-from="m_deskripsi_vendor" data-salin-label="Deskripsi vendor" aria-label="Salin Deskripsi vendor" title="Salin Deskripsi vendor"><i class="ti ti-copy" aria-hidden="true"></i></button></div><input type="text" id="m_deskripsi_vendor"/></div>
+              <div class="f"><div class="f-lb"><label for="m_family">Family</label><button type="button" class="salin-btn" data-salin-from="m_family" data-salin-label="Family" aria-label="Salin Family" title="Salin Family"><i class="ti ti-copy" aria-hidden="true"></i></button></div><input type="text" id="m_family"/></div>
             </div>
           </div>
         </section>
@@ -801,8 +801,8 @@ export const CRUD_PRODUK_MARKUP = `
         <section class="fs">
           <div class="fs-head"><h4>Fisik &amp; spesifikasi</h4><span class="save-mark save-mark-manual" title="Tertulis ke database setelah klik Simpan"><i class="ti ti-device-floppy" aria-hidden="true"></i>Perlu Simpan</span></div>
           <div class="grid2 grid-fisik">
-            <div class="f"><label for="f_berat_gram">Berat (gram)</label><input type="number" step="any" id="f_berat_gram" inputmode="decimal"/></div>
-            <div class="f full"><label for="f_spesifikasi">Spesifikasi</label><textarea id="f_spesifikasi"></textarea></div>
+            <div class="f"><div class="f-lb"><label for="f_berat_gram">Berat (gram)</label><button type="button" class="salin-btn" data-salin-from="f_berat_gram" data-salin-label="Berat" aria-label="Salin Berat" title="Salin Berat"><i class="ti ti-copy" aria-hidden="true"></i></button></div><input type="number" step="any" id="f_berat_gram" inputmode="decimal"/></div>
+            <div class="f full"><div class="f-lb"><label for="f_spesifikasi">Spesifikasi</label><button type="button" class="salin-btn" data-salin-from="f_spesifikasi" data-salin-label="Spesifikasi" aria-label="Salin Spesifikasi" title="Salin Spesifikasi"><i class="ti ti-copy" aria-hidden="true"></i></button></div><textarea id="f_spesifikasi"></textarea></div>
           </div>
         </section>
 
@@ -860,9 +860,9 @@ export const CRUD_PRODUK_MARKUP = `
             <button class="btn btn-ghost btn-sm fs-action" id="toggleAkdBoxBtn" type="button"><i class="ti ti-link"></i> Kelola AKD</button>
           </div>
           <dl class="ro-grid">
-            <div><dt>No. AKD</dt><dd><output id="f_no_akd"></output></dd></div>
-            <div><dt>Masa berlaku</dt><dd><output id="f_masa_berlaku"></output></dd></div>
-            <div><dt>Golongan</dt><dd><output id="f_golongan"></output></dd></div>
+            <div><dt>No. AKD</dt><dd class="salin-dd"><output id="f_no_akd"></output><button type="button" class="salin-btn" data-salin-from="f_no_akd" data-salin-label="No. AKD" aria-label="Salin No. AKD" title="Salin No. AKD"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
+            <div><dt>Masa berlaku</dt><dd class="salin-dd"><output id="f_masa_berlaku"></output><button type="button" class="salin-btn" data-salin-from="f_masa_berlaku" data-salin-label="Masa berlaku" aria-label="Salin Masa berlaku" title="Salin Masa berlaku"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
+            <div><dt>Golongan</dt><dd class="salin-dd"><output id="f_golongan"></output><button type="button" class="salin-btn" data-salin-from="f_golongan" data-salin-label="Golongan" aria-label="Salin Golongan" title="Salin Golongan"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
           </dl>
           <div class="akd-box" id="akdBox" style="display:none;">
             <div class="akd-current" id="akdCurrentList"></div>
@@ -880,9 +880,9 @@ export const CRUD_PRODUK_MARKUP = `
             <a href="javascript:void(0)" class="fs-link" id="jumpToKfaLink">Kelola di KFA</a>
           </div>
           <dl class="ro-grid">
-            <div><dt>Kode KFA</dt><dd><output id="f_kode_kfa"></output></dd></div>
-            <div><dt>Kode cangkang</dt><dd><output id="f_kode_cangkang"></output></dd></div>
-            <div><dt>Nama cangkang</dt><dd><output id="f_nama_cangkang"></output></dd></div>
+            <div><dt>Kode KFA</dt><dd class="salin-dd"><output id="f_kode_kfa"></output><button type="button" class="salin-btn" data-salin-from="f_kode_kfa" data-salin-label="Kode KFA" aria-label="Salin Kode KFA" title="Salin Kode KFA"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
+            <div><dt>Kode cangkang</dt><dd class="salin-dd"><output id="f_kode_cangkang"></output><button type="button" class="salin-btn" data-salin-from="f_kode_cangkang" data-salin-label="Kode cangkang" aria-label="Salin Kode cangkang" title="Salin Kode cangkang"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
+            <div><dt>Nama cangkang</dt><dd class="salin-dd"><output id="f_nama_cangkang"></output><button type="button" class="salin-btn" data-salin-from="f_nama_cangkang" data-salin-label="Nama cangkang" aria-label="Salin Nama cangkang" title="Salin Nama cangkang"><i class="ti ti-copy" aria-hidden="true"></i></button></dd></div>
           </dl>
         </section>
       </div>
