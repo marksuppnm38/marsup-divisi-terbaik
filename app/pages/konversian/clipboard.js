@@ -5,6 +5,7 @@
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
 import { bandingkanLinkMaster } from './link-master.js';
+import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 
 export function installClipboard(S) {
 // ══════════════════════════════════════════
@@ -2450,11 +2451,15 @@ async function runExportExcel() {
         // sheet ini walau modeSwastaOutput true, jadinya kolom kosong
         // nganggur — sekarang headernya dibikin dinamis kayak sumHeaders,
         // dan index kolom Gambar ikut geser (8 kalau gak ada Link, 9 kalau ada).
-        const colGambar = S.modeSwastaOutput ? 8 : 9;
-        const colLink = S.modeSwastaOutput ? null : 8;
-        const kbHeaders = S.modeSwastaOutput
-          ? ['No.','Item Diminta','Qty Diminta','Kode Produk','Deskripsi','Harga','Total','Gambar']
-          : ['No.','Item Diminta','Qty Diminta','Kode Produk','Deskripsi','Harga','Total','Link','Gambar'];
+        //
+        // 2026-12-10: kolom "Pagu" (pagu_satuan per item, basis sama dengan kolom Harga) disisipkan
+        // setelah Qty Diminta HANYA kalau minimal satu item di sheet ini punya pagu. Kalau tidak ada
+        // pagu sama sekali, susunan kolom persis seperti sebelumnya. Susunan/indeks kolom dihitung di
+        // kebutuhan-kolom.js (kolomKebutuhan) — jangan hardcode nomor kolom lagi di sini.
+        const K = kolomKebutuhan({ swasta: !!S.modeSwastaOutput, adaPagu: adaPaguItem(items) });
+        const colGambar = K.gambar;
+        const colLink = K.link;
+        const kbHeaders = K.headers;
         const kbHdrRow = wsKb.getRow(1);
         kbHeaders.forEach((h,i) => {
           const cell = kbHdrRow.getCell(i+1);
@@ -2465,9 +2470,7 @@ async function runExportExcel() {
           cell.border = GRID_BORDER;
         });
         kbHdrRow.height = 22;
-        wsKb.columns = S.modeSwastaOutput
-          ? [{width:5},{width:36},{width:12},{width:22},{width:36},{width:16},{width:16},{width:14}]
-          : [{width:5},{width:36},{width:12},{width:22},{width:36},{width:16},{width:16},{width:16},{width:14}];
+        wsKb.columns = K.widths.map(width => ({ width }));
 
         let kbRow = 2;
         let kbGrandTotal = 0;
@@ -2497,13 +2500,17 @@ async function runExportExcel() {
             const missLabel = item.status === 'TIDAK_TERPENUHI' ? 'Tidak tersedia'
               : item.status === 'TERPENUHI' ? 'Produk belum ada di daftar'
               : 'Belum dicek';
-            row.getCell(5).value = missLabel;
+            row.getCell(K.deskripsi).value = missLabel;
+            if (K.pagu) {
+              const pg = nilaiPagu(item);
+              if (pg != null) { row.getCell(K.pagu).value = pg; row.getCell(K.pagu).numFmt = '#,##0'; }
+            }
             for (let c = 1; c <= colGambar; c++) {
               row.getCell(c).border = GRID_BORDER;
-              row.getCell(c).alignment = {vertical:'middle', horizontal:'center', wrapText: c===2||c===5};
+              row.getCell(c).alignment = {vertical:'middle', horizontal:'center', wrapText: c===2||c===K.deskripsi};
               row.getCell(c).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFFEE2E2'}};
             }
-            row.getCell(5).font = {italic:true, bold:true, color:{argb:'FFB91C1C'}};
+            row.getCell(K.deskripsi).font = {italic:true, bold:true, color:{argb:'FFB91C1C'}};
             kbRow++;
           } else {
             matchedList.forEach((m, mIdx) => {
@@ -2513,6 +2520,10 @@ async function runExportExcel() {
                 row.getCell(1).value = idx + 1;
                 row.getCell(2).value = item.raw_text;
                 row.getCell(3).value = item.qty_diminta || '';
+                if (K.pagu) {
+                  const pg = nilaiPagu(item);
+                  if (pg != null) { row.getCell(K.pagu).value = pg; row.getCell(K.pagu).numFmt = '#,##0'; }
+                }
               }
               const link = (item.matched_items || []).find(l => l.kode_produk === m.kode_produk);
               const hargaSatuan = S.modeSwastaOutput ? (m.harga_swasta || 0) : (m.harga_ekat || 0);
@@ -2520,10 +2531,10 @@ async function runExportExcel() {
               const totalBaris = hargaSatuan * qty;
               itemTotal += totalBaris;
 
-              row.getCell(4).value = m.kode_produk;
-              row.getCell(5).value = m.nama_produk;
-              row.getCell(6).value = hargaSatuan;
-              row.getCell(7).value = totalBaris;
+              row.getCell(K.kode).value = m.kode_produk;
+              row.getCell(K.deskripsi).value = m.nama_produk;
+              row.getCell(K.harga).value = hargaSatuan;
+              row.getCell(K.total).value = totalBaris;
               const mLinkBersih = S.cleanLinkV6(m.link_v6);
               if (colLink && mLinkBersih) {
                 row.getCell(colLink).value = {text: S.linkLabelOutput(m.kode_produk), hyperlink: mLinkBersih};
@@ -2533,7 +2544,7 @@ async function runExportExcel() {
 
               for (let c = 1; c <= colGambar; c++) {
                 row.getCell(c).border = GRID_BORDER;
-                row.getCell(c).alignment = {vertical:'middle', horizontal:'center', wrapText: c===2||c===5};
+                row.getCell(c).alignment = {vertical:'middle', horizontal:'center', wrapText: c===2||c===K.deskripsi};
                 if (idx % 2 === 0) row.getCell(c).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFF5F6F8'}};
               }
               kbRow++;
@@ -2542,7 +2553,7 @@ async function runExportExcel() {
 
             if (rowCount > 1) {
               const endRow = kbRow - 1;
-              [1,2,3].forEach(c => {
+              K.merged.forEach(c => {
                 wsKb.mergeCells(startRow, c, endRow, c);
                 wsKb.getCell(startRow, c).alignment = {vertical:'middle', horizontal:'center', wrapText: c===2};
                 wsKb.getCell(startRow, c).border = GRID_BORDER;
@@ -2552,11 +2563,11 @@ async function runExportExcel() {
         });
 
         const kbTotRow = wsKb.getRow(kbRow);
-        kbTotRow.getCell(5).value = 'TOTAL TERPENUHI';
-        kbTotRow.getCell(5).font = {bold:true};
-        kbTotRow.getCell(7).value = kbGrandTotal;
-        kbTotRow.getCell(7).font = {bold:true};
-        kbTotRow.getCell(7).numFmt = '#,##0';
+        kbTotRow.getCell(K.deskripsi).value = 'TOTAL TERPENUHI';
+        kbTotRow.getCell(K.deskripsi).font = {bold:true};
+        kbTotRow.getCell(K.total).value = kbGrandTotal;
+        kbTotRow.getCell(K.total).font = {bold:true};
+        kbTotRow.getCell(K.total).numFmt = '#,##0';
         for (let c = 1; c <= colGambar; c++) kbTotRow.getCell(c).border = GRID_BORDER;
         kbRow++;
 
@@ -2573,8 +2584,8 @@ async function runExportExcel() {
         kbRekapRow.getCell(2).font = {italic:true, color:{argb:'FF4B5563'}};
 
         for (let r = 2; r < kbRow - 1; r++) {
-          wsKb.getRow(r).getCell(6).numFmt = '#,##0';
-          wsKb.getRow(r).getCell(7).numFmt = '#,##0';
+          wsKb.getRow(r).getCell(K.harga).numFmt = '#,##0';
+          wsKb.getRow(r).getCell(K.total).numFmt = '#,##0';
         }
       }
 
