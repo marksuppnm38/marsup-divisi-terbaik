@@ -707,6 +707,9 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
 
     <div class="clip-footer">
       <div class="clip-budget" id="clip-budget"></div>
+      <div class="clip-nego-row">
+        <button type="button" class="clip-nego-btn" id="btn-hitung-nego" disabled title="Tambahkan produk ke Clipboard dulu"><i class="ti ti-percentage" aria-hidden="true"></i> Hitung nego</button>
+      </div>
       <!-- ZONA C — OUTPUT BAR. Baris 1: total + hapus semua + mode harga output (dulu baris sendiri di atas
            panel). Baris 2: Export → Drive (stepper tetap, hint cuma muncul kalau udah selesai) + Record Konversi
            (aksi utama). Footer cuma berisi aksi OUTPUT; Keluar dari Sesi & Selesaikan Sesi ada berdampingan di strip header.

@@ -14,73 +14,15 @@
 //     harga tayang nego. Dua-duanya after tax, jadi perbandingannya sebanding.
 
 import { FAKTOR_PPN } from '../spek-maker/struktur-harga.js';
+import { parseRupiah, parsePersen, modeAfterTax, hitungKalkulatorHarga, hitungDiskonPagu, hitungSelisih } from '../../../shared/nego-hitung.js';
 import { showToast } from './ui-utils.js';
 
 const LS_MODE = 'crud.kalkHarga.mode';
 const LS_PAGU_TAX = 'crud.kalkHarga.paguTax';
 
-/** "214.352.000", "Rp 214352000", "1.234,5", "214,352,000" -> angka. Tidak valid / <= 0 -> NaN. */
-export function parseRupiah(raw) {
-  let s = String(raw ?? '').replace(/rp/gi, '').replace(/\s+/g, '');
-  if (!s || /[^\d.,]/.test(s)) return NaN;
-  const dot = s.lastIndexOf('.'), com = s.lastIndexOf(',');
-  if (dot >= 0 && com >= 0) {
-    // dua-duanya ada: yang paling kanan = pemisah desimal, yang lain = pemisah ribuan
-    const dec = dot > com ? '.' : ',';
-    const thousand = dec === '.' ? /,/g : /\./g;
-    s = s.replace(thousand, '');
-    if (dec === ',') s = s.replace(',', '.');
-  } else if (dot >= 0 || com >= 0) {
-    const sep = dot >= 0 ? '.' : ',';
-    const parts = s.split(sep);
-    const isThousand = parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1 && parts[0].length <= 3);
-    s = isThousand ? parts.join('') : parts.join('.');
-  }
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : NaN;
-}
-
-/** "5", "5,5", "-2" -> angka persen (negatif = naik dari harga tayang). Bukan angka, atau >= 100 (gratis) / <= -1000 -> NaN. */
-export function parsePersen(raw) {
-  const s = String(raw ?? '').replace(/%/g, '').replace(/\s+/g, '').replace(',', '.');
-  if (!s || !/^-?\d*\.?\d+$/.test(s)) return NaN;
-  const n = Number(s);
-  return n > -1000 && n < 100 ? n : NaN;
-}
-
-/** Mode yang nilainya after tax (basis EKATALOG): 'ekat' dan 'pagu_after'. Lainnya ('upload', 'pagu') = before tax. */
-export const modeAfterTax = (mode) => mode === 'ekat' || mode === 'pagu_after';
-
-/**
- * mode 'ekat' = nilai adalah harga EKATALOG (after tax); 'upload' = harga Upload (before tax);
- * 'pagu' = pagu before tax (sama dengan upload); 'pagu_after' = pagu after tax (sama dengan ekat).
- */
-export function hitungKalkulatorHarga(nilai, mode) {
-  if (!Number.isFinite(nilai) || nilai <= 0) return null;
-  const n = Math.round(nilai);
-  const after = modeAfterTax(mode);
-  const ekat = after ? n : Math.round(n * FAKTOR_PPN);
-  const upload = after ? Math.round(n / FAKTOR_PPN) : n;
-  return { ekat, upload, ppn: ekat - upload };
-}
-
-/**
- * Diskon MINIMAL (persen, dibulatkan ke atas 2 desimal) dari harga tayang supaya harga jadi <= pagu.
- * Dibulatkan ke atas supaya harga hasil diskon yang ditampilkan tidak melewati pagu. 0 = pagu sudah >= harga tayang.
- * Perbandingan boleh before/after tax: rasionya sama selama dua-duanya basis yang sama.
- */
-export function hitungDiskonPagu(ekatPagu, ekatTayang) {
-  if (!Number.isFinite(ekatPagu) || !Number.isFinite(ekatTayang) || ekatPagu <= 0 || ekatTayang <= 0) return null;
-  if (ekatPagu >= ekatTayang) return 0;
-  return Math.ceil((1 - ekatPagu / ekatTayang) * 10000) / 100;
-}
-
-/** Selisih harga nego terhadap pembanding: diff > 0 = lebih mahal, < 0 = lebih murah. pct terhadap pembanding. */
-export function hitungSelisih(ekat, pembanding) {
-  if (!Number.isFinite(ekat) || !Number.isFinite(pembanding) || pembanding <= 0) return null;
-  const diff = ekat - pembanding;
-  return { diff, pct: (diff / pembanding) * 100 };
-}
+// Mesin hitungnya dipindah ke shared/nego-hitung.js (dipakai juga oleh "Hitung nego" di Clipboard Konversian).
+// Di-re-export di sini supaya API publik modul ini tidak berubah.
+export { parseRupiah, parsePersen, modeAfterTax, hitungKalkulatorHarga, hitungDiskonPagu, hitungSelisih };
 
 const fmtRp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
 const fmtPct = (n) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });

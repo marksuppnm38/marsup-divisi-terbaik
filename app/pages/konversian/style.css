@@ -4130,3 +4130,75 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root .cmp-pn .cmp-gh{display:none}
   #app-root .cmp-pn .cmp-sel{grid-column:auto}
 }
+
+/* ── Hitung nego paket (nego-paket.js) ── tombol di footer Clipboard + panel overlay. Hanya token tema yang sudah ada. */
+#app-root .clip-nego-row{display:flex;margin:0 0 6px}
+#app-root .clip-nego-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--border-strong,var(--border));border-radius:var(--radius);cursor:pointer}
+#app-root .clip-nego-btn:hover:not(:disabled){background:var(--surface-3)}
+#app-root .clip-nego-btn:disabled{opacity:.5;cursor:not-allowed}
+#app-root .clip-nego-btn:focus-visible,#app-root .ng-x:focus-visible,#app-root .ng-btn:focus-visible,#app-root .ng-cp:focus-visible,#app-root .ng-seg-opt:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+#app-root .ng-box{width:min(1000px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:18px 22px 14px;text-align:left}
+#app-root .ng-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#app-root .ng-title{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+#app-root .ng-sub{margin:2px 0 0;font-size:12px;color:var(--text-muted)}
+#app-root .ng-x{border:0;background:none;color:var(--text-muted);font-size:18px;line-height:1;cursor:pointer;padding:4px;border-radius:var(--radius-sm)}
+#app-root .ng-x:hover{color:var(--text);background:var(--surface-3)}
+#app-root .ng-ctrl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin-top:14px}
+#app-root .ng-seg{display:inline-flex;border:1px solid var(--border-strong,var(--border));border-radius:var(--radius);overflow:hidden}
+#app-root .ng-seg-opt{position:relative;display:inline-flex;align-items:center;height:32px;padding:0 12px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;background:var(--surface)}
+#app-root .ng-seg-opt+.ng-seg-opt{border-left:1px solid var(--border-strong,var(--border))}
+#app-root .ng-seg-opt input{position:absolute;opacity:0;pointer-events:none}
+#app-root .ng-seg-opt:has(input:checked){background:var(--accent-bg);color:var(--accent-text);font-weight:600}
+#app-root .ng-seg-opt.is-off{opacity:.5;cursor:not-allowed}
+#app-root .ng-field{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--text-muted)}
+#app-root .ng-field[hidden]{display:none}
+#app-root .ng-field input{height:32px;width:170px;padding:0 10px;font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong,var(--border));border-radius:var(--radius)}
+#app-root .ng-field input:focus,#app-root .ng-ov:focus{outline:2px solid var(--accent-ring);border-color:var(--accent)}
+#app-root .ng-result{font-size:12.5px;font-weight:600;color:var(--text-secondary);padding-bottom:6px}
+#app-root .ng-result.is-ok{color:var(--success-text)}
+#app-root .ng-result.is-warn{color:var(--warn-text)}
+#app-root .ng-hint{margin-top:8px;font-size:11.5px;color:var(--text-muted)}
+#app-root .ng-scroll{margin-top:8px;overflow:auto;flex:1;min-height:120px;border:1px solid var(--border);border-radius:var(--radius)}
+#app-root .ng-table{width:100%;border-collapse:collapse;font-size:12.5px}
+#app-root .ng-table th{position:sticky;top:0;z-index:1;background:var(--surface-3);text-align:left;font-weight:600;font-size:11.5px;color:var(--text-secondary);padding:7px 10px;white-space:nowrap}
+#app-root .ng-table td{padding:7px 10px;border-top:1px solid var(--border);vertical-align:top}
+#app-root .ng-table .n{text-align:right;font-variant-numeric:tabular-nums}
+#app-root .ng-table th.n{text-align:right}
+#app-root .ng-prod{min-width:220px}
+#app-root .ng-nama{font-weight:500;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+#app-root .ng-kode{margin-top:2px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);overflow-wrap:anywhere}
+#app-root .ng-ov{width:72px;height:28px;padding:0 8px;font:inherit;font-size:12.5px;text-align:right;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm)}
+#app-root .ng-ov::placeholder{color:var(--text-muted)}
+#app-root .ng-ov[aria-invalid="true"]{border-color:var(--danger);background:var(--danger-bg)}
+#app-root .ng-ov:disabled{opacity:.4}
+#app-root .ng-table tr.is-tanpa td{background:var(--warn-soft)}
+#app-root .ng-badge{display:inline-block;padding:1px 7px;font-size:11px;font-weight:600;color:var(--warn-text);background:var(--warn-soft);border:1px solid var(--warning-border);border-radius:999px;white-space:nowrap}
+#app-root .ng-meleset{margin-top:2px;font-size:11px;color:var(--warn-text);cursor:help}
+#app-root .ng-before-val{display:inline-flex;align-items:center;gap:6px}
+#app-root .ng-before-val b{font-size:13px}
+#app-root .ng-cp{border:0;background:none;color:var(--text-muted);font-size:14px;line-height:1;cursor:pointer;padding:3px;border-radius:var(--radius-sm)}
+#app-root .ng-cp:hover{color:var(--accent-text);background:var(--surface-3)}
+#app-root .ng-empty{padding:28px 0;text-align:center;color:var(--text-muted);font-size:13px}
+#app-root .ng-sum{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:12px;font-size:12px;color:var(--text-muted)}
+#app-root .ng-sum div{display:flex;flex-direction:column;gap:1px}
+#app-root .ng-sum b{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}
+#app-root .ng-sum b.is-turun{color:var(--success-text)}
+#app-root .ng-sum b.is-naik{color:var(--danger-text)}
+#app-root .ng-notes p{margin:6px 0 0;font-size:11.5px;line-height:1.45;color:var(--text-muted)}
+#app-root .ng-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+#app-root .ng-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--border-strong,var(--border));border-radius:var(--radius);cursor:pointer}
+#app-root .ng-btn:hover:not(:disabled){background:var(--surface-3)}
+#app-root .ng-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+#app-root .ng-btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+#app-root .ng-btn:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:768px){
+  /* bottom sheet, sama dengan modal lain di layar kecil */
+  #app-root .ng-overlay{align-items:flex-end;padding:0}
+  #app-root .ng-box{width:100%;max-width:100%;max-height:92dvh;padding:16px 14px calc(12px + env(safe-area-inset-bottom,0px));border-radius:var(--r-sheet,24px) var(--r-sheet,24px) 0 0}
+  #app-root .ng-field,#app-root .ng-field input{width:100%}
+  #app-root .ng-field{flex:1 1 100%}
+  #app-root .ng-foot .ng-btn{flex:1 1 100%;justify-content:center;height:44px}
+  #app-root .ng-field input,#app-root .ng-ov{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){#app-root .ng-box *{transition:none!important}}
