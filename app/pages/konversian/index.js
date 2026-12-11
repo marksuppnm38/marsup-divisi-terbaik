@@ -41,6 +41,7 @@ import { buatPenjagaTutup } from './penjaga-tutup.js';
 import { createGlobalBindings } from '../crud-produk/siklus-hidup.js'; // registry listener document/window yang bisa dilepas/dipasang lagi (keep-alive)
 import { installRealtime } from './realtime.js';
 import { installClipboard } from './clipboard.js';
+import { installNegoPaket } from './nego-paket.js';
 import { installProdukKatalog } from './produk-katalog.js';
 import { installSearch } from './search.js';
 import { installConverter } from './converter.js';
@@ -3404,6 +3405,7 @@ S.convRows = [];
   bindSesiPointer(S.sesi, sesiPointer, syncSesiUrl);
 
   installClipboard(S);
+  installNegoPaket(S); // tombol "Hitung nego" di footer Clipboard + panel hitung paket e-Katalog (murni hitung, tidak menyimpan)
   installProdukKatalog(S); // satu pintu baca/tulis baris produk + pasang ke Clipboard; dipakai Auto-Match, Cari SET, saran Dictionary
   installSearch(S); // mesin pencarian produk (dulu numpang di clipboard.js) — cuma definisi + wiring, gak ada kerja saat install
   installConverter(S); // pintu Cari Cepat/Konversi + exact-by-kode + proses Converter (dulu search.js)

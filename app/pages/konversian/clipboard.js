@@ -1597,6 +1597,7 @@ function updateClipAggregates() {
   } else {
     S.clipBudget.classList.remove('show');
   }
+  if (typeof S.updateNegoPaket === 'function') S.updateNegoPaket(); // tombol + panel "Hitung nego" (nego-paket.js)
 }
 S.updateClipAggregates = updateClipAggregates;
 
