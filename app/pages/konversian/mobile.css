@@ -138,6 +138,7 @@
     position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--konv-kb, 0px)); display: flex; flex-direction: column; overflow: hidden;
     max-height: calc(88dvh - var(--konv-kb, 0px)); border-radius: 28px; animation: kbSheetUp var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(.22, 1, .36, 1));
   }
+  .konv-sheet-box.glass { background: color-mix(in srgb, var(--surface) 92%, transparent); }
   .konv-sheet-head { flex: 0 0 auto; padding: 8px 16px 0; }
   .konv-sheet-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 4px; }
   .konv-sheet-title { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; color: var(--text); min-height: var(--tap); }
@@ -313,7 +314,7 @@
   #app-root[data-subtab="cari"] #pagination { position: static; }
   #app-root #results { gap: 10px; }
   #app-root #results .rcard.rc3 {
-    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "harga cta" "sub cta" "status status" "meta tools";
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "harga cta" "sub cta" "status status" "meta meta" "tools tools";
     column-gap: 12px; row-gap: 6px; padding: 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); box-shadow: none;
   }
   #app-root #results .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
@@ -327,7 +328,7 @@
   #app-root #results .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
   #app-root #results .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
   /* ＋ bulat (ikon saja) bila belum di Clipboard; stepper bila sudah */
-  #app-root #results .rcard.rc3 .btn-clip-toggle { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 24px; background: var(--kp); border: 0; color: #fff; font-size: 0; }
+  #app-root #results .rcard.rc3 .btn-clip-toggle:not(.in-clip), #app-root #results .rcard.rc3 .btn-clip-toggle.in-clip { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 24px; background: var(--kp); border: 0; color: #fff; font-size: 0; }
   #app-root #results .rcard.rc3 .btn-clip-toggle .ti { font-size: 22px; }
   #app-root #results .rcard.rc3 .btn-clip-toggle span { display: none; }
   #app-root #results .rcard.rc3 .rcard-cta.has-step .btn-clip-toggle { display: none; }
@@ -337,7 +338,9 @@
   .konv-step b { min-width: 28px; text-align: center; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
   #app-root #results .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
   #app-root #results .rcard.rc3 .rc-tool .ti { font-size: 18px; }
-  #app-root #results .rcard.rc3 .rcard-tools { align-self: end; margin-right: -8px; }
+  #app-root #results .rcard.rc3 .rcard-tools { justify-self: end; margin-right: -8px; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  #app-root #results .rcard.rc3 .rcard-meta { display: flex; flex-wrap: wrap; min-width: 0; }
+  #app-root #results .rcard.rc3 .rcard-meta .mi { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 
   /* ── Input 16px (cegah zoom Android/Brave) + chip filter ── */
   #app-root input[type="text"], #app-root input[type="search"], #app-root input[type="number"], #app-root input[type="date"],
