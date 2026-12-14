@@ -6,9 +6,11 @@ import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
 import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
 import { bandingkanLinkMaster } from './link-master.js';
+import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 
 export function installClipboard(S) {
+S.gabung = buatGabungSesi(S);
 // ══════════════════════════════════════════
 // SESI KONVERSI: bikin "clipboard" jadi objek yang tersimpan di server,
 // bukan array lokal doang. Satu sesi = satu konversi yang lagi dikerjakan,
@@ -2281,8 +2283,19 @@ async function runExportExcel() {
   // SATU potret imutabel isi Clipboard untuk seluruh export (+ Record otomatisnya), sudah lolos gerbang keluar (layar==data, brand sesi).
   // Export berjalan lama (cek revisi, ambil gambar, rincian set, lampiran) dan S.clipboard bisa berubah di tengah jalan
   // (kolaborator, Auto-Match): semua sheet DAN Record turunan HARUS dari `clip`, tidak boleh membaca S.clipboard lagi.
-  const clip = await ambilSnapshotKeluar('Export');
-  if (!clip) return;
+  const clipSesi = await ambilSnapshotKeluar('Export');
+  if (!clipSesi) return;
+  const hasilGabung = await S.gabung.siapkan(clipSesi, 'Export');
+  if (!hasilGabung) return;
+  const clip = hasilGabung.items;
+  if (hasilGabung.sumber.length && !(await S.showConfirmModal({
+    title: 'Export gabungan',
+    text: `File ini menggabungkan sesi yang sedang dibuka dengan:\n${hasilGabung.sumber.map(s => '• ' + s.nama).join('\n')}\n\nUbah di tab Buat SPH > Sumber produk.`,
+    okText: 'Lanjut Export', cancelText: 'Batal', multiline: true
+  }))) return;
+  let kb;
+  try { kb = await S.gabung.kebutuhan(hasilGabung.sumber); }
+  catch (e) { S.showToast(`${e.message}. Export dibatalkan.`, 'error'); return; }
   const namaRs = S.inpRs.value.trim() || 'RS';
   const namaSales = S.inpSales.value.trim() || 'Sales';
   const tanggal = new Date().toLocaleDateString('id-ID', {day:'2-digit', month:'long', year:'numeric'});
@@ -2493,7 +2506,7 @@ async function runExportExcel() {
     // section.pagu (bukan checklistPagu global lagi). Kalau belum ada section
     // sama sekali, fallback ke 1 sheet "KEBUTUHAN RS" flat kayak sebelumnya —
     // gak ada regresi buat Permintaan RS yang emang belum dipecah section.
-    if (S.checklistItems.length > 0) {
+    if (kb.items.length > 0) {
       const usedSheetNames = new Set(wb.worksheets.map(w => w.name));
       // Excel: nama sheet max 31 char, gak boleh \ / ? * [ ] : , dan harus unik.
       function safeSheetName(base) {
@@ -2661,21 +2674,21 @@ async function runExportExcel() {
         }
       }
 
-      if (S.checklistSections.length) {
-        const bySection = new Map(S.checklistSections.map(s => [s.id, []]));
+      if (kb.sections.length) {
+        const bySection = new Map(kb.sections.map(s => [s.id, []]));
         bySection.set(null, []);
-        S.checklistItems.forEach(it => {
+        kb.items.forEach(it => {
           const key = bySection.has(it.section_id) ? it.section_id : null;
           bySection.get(key).push(it);
         });
-        S.checklistSections.forEach(s => {
+        kb.sections.forEach(s => {
           const items = bySection.get(s.id);
           if (items.length) writeKebutuhanSheet(s.nama_section, items, s.pagu != null ? s.pagu : null);
         });
         const orphanItems = bySection.get(null);
         if (orphanItems.length) writeKebutuhanSheet('Tanpa Section', orphanItems, null);
       } else {
-        writeKebutuhanSheet('KEBUTUHAN RS', S.checklistItems, S.checklistPagu);
+        writeKebutuhanSheet('KEBUTUHAN RS', kb.items, S.checklistPagu);
       }
     }
 
@@ -2869,7 +2882,7 @@ async function runExportExcel() {
     S.lastExportNamaSales = namaSales;
     // Export = konversi ini beneran kejadian -> pastikan sesinya punya Record (tahap database; Sheet tetap manual).
     // Fire-and-forget: gak boleh nahan/ngegagalin export. Nama file di atas sudah dihitung sebelum ini, jadi gak berubah.
-    if (S.autoRecordCurrent) S.autoRecordCurrent('export', clip).catch((err) => {
+    if (S.autoRecordCurrent) S.autoRecordCurrent('export', clipSesi).catch((err) => {
       // Fire-and-forget tetap (tidak menahan export), tapi kegagalan JANGAN senyap: user perlu tahu Riwayat belum tercatat.
       console.error('[auto-record export] gagal:', err);
       showToast('Export berhasil, tapi Riwayat belum tercatat', 'warning', { detail: 'Klik "Record Konversi" agar tercatat.' });

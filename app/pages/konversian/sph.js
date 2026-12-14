@@ -2,8 +2,6 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
-import { buatGabungSesi } from './gabung-sesi.js';
-
 export function installSph(S) {
 // ══════════════════════════════════════════
 // SPH — Generate Surat Penawaran Harga langsung dari item yang ada di Clipboard
@@ -687,15 +685,13 @@ function sphPrefillFromSession() {
 // konversian.js, SEBELUM sphPrefillFromSession jalan lagi pas tab SPH dibuka —
 // jadi field kosong lagi dan keisi FRESH dari sesi yang baru dibuka.
 // Sumber produk berubah -> PDF/Word/Record lama sudah tidak mewakili isinya.
-const gabung = buatGabungSesi(S, {
-  onUbah() {
+S.gabungOnUbah = () => {
     sphLastRecord = null;
     for (const n of [sphRecordBtn, sphDownloadLink, sphDownloadLinkDocx, sphPreviewFrame]) if (n) n.style.display = 'none';
     if (sphPreviewFrame) sphPreviewFrame.src = '';
     if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
     sphStatusEl.textContent = 'Sumber produk berubah. Generate ulang.';
-  }
-});
+};
 
 window.sphFlow = {
   reset() {
@@ -711,7 +707,7 @@ window.sphFlow = {
     if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
     if (sphDownloadLink) sphDownloadLink.style.display = 'none';
     if (sphDownloadLinkDocx) sphDownloadLinkDocx.style.display = 'none';
-    gabung.reset();
+    S.gabung.reset();
   }
 };
 
@@ -722,7 +718,8 @@ window.onSphTabOpen = function () {
     sphApplyCompanyProfile('smy');
   }
   sphPrefillFromSession();
-  gabung.render();
+  S.gabung.render();
+  S.gabung.buka();
 };
 
 // ===== LAYOUT PDF (diadaptasi dari generatesph.html) =====
@@ -1327,8 +1324,9 @@ async function sphGenerate() {
   if (!klipSesi) return;
   // Record Konversi otomatis tetap memakai isi sesi aktif saja, supaya item sesi lain tidak terhitung dua kali.
   sphSnapshot = klipSesi;
-  const klipSph = await gabung.siapkan(klipSesi);
-  if (!klipSph) return;
+  const hasilGabung = await S.gabung.siapkan(klipSesi);
+  if (!hasilGabung) return;
+  const klipSph = hasilGabung.items;
   if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga: klipSph.filter(S.itemTanpaHarga) }))) return;
 
   sphGenerateBtn.disabled = true;
@@ -1739,7 +1737,7 @@ async function sphGenerate() {
       .map(i => `${i.deskripsi}${i.qty ? ` (x${i.qty})` : ''}`)
       .join('; ');
     sphLastRecord = {
-      sesiGabungan: gabung.idSumber(),
+      sesiGabungan: hasilGabung.sumber.map((x) => x.id),
       nomorSph,
       distributor: namaPt,
       tanggalSurat,
