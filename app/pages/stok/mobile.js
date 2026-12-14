@@ -1,4 +1,4 @@
-// Lapisan HP modul stok (<=640px). Memasang cangkang bersama (header kaca + [≡] + dock kaca) dari app/mobile-shell.js.
+// Lapisan HP modul stok (<=640px). Memasang cangkang bersama (header solid + [≡] + dock kaca) dari app/mobile-shell.js.
 //
 // Halaman stok satu kolom panjang berisi 4 kartu (Upload, Kelengkapan, Siap tayang, Riwayat). Di HP dock berfungsi
 // sebagai pintasan lompat antar kartu + penanda posisi (scrollspy): lens meluncur mengikuti kartu yang sedang dibaca.
@@ -6,6 +6,7 @@
 //
 // COORD LOG
 //   2026-11-29: file baru (DESIGN.md diterapkan ke stok). Visual saja. — Claude
+//   2026-12-14: komentar header diperbarui (header sekarang solid); tidak ada perubahan kode. — Claude
 
 import { installMobileShell } from '../../mobile-shell.js';
 

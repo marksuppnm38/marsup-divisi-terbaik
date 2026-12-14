@@ -1,14 +1,15 @@
 /* ══════════════════════════════════════════════════════════════════════
    STOK — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
-   Cangkang (header kaca, dock, sheet) ada di app/mobile-shell.css; file ini hanya menata isi halaman.
+   Cangkang (header solid, dock, sheet) ada di app/mobile-shell.css; file ini hanya menata isi halaman.
    Hapus file ini + baris installStokMobile = kembali ke tampilan sebelumnya. Desktop/tablet tidak tersentuh.
    2026-11-29 (DESIGN.md diterapkan ke stok): kartu rapat, target sentuh >=44px, ruang untuk dock. — Claude
+   2026-12-14: isi halaman disejajarkan dengan chrome HP (kontrol >=44px + input 16px, radius --r-*, .data-wrap tanpa border, Riwayat kartu sampai 640px, dialog konfirmasi). — Claude
    ══════════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 640px) {
   #app-root { -webkit-tap-highlight-color: transparent; }
 
-  /* Halaman menggulir DI BAWAH header kaca dan dock; ruang bawah = tinggi dock supaya kartu terakhir tidak tertutup */
+  /* Halaman menggulir DI BAWAH header solid dan dock; ruang bawah = tinggi dock supaya kartu terakhir tidak tertutup */
   #app #app-root main { padding: 12px 12px calc(var(--msh-space, 0px) + 16px); gap: 12px; }
   /* Lompat dari dock: kartu berhenti tepat di bawah header, bukan di belakangnya */
   #app-root section.card { scroll-margin-top: calc(var(--hdr-h) + env(safe-area-inset-top, 0px) + 12px); }
@@ -19,7 +20,7 @@
   #app-root .card-head-actions .mini-btn { flex: 1 1 0; justify-content: center; }
 
   /* Target sentuh >=44px (di desktop 30-32px) */
-  #app-root .mini-btn { min-height: 40px; padding: 0 12px; border-radius: var(--r-ctrl); font-size: 13px; }
+  #app-root .mini-btn { min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctrl); font-size: 13px; }
   #app-root .btn-primary-lg, #app-root .btn-secondary { height: var(--tap); border-radius: var(--r-ctrl); font-size: 14px; }
   #app-root .dropzone { min-height: 96px; padding: 16px; border-radius: var(--r-ctrl); }
   #app-root .file-row .mini-btn { min-width: var(--tap); }
@@ -27,4 +28,62 @@
   /* Baris status sinkron: satu blok rapat di atas kartu pertama */
   #app-root .sync-line { gap: 2px 14px; font-size: 12px; }
   #app-root .precheck { gap: 6px 20px; }
+
+  /* Kontrol isi halaman: >=44px, input 16px (mencegah zoom otomatis saat fokus) */
+  #app-root .toolbar input,
+  #app-root .toolbar select,
+  #app-root .skip-search { height: var(--tap); font-size: 16px; border-radius: var(--r-ctrl); }
+  #app-root .toolbar input { flex: 1 1 100%; min-width: 0; }
+  #app-root .toolbar select { min-width: 0; max-width: 100%; }
+  #app-root .tabs { flex-wrap: nowrap; gap: 16px; }
+  /* Radius hanya di sudut atas supaya garis penanda tab aktif tetap lurus */
+  #app-root .tab { min-width: 0; min-height: var(--tap); font-size: 14px; border-radius: var(--r-ctrl) var(--r-ctrl) 0 0; }
+  #app-root .activity-table .act-dl { min-height: var(--tap); border-radius: var(--r-ctrl); }
+  #app-root .skip-panel { border-radius: var(--r-card); }
+  #app-root .skip-table-wrap { border-radius: var(--r-ctrl); }
+
+  /* Tabel data. Tombol teks di sel: area sentuh 44x44; margin negatif memakai padding sel supaya baris tidak membengkak */
+  #app-root .data-table th,
+  #app-root .data-table td { padding: 10px 10px; }
+  #app-root .data-table .link-btn { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); }
+  #app-root .data-table td > .link-btn { margin: -13px 0 -7px; }
+  #app-root .data-table td.c-num .link-btn { justify-content: flex-end; }
+  #app-root .data-wrap { border-radius: var(--r-card); }
+
+  /* Dialog konfirmasi: scrim sudah meredupkan latar, jadi tanpa bayangan */
+  #app-root .confirm-card { border-radius: var(--r-card); box-shadow: none; }
+  #app-root .confirm-actions .btn { flex: 1 1 130px; justify-content: center; min-height: var(--tap); border-radius: var(--r-ctrl); }
+}
+
+/* Satu tingkat struktur: daftar menyatu dengan kartu; garis baris + th lengket (latar solid) jadi pemisah.
+   Boleh dicabut tanpa memengaruhi bagian lain */
+@media (max-width: 640px) {
+  #app-root .data-wrap {
+    max-height: min(60dvh, 460px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overscroll-behavior: auto;
+  }
+}
+
+/* Riwayat: kartu per baris sampai 640px (aslinya <=600px di pnm-universal.css dan style.css, nilainya disalin).
+   padding td tetap kalah dari `tbody td` di style.css, sama seperti di <=600px. */
+@media (max-width: 640px) {
+  #app-root .activity-table thead { display: none; }
+  #app-root .activity-table,
+  #app-root .activity-table tbody,
+  #app-root .activity-table tr,
+  #app-root .activity-table td { display: block; width: 100%; }
+  #app-root .activity-table tbody tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  #app-root .activity-table td { border: none !important; padding: 2px 0; }
+  #app-root .activity-table td.act-num { text-align: left; }
+  #app-root .activity-table .mlabel {
+    display: inline;
+    margin-right: 6px;
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
 }
