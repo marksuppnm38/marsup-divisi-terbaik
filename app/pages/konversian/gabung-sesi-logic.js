@@ -32,3 +32,50 @@ export function gabungItem({ utama, sumber, aturan = {}, hargaKey = 'harga_ekat'
   }
   return { items, duplikat: [...dup.values()] };
 }
+
+const teks = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+// Gabung Kebutuhan RS. daftar[0] = sesi aktif: [{ items, sections }].
+// Section disatukan menurut nama. Baris dilebur hanya kalau section, teks, DAN produk yang tersambung sama persis
+// antar sesi; qty-nya ikut aturan produk pertama. Selain itu baris tetap terpisah.
+export function gabungKebutuhan(daftar, aturan = {}) {
+  const sections = [];
+  const perNama = new Map();
+  const items = [];
+  const baris = new Map();
+  daftar.forEach((d, asal) => {
+    const idSection = new Map();
+    for (const s of d.sections || []) {
+      const k = teks(s.nama_section);
+      if (!perNama.has(k)) {
+        const baru = { ...s, id: `g${sections.length}` };
+        perNama.set(k, baru);
+        sections.push(baru);
+      } else if (s.pagu != null) perNama.get(k).pagu = (Number(perNama.get(k).pagu) || 0) + Number(s.pagu);
+      idSection.set(s.id, perNama.get(k).id);
+    }
+    for (const it of d.items || []) {
+      const link = (it.matched_items || []).map((l) => ({ ...l }));
+      const salin = { ...it, section_id: idSection.get(it.section_id) ?? null, matched_items: link };
+      const kodes = link.map((l) => l.kode_produk).sort();
+      const kunci = kodes.length ? JSON.stringify([salin.section_id, teks(it.raw_text), kodes]) : null;
+      const ada = kunci && baris.get(kunci);
+      if (!ada || ada.asal === asal) {
+        if (kunci && !ada) baris.set(kunci, { asal, item: salin });
+        items.push(salin);
+        continue;
+      }
+      const a = aturan[kodes[0]] || 'jumlah';
+      const satu = (x, y) => (a === 'utama' ? x : a === 'terbesar' ? Math.max(x, y) : x + y);
+      const t = ada.item;
+      for (const l of t.matched_items) {
+        const lain = link.find((x) => x.kode_produk === l.kode_produk);
+        if (l.qty_alokasi != null || lain.qty_alokasi != null) {
+          l.qty_alokasi = satu(Number(l.qty_alokasi ?? t.qty_diminta ?? 1), Number(lain.qty_alokasi ?? it.qty_diminta ?? 1));
+        }
+      }
+      if (t.qty_diminta != null || it.qty_diminta != null) t.qty_diminta = satu(Number(t.qty_diminta) || 0, Number(it.qty_diminta) || 0);
+    }
+  });
+  return { items, sections };
+}
