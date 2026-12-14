@@ -4,6 +4,7 @@
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
+import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
 import { bandingkanLinkMaster } from './link-master.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 
@@ -1336,6 +1337,7 @@ async function handleClipAddMany(kodes) {
   }
 }
 S.handleClipAddMany = handleClipAddMany; // dipakai Enter di Cari Produk saat ada rentang Shift+↑↓ (search.js)
+const hapusBerjalan = new Map(); // kode_produk -> Promise penghapusan ke server yang belum selesai (Undo menunggu ini)
 function removeFromClip(kode) {
   const idx = S.clipboard.findIndex(c => c.kode_produk === kode);
   const removed = idx === -1 ? null : S.clipboard[idx];
@@ -1343,16 +1345,39 @@ function removeFromClip(kode) {
   updateClipboard();
   S.renderResults(S.lastResults);
   if (removed) {
-    persistRemoveItem(removed).then(ok => {
+    const p = persistRemoveItem(removed).then(ok => {
       if (ok !== false) return;
       // Server menolak (tidak ada izin hapus): jangan biarkan layar berbohong — kembalikan ke posisi semula.
       if (!S.clipboard.some(c => c.kode_produk === kode)) S.clipboard.splice(Math.min(idx, S.clipboard.length), 0, removed);
       updateClipboard();
       S.renderResults(S.lastResults);
     });
+    hapusBerjalan.set(kode, p);
+    p.finally(() => { if (hapusBerjalan.get(kode) === p) hapusBerjalan.delete(kode); });
   }
 }
 S.removeFromClip = removeFromClip;
+
+// UNDO hapus (snackbar di HP, mobile.js). `salinan` = salinan item SEBELUM dihapus, `idx` = posisi lamanya, `sesiId` = sesi saat dihapus.
+// Menunggu DELETE ke server selesai dulu (kalau tidak, POST ulang bisa mendarat sebelum DELETE), lalu menambahkan lagi lewat jalur simpan
+// yang sama dengan tambah biasa. Yang kembali: produk + qty. Tautan Kebutuhan RS yang sempat dilepas trigger database TIDAK ikut kembali.
+// Mengembalikan true bila produk dipulihkan.
+async function pulihkanItemKeClip(salinan, idx, sesiId) {
+  if (!salinan || !salinan.kode_produk) return false;
+  const kode = salinan.kode_produk;
+  const tunggu = hapusBerjalan.get(kode);
+  if (tunggu) { try { await tunggu; } catch (_) { /* hasil dibaca dari isi S.clipboard di bawah */ } }
+  if ((S.currentSesiId || null) !== (sesiId || null)) return false; // pindah sesi / sesi ditutup selagi menunggu
+  if (S.clipboard.some(c => c.kode_produk === kode)) return false; // sudah ada lagi (penghapusan ditolak server lalu dikembalikan, atau ditambah ulang)
+  const item = { ...salinan };
+  delete item._sesiItemId; delete item._gagalSimpan; // baris lama sudah terhapus di server: simpan sebagai baris baru
+  S.clipboard.splice(Math.max(0, Math.min(Number.isInteger(idx) ? idx : S.clipboard.length, S.clipboard.length)), 0, item);
+  updateClipboard();
+  S.renderResults(S.lastResults);
+  persistAddItem(item);
+  return true;
+}
+S.pulihkanItemKeClip = pulihkanItemKeClip;
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // PEMERIKSAAN BRAND SAAT OUTPUT (logika murni di brand-sesi.js)
@@ -1533,6 +1558,52 @@ async function ambilSnapshotKeluar(aksi) {
   return potret(awal);
 }
 S.ambilSnapshotKeluar = ambilSnapshotKeluar;
+
+// KIRIM / SALIN DAFTAR PRODUK sebagai teks (tombol di sheet "Kirim", mobile.js). Beda dari shareSesiToWhatsApp (index.js) yang hanya
+// mengirim LINK sesi: ini mengirim ISI Clipboard (nama, kode, qty x harga sesuai mode harga, total). Lewat gerbang keluar yang SAMA dengan
+// Export / Record / SPH (ambilSnapshotKeluar: layar == data == DB, brand campur ditanyakan), dan teksnya dibuat dari potret itu.
+// Record Konversi TIDAK ikut otomatis. aksi: 'whatsapp' | 'salin'. Mengembalikan true bila teks terkirim / tersalin.
+let kirimDaftarBusy = false;
+async function kirimDaftarProduk(aksi) {
+  if (kirimDaftarBusy) return false;
+  kirimDaftarBusy = true;
+  try {
+    const label = aksi === 'salin' ? 'Salin teks' : 'Kirim ke WhatsApp';
+    if (!S.clipboard.length) { showToast('Clipboard masih kosong', 'warning', { detail: 'Tambahkan produk dulu.' }); return false; }
+    const snap = await ambilSnapshotKeluar(label);
+    if (!snap) return false; // dibatalkan / diblokir (user sudah diberi tahu alasannya)
+    const { teks, tanpaHarga } = buatTeksDaftar({ namaRs: S.inpRs ? S.inpRs.value : '', items: snap, modeSwasta: !!S.modeSwastaOutput });
+    const salin = async () => {
+      try { await navigator.clipboard.writeText(teks); return true; } catch (_) { return false; }
+    };
+    if (aksi === 'salin') {
+      if (await salin()) { showToast('Teks daftar produk disalin', 'success', tanpaHarga ? { detail: `${tanpaHarga} produk belum punya harga di mode ini.` } : undefined); return true; }
+      showToast('Gagal menyalin teks', 'error', { detail: 'Izin clipboard ditolak browser.' });
+      return false;
+    }
+    const url = buatUrlWhatsApp(teks);
+    if (urlTerlaluPanjang(url)) {
+      // wa.me memotong / menolak link yang terlalu panjang: salin saja, user menempel sendiri di WhatsApp.
+      const ok = await salin();
+      showToast(ok ? 'Daftar terlalu panjang untuk link WhatsApp — teks disalin' : 'Daftar terlalu panjang untuk link WhatsApp', ok ? 'warning' : 'error',
+        { detail: ok ? 'Buka WhatsApp lalu tempel.' : 'Gunakan Salin teks.' });
+      return ok;
+    }
+    // Tanpa fitur 'noopener': window.open lalu mengembalikan null walau berhasil, jadi tidak bisa dibedakan dari diblokir.
+    const w = window.open(url, '_blank');
+    if (w) { try { w.opener = null; } catch (_) { /* lintas-origin: abaikan */ } }
+    else {
+      const ok = await salin(); // pop-up diblokir (gestur ketukan sudah lewat saat menunggu pemeriksaan): jangan hilangkan hasil kerjanya
+      showToast('Browser memblokir WhatsApp' + (ok ? ' — teks disalin' : ''), 'warning', { detail: ok ? 'Buka WhatsApp lalu tempel.' : 'Izinkan pop-up untuk situs ini, lalu coba lagi.' });
+      return ok;
+    }
+    if (tanpaHarga) showToast(`${tanpaHarga} produk belum punya harga di mode ini`, 'warning', { detail: 'Ditulis "harga belum ada" dan tidak masuk total.' });
+    return true;
+  } finally {
+    kirimDaftarBusy = false;
+  }
+}
+S.kirimDaftarProduk = kirimDaftarProduk;
 
 function updateClipAggregates() {
   jadwalPeriksaBrand();

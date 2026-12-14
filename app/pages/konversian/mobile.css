@@ -1,280 +1,79 @@
 /* ══════════════════════════════════════════════════════════════════════
    KONVERSIAN — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
    Hapus file ini + baris installMobileNav = kembali ke tampilan sebelumnya. Desktop/tablet tidak tersentuh.
-   2026-11-29 (DESIGN.md fase A-C): header kaca + tombol [≡], pill sesi di header, rail .pw-nav disembunyikan,
-   dock kaca mengambang + lens, scroller diberi ruang di bawah dock. Fase D (CSS saja): kolom cari sticky, kartu produk
-   disusun ulang, pagination di akhir daftar. Belum: menu ⋯ di kartu dan sheet berdetent (fase E).
-   Acuan: Material 3 (Android). Hanya memakai token yang sudah ada di pnm-universal.css.
-   Aturan: target sentuh >=44px, input 16px (cegah auto-zoom Android/Brave), tinggi pakai dvh
-   (bar alamat Brave yang naik-turun bikin 100vh terpotong), aman untuk notch / gesture bar.
+   2026-11-29 (DESIGN.md fase A-D): header kaca, dock kaca + lens, kartu produk Cari.
+   2026-12-12 (redesign HP, lihat mobile.js): header satu baris, dock 4 tujuan + tombol ＋, bar aksi kaca per layar, sheet kaca,
+   layar Tempel, Converter "Cek hasil", Clipboard kartu + geser-hapus, Kebutuhan/SPH/Riwayat/Dictionary jadi kartu satu kolom.
+   Aturan: kaca (.glass + token --glass-*) HANYA di header, dock, bar bawah, sheet; konten solid dan menggulir di bawahnya.
+   Target sentuh >=44px, input 16px (cegah auto-zoom Android/Brave), tinggi pakai dvh, aman untuk notch / gesture bar,
+   warna dari token pnm-universal.css (terang + gelap), fallback reduced-transparency / forced-colors, hormati reduced-motion.
    ══════════════════════════════════════════════════════════════════════ */
 
-/* Bar bawah + sheet + tombol [≡] disembunyikan di layar lebar */
-.konv-bottombar, .konv-sheet, .konv-menu-btn { display: none; }
+.konv-dock, .konv-sheet, .konv-tempel, .konv-snack, .konv-menu-btn, .konv-ctx-btn, .konv-title, .konv-kbchips { display: none; }
 
 @media (max-width: 640px) {
-  :root { --kb-bar-h: 64px; --dock-space: calc(var(--dock-h) + var(--dock-gap) + env(safe-area-inset-bottom, 0px)); }
-  #app-root { --pane-inset: 12px; position: relative; }
+  /* Warna tombol utama / bahaya / WhatsApp: teks putih >=4.5:1 di tema terang DAN gelap (token --accent biru terang tidak cukup). */
+  #app-root { --kp: #0060df; --kp-d: #0a52b8; --kdanger: #b91c1c; --kwa: #15803d; }
+  html[data-theme="dark"] #app-root { --kp: #0b5fc4; --kp-d: #0a52b8; }
 
-  /* Satu navigasi saja di HP: rail modul disembunyikan (kelas dipasang mobile.js). Pindah modul lewat [≡]. */
+  :root { --dock-space: calc(var(--konv-dock-h, 96px) + 12px); }
+  #app-root { --pane-inset: 12px; --dock-space: calc(var(--konv-dock-h, 96px) + 12px); position: relative; -webkit-tap-highlight-color: transparent; height: 100dvh !important; }
+  #app-root, #app-root * { overscroll-behavior: contain; }
   html.konv-phone #app-nav { display: none; }
 
-  #app-root {
-    height: 100dvh !important;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #app-root, #app-root * { overscroll-behavior: contain; }
-
-  /* ---- Header kaca 52px: [≡] + judul halaman | pill sesi, presence, Permintaan RS ---- */
+  /* ── Header satu baris: [☰] judul + presence/Sales/PIC [⋯] ── */
   #app-root .pw-topbar {
-    height: calc(var(--hdr-h) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0 4px; gap: 4px;
-    position: relative; z-index: 30; border-bottom: 0;
+    display: flex; flex-direction: row;
+    height: calc(var(--hdr-h) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 6px 0 4px; gap: 2px;
+    position: relative; z-index: 30; border-bottom: 0; align-items: center;
     background: var(--glass-tint); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
     box-shadow: inset 0 -1px 0 var(--glass-line);
   }
-  #app-root .konv-menu-btn {
-    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
-    width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-ctrl); background: none;
-    color: var(--text); font-size: 22px; cursor: pointer;
+  #app-root .pw-topbar-crumb, #app-root .pw-topbar-actions, #app-root .konv-toolbar, #app-root #settings-toggle { display: none; }
+  #app-root .konv-menu-btn, #app-root .konv-ctx-btn {
+    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; position: relative;
+    width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font-size: 22px; cursor: pointer;
   }
-  #app-root .konv-menu-btn:active { background: var(--glass-line); }
-  #app-root .konv-menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* Breadcrumb "Conversion Workspace /" dibuang di HP: teks induk di-nol-kan, nama halaman dikembalikan ukurannya */
-  #app-root .pw-topbar-crumb { font-size: 0; gap: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; }
-  #app-root .pw-topbar-crumb-sep { display: none; }
-  #app-root .pw-topbar-crumb strong { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #app-root .pw-topbar-actions { flex: 0 1 auto; max-width: 62%; min-width: 0; gap: 4px; }
-  #app-root #settings-toggle { display: none; } /* pindah ke sheet "Lainnya" (klik tombol aslinya) */
-  #app-root .konv-toolbar { display: none; }     /* isinya (pill, presence, Permintaan RS) dipindah ke header oleh mobile.js */
+  #app-root .konv-menu-btn:active, #app-root .konv-ctx-btn:active { background: var(--glass-line); }
+  #app-root .konv-menu-btn:focus-visible, #app-root .konv-ctx-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #app-root .konv-ctx-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  #app-root .konv-ctx-dot[hidden] { display: none; }
+  #app-root .konv-title { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; line-height: 1.2; }
+  #app-root .kt-main { font-size: 17px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #app-root .kt-sub { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; color: var(--text-secondary); }
+  #app-root .kt-sub:empty, #app-root .konv-title:not(.has-sub) .kt-sub { display: none; }
+  #app-root .kt-sub-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #app-root .kt-live { display: inline-flex; flex: 0 0 auto; }
+  #app-root .kt-live .rt-live { position: static; display: inline-flex; padding: 0; margin: 0; background: none; border: 0; pointer-events: none; }
+  #app-root .kt-live .rt-avatar-cluster { display: none; }
 
-  /* Pill sesi di header. Aturan style.css yang menyembunyikan pill kosong di luar Cari Produk dibatalkan:
-     di HP pill selalu terlihat (idle = "Mulai sesi", aktif = nama sesi + jumlah). */
-  #app-root .pw-topbar .session-indicator {
-    flex: 0 1 auto; min-width: 0; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-pill); font-size: 13px;
-  }
-  #app-root #session-indicator.session-indicator.empty { display: inline-flex !important; }
-  #app-root .session-indicator-text, #app-root #session-indicator-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #app-root .pw-topbar .rt-live { flex: 0 0 auto; }
-  #app-root .pw-topbar .rt-avatar-cluster { display: none; } /* di header cukup titik status koneksi */
-  #app-root #btn-permintaan { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 12px; justify-content: center; position: relative; }
-  #app-root #btn-permintaan .toggle-btn-label { display: none; }
-  #app-root #btn-permintaan .toggle-btn-count { position: absolute; top: 2px; right: 2px; }
-
-  /* ══ Rapikan tumpang-tindih + padatnya Permintaan RS (umpan balik uji HP) ══ */
-
-  /* Header: presence jadi titik kecil di sudut tombol [≡] (bukan item ke-4 yang menjepit judul) */
-  #app-root .pw-topbar .rt-live { position: absolute; left: 34px; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 2; pointer-events: none; padding: 0; background: none; border: 0; }
-  /* Pill sesi idle: \"Mulai sesi baru\" -> \"Sesi baru\" (teks asli ditulis realtime.js, jadi diganti lewat CSS) */
-  #app-root #session-indicator.empty #session-indicator-text { font-size: 0; }
-  #app-root #session-indicator.empty #session-indicator-text::after { content: "Sesi baru"; font-size: 13px; }
-  #app-root .pw-topbar .session-indicator { max-width: 46vw; }
-  /* Tombol \"+ Sesi baru\" di Konversi Berjalan sama persis dengan pill di header */
-  #app-root .sesi-new-pill { display: none; }
-
-  /* Kartu sesi (Konversi Berjalan): tombol WhatsApp + hapus tidak lagi menimpa judul / keluar kartu */
-  #app-root .sesi-delete-btn { top: 10px; right: 10px; width: 40px; height: 40px; }
-  #app-root .sesi-wa-btn { top: 10px !important; right: 56px !important; width: 40px !important; height: 40px !important; }
-  #app-root #panel-body-sesi .rc-head,
-  #app-root #panel-body-sesi .rcard-top { padding-right: 100px; }
-
-  /* Strip header Clipboard: identitas sesi + ⋯ + tutup saja (Keluar / Selesaikan Sesi ada di menu ⋯, lihat mobile.js) */
-  #app-root .clip-sesi-exit { display: none; }
-  #app-root .clip-strip-actions .clip-more-menu .clip-more-item { height: var(--tap); min-height: var(--tap); font-size: 14px; gap: 12px; }
-  #app-root .clip-strip-actions .clip-more-menu .clip-more-item i { font-size: 18px; }
-  #app-root .clip-strip-actions .clip-more-menu .clip-sesi-btn { width: 100%; padding: 0 10px; border: 0; background: transparent; justify-content: flex-start; }
-  #app-root #sesi-save-status { display: none; }
-
-  /* Tab Clipboard: segmen berlabel (ikon + angka saja dulu tidak terbaca artinya) */
-  #app-root .clip-tab-row { display: flex; gap: 4px; padding: 6px 12px 0; overflow: visible; }
-  #app-root .clip-tab-row > .clip-tab-btn { flex: 1 1 0; min-width: 0; min-height: var(--tap); justify-content: center; gap: 6px; padding: 0 6px; }
-  #app-root .clip-tab-btn > i { display: none; }
-  #app-root .clip-tab-btn .clip-tab-label { display: inline; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #app-root .clip-tab-btn.active .clip-tab-label { font-weight: 700; }
-
-  /* Ringkasan Kebutuhan RS: satu blok rapat. Status \"Diperbarui\" dibuang (tombol muat ulang tetap ada), + Section jadi ikon */
-  #app-root .kb-head { flex-wrap: wrap; gap: 4px 8px; padding: 8px 12px; }
-  #app-root .kb-refresh-status { display: none; }
-  #app-root .kb-head-btns { margin-left: auto; gap: 4px; }
-  #app-root .kb-add-section-btn { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
-  #app-root .kb-add-section-btn i { font-size: 18px; }
-  #app-root .kb-head-btns .kb-collapse-btn { width: var(--tap); height: var(--tap); }
-  #app-root #clip-stage-label:empty, #app-root .clip-stage-label:empty { display: none; }
-
-  /* Footer Clipboard: petunjuk kecil di tiap langkah dibuang di HP; hanya aksi */
-  #app-root .conv-step-hint { display: none; }
-  #app-root .clip-output-mode-label { font-size: 12px; }
-  #app-root .clip-footer { padding-top: 8px; }
-
-  /* ---- Tab lama (2 tombol) digantikan bar bawah 5 tujuan ---- */
+  /* ── Area kerja ── */
   #app-root .mobile-tabs { display: none !important; }
-
-  /* ---- Area kerja: satu panel penuh, ruang untuk bar bawah ---- */
-  #app-root .workspace { min-height: 0; }
-  #app-root .panel-search, #app-root .panel-clip { min-height: 0; }
-  /* Scroller diberi ruang sebesar dock supaya konten bisa digulir DI BAWAH dock kaca (bukan berhenti di tepinya) */
-  #app-root .panel-body, #app-root .clip-body { padding: 12px 12px calc(var(--dock-space) + 16px); -webkit-overflow-scrolling: touch; }
-  #app-root #panel-body-cari { padding: 0 0 calc(var(--dock-space) + 16px); }
+  #app-root .workspace, #app-root .panel-search, #app-root .panel-clip { min-height: 0; }
+  #app-root .panel-body, #app-root .clip-body { padding: 12px 12px var(--dock-space); -webkit-overflow-scrolling: touch; }
+  #app-root #panel-body-cari { padding: 0 0 var(--dock-space); }
   #app-root .panel-header { padding: 10px var(--pane-inset) 8px; }
-  #app-root .panel-collapse-btn, #app-root .panel-search-rail { display: none !important; }
-
-  /* ══ Cari Produk (DESIGN.md fase D, CSS saja) ══
-     Di HP seluruh #panel-search yang digulir (hanya saat sub-tab Cari): kolom cari menempel di atas,
-     chip + jumlah + kartu ikut gulir, pagination otomatis jadi penutup daftar (bukan footer menempel).
-     Ketiga pembungkus header di-"contents"-kan supaya kolom cari bisa sticky di dalam scroller yang sama. */
-  #app-root .subtab-row { display: none; }
-  #app-root[data-subtab="cari"] #panel-search { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-  #app-root[data-subtab="cari"] #panel-search > * { flex: 0 0 auto; }
-  #app-root[data-subtab="cari"] .panel-header,
-  #app-root[data-subtab="cari"] #cari-controls { display: contents; }
-  #app-root[data-subtab="cari"] .search-wrap {
-    position: sticky; top: 0; z-index: 6; margin: 0; padding: 8px var(--pane-inset); background: var(--surface);
-  }
-  #app-root[data-subtab="cari"] .search-wrap .clear-btn { right: calc(var(--pane-inset) + 2px); }
-  #app-root[data-subtab="cari"] .search-wrap .ti-search { left: calc(var(--pane-inset) + 13px); }
-  #app-root[data-subtab="cari"] .filters { margin: 0; padding: 2px var(--pane-inset) 6px; }
-  #app-root[data-subtab="cari"] #panel-body-cari { overflow: visible; min-height: auto; }
-  #app-root[data-subtab="cari"] #panel-body-cari > .pane-scroll { overflow: visible; flex: 0 0 auto; padding-bottom: 8px; }
-  #app-root[data-subtab="cari"] #pagination { position: static; }
-
-  /* ── Kartu produk: nama → harga + Tambah → status → kode. Kartu solid, bukan kaca. ──
-     Markup (search.js) tidak diubah; hanya susunan grid .rc3 yang diganti di HP. */
-  #app-root #results { gap: 10px; }
-  #app-root #results .rcard.rc3 {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "title title" "harga cta" "sub cta" "status status" "meta tools";
-    column-gap: 12px; row-gap: 6px; padding: 14px; border-radius: var(--r-card);
-    border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
-    scroll-margin-top: 64px; /* kolom cari sticky jangan menutupi kartu saat panah keyboard / scrollIntoView */
-  }
-  #app-root #results .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
-  #app-root #results .rcard.rc3 .rcard-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
-  #app-root #results .rcard.rc3 .rcard-harga { text-align: left; }
-  #app-root #results .rcard.rc3 .rcard-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  #app-root #results .rcard.rc3 .rcard-sub-wrap { text-align: left; }
-  #app-root #results .rcard.rc3 .rcard-sub { font-size: 13px; }
-  #app-root #results .rcard.rc3 .rcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-  #app-root #results .rcard.rc3 .rcard-stok .mi, #app-root #results .rcard.rc3 .rcard-stok .mi > span { font-size: 13px; font-weight: 500; }
-  #app-root #results .rcard.rc3 .rcard-kat .badge-katalog-yes, #app-root #results .rcard.rc3 .rcard-kat .badge-katalog-no { font-size: 13px; }
-  /* Kode / AKD / KFA: tetap satu ketukan untuk salin, tapi tenang (mono 12.5, --text-secondary) */
-  #app-root #results .rcard.rc3 .rcard-meta { gap: 4px 12px; }
-  #app-root #results .rcard.rc3 .rcard-meta .mi > span,
-  #app-root #results .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
-  #app-root #results .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
-  /* Tombol Tambah 44px, satu-satunya aksi yang menulis ke sesi (kartu sendiri tetap tanpa handler klik) */
-  #app-root #results .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; }
-  #app-root #results .rcard.rc3 .btn-clip-toggle { width: auto; min-width: 112px; height: var(--tap); min-height: var(--tap); padding: 0 16px; font-size: 14px; border-radius: var(--r-ctrl); }
-  #app-root #results .rcard.rc3 .btn-clip-toggle.in-clip { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
-  /* Ikon alat: target sentuh 40px; di layar sentuh selalu tampil (aturan hover:none di style.css) */
-  #app-root #results .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
-  #app-root #results .rcard.rc3 .rc-tool .ti { font-size: 18px; }
-  #app-root #results .rcard.rc3 .rcard-tools { align-self: end; margin-right: -8px; }
-
-  /* ---- Input: 16px supaya Brave/Chrome Android tidak zoom saat fokus ---- */
-  #app-root input[type="text"], #app-root input[type="search"], #app-root input[type="number"],
-  #app-root select, #app-root textarea, #app-root .filter-select, #app-root .conv-select, #app-root .prj-input {
-    font-size: 16px; min-height: 44px;
-  }
-  #app-root #search-input { height: 48px; font-size: 16px; padding-left: 40px; }
-  #app-root .search-wrap .clear-btn { width: 44px; height: 44px; }
-
-  /* ---- Filter: chip satu baris yang bisa digeser, bukan tumpukan yang makan layar ---- */
-  #app-root .filters {
-    flex-wrap: nowrap; overflow-x: auto; gap: 8px; margin: 8px -12px 0; padding: 2px 12px 6px;
-    scrollbar-width: none; scroll-snap-type: x proximity;
-  }
-  #app-root .filters::-webkit-scrollbar { display: none; }
-  /* Ujung kanan memudar = isyarat masih bisa digeser */
-  #app-root .filters { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-  #app-root .filters .toggle-btn { flex: 0 0 auto; scroll-snap-align: start; border-radius: 999px; }
-  #app-root .toggle-btn, #app-root .pr-add-clip-btn { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
-  #app-root .meta-row { flex-wrap: wrap; gap: 8px; }
-  #app-root .meta-row .filter-select { flex: 1 1 140px; }
-
-  /* ---- Converter: area tempel luas, aksi menempel di bawah supaya selalu terjangkau jempol ---- */
-  #app-root .conv-input { min-height: 160px; font-size: 16px; }
-  #app-root .conv-run-row { flex-direction: column; align-items: stretch; gap: 8px; }
-  #app-root .conv-run-row > * { width: 100%; justify-content: center; }
-  #app-root .conv-actions { flex-direction: column; align-items: stretch; gap: 8px; }
-  #app-root .conv-actions > .pr-add-clip-btn { width: 100%; justify-content: center; }
-  #app-root .conv-actions-copy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #app-root .conv-actions-copy .conv-select { grid-column: 1 / -1; width: 100%; }
-  #app-root .conv-actions-copy .toggle-btn { justify-content: center; }
-  #app-root .conv-actions-note { flex: 0 0 auto; text-align: center; margin-top: 0; }
-  /* Dropdown custom Converter (shared/ui-select.js, varian .ui-select-choice): selebar kolom, target sentuh 44px */
-  #app-root .conv-run-row > .ui-select { display: flex; }
-  #app-root .conv-actions-copy > .ui-select { grid-column: 1 / -1; display: flex; width: 100%; }
-  #app-root .conv-run-row .ui-select-btn,
-  #app-root .conv-actions-copy .ui-select-btn { width: 100%; min-height: 44px; justify-content: flex-start; font-size: 13px; }
-  #app-root .conv-run-row .ui-select-label,
-  #app-root .conv-actions-copy .ui-select-label { flex: 1; min-width: 0; max-width: none; text-align: left; }
-
-  /* ---- Cari SET / Riwayat / Dictionary / Project ---- */
-  #app-root .dict-toolbar { position: static; }
-  #app-root #panel-body-riwayat { overflow-y: auto; }
-  #app-root #panel-body-riwayat .pane-top { border-bottom: 0; }
-  #app-root #panel-body-riwayat .pane-scroll { flex: 0 0 auto; overflow: visible; }
-  #app-root .setcari-bar { flex-direction: column; align-items: stretch; gap: 8px; }
-  #app-root .setcari-seg { display: flex; gap: 8px; }
-  #app-root .setcari-seg .toggle-btn { flex: 1; justify-content: center; }
-  #app-root .riwayat-toolbar, #app-root .dict-toolbar { flex-wrap: wrap; gap: 8px; }
-  #app-root .riwayat-toolbar .filter-select, #app-root .dict-toolbar .filter-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
-  #app-root .riwayat-scope { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
-  #app-root .riwayat-scope-btn { min-height: 44px; flex: 0 0 auto; }
-  #app-root .dict-stats-row { overflow-x: auto; scrollbar-width: none; }
-  #app-root .dict-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  #app-root .prj-trx-fields { flex-direction: column; align-items: stretch; }
-  #app-root .prj-harga { width: 100%; height: 44px; font-size: 16px; }
-
-  /* ---- Panel Clipboard ---- */
-  #app-root .clip-tab-row { overflow-x: auto; scrollbar-width: none; }
-  #app-root .clip-tab-row > * { min-height: 44px; flex: 0 0 auto; }
-  #app-root .clip-strip-actions .clip-header-icon-btn, #app-root .clip-strip-actions .clip-header-edit-btn,
-  #app-root .clip-strip-actions .btn-end-sesi { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-  #app-root .clip-footer { position: sticky; bottom: var(--dock-space); background: var(--surface); padding-bottom: 12px; }
-
-  /* ---- Modal -> bottom sheet layar penuh bawah ---- */
-  #app-root .modal-overlay, .modal-overlay.show { align-items: flex-end !important; padding: 0 !important; }
-  #app-root .modal-box, .modal-overlay .modal-box {
-    width: 100% !important; max-width: 100% !important; max-height: 92dvh; overflow-y: auto;
-    border-radius: var(--r-sheet) var(--r-sheet) 0 0 !important; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* Clipboard count punya aturan ber-ID di style.css; di HP sudah diganti bar bawah */
+  #app-root .panel-collapse-btn, #app-root .panel-search-rail, #app-root .subtab-row { display: none !important; }
   #app-root #hdr-clip-count-wrap { display: none !important; }
-  #app-root .pw-topbar-actions .toggle-btn { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
 
-  /* ---- Kartu Riwayat / Berjalan: judul tidak boleh terjepit pill status ---- */
-  #app-root .rc-head { flex-direction: column; align-items: stretch; gap: 8px; }
-  #app-root .rc-title { flex: none; width: 100%; }
-  #app-root .rc-name { font-size: 15px; overflow-wrap: break-word; word-break: normal; }
-  #app-root .rc-head .ro-pill { align-self: flex-start; height: 32px; font-size: 12px; }
-  #app-root .rc-sub { gap: 4px 14px; font-size: 12.5px; }
-  #app-root .rc-stats { font-size: 13px; }
-  #app-root .rc-time { margin-left: 0; flex: 1 1 100%; }
-  #app-root .rc-actions { gap: 8px; }
-  #app-root .rc-act { height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; flex: 1 1 auto; justify-content: center; }
-  #app-root .rcard-top { flex-wrap: wrap; }
-  #app-root .rcard-name { flex: 1 1 100%; font-size: 14.5px; overflow-wrap: break-word; }
-  #app-root .sesi-delete-btn { width: 40px; height: 40px; }
-  #app-root .riwayat-card, #app-root .rcard { padding: 14px; }
-
-  /* ══ Dock kaca mengambang (5 tujuan) + lens yang meluncur ══ */
-  .konv-bottombar {
-    display: flex; position: absolute; left: 12px; right: 12px; z-index: 20; --kb-i: 0;
-    bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px)); height: var(--dock-h);
-    padding: 0 6px; border-radius: var(--r-dock);
+  /* ══ Dock: bar aksi (slot) di atas [nav 4 tujuan + tombol ＋] ══ */
+  .konv-dock {
+    display: flex; flex-direction: column; gap: 8px; position: absolute; left: 10px; right: 10px; z-index: 20; pointer-events: none;
+    bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));
   }
-  /* Lens: SATU penanda aktif. Tanpa backdrop-filter sendiri (tidak boleh kaca di dalam kaca). */
+  .konv-dock > *, .konv-dock .kd-slot > * { pointer-events: auto; }
+  .kd-slot { display: flex; flex-direction: column; gap: 8px; }
+  .kd-row { display: flex; gap: 8px; align-items: center; }
+  .konv-bottombar { display: flex; position: relative; flex: 1 1 auto; min-width: 0; --kb-i: 0; height: var(--dock-h); padding: 0 6px; border-radius: var(--r-dock); }
   .kb-lens {
-    position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5);
+    position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4);
     border-radius: calc(var(--r-dock) - 6px); background: var(--accent-bg); box-shadow: var(--glass-edge);
-    transform: translateX(calc(var(--kb-i) * 100%)); transition: transform var(--dur-lens) var(--ease-lens);
-    pointer-events: none;
+    transform: translateX(calc(var(--kb-i) * 100%)); transition: transform var(--dur-lens) var(--ease-lens), opacity .2s; pointer-events: none;
   }
+  .konv-bottombar.no-active .kb-lens { opacity: 0; }
   .kb-dest {
     position: relative; z-index: 1; flex: 1 1 0; min-width: 0; border: 0; background: none; font-family: inherit; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    color: var(--text-muted); padding: 6px 0; -webkit-tap-highlight-color: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-secondary); padding: 6px 0;
   }
   .kb-pill { position: relative; height: 26px; display: flex; align-items: center; justify-content: center; }
   .kb-pill .ti { font-size: 22px; }
@@ -282,44 +81,355 @@
   .kb-dest.is-active { color: var(--accent-text); }
   .kb-dest.is-active .kb-label { font-weight: 700; }
   .kb-dest:active .kb-pill { opacity: .6; }
-  .kb-dest:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-dock); }
+  .kb-dest:focus-visible, .kd-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-dock); }
   .kb-dot { position: absolute; top: 0; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-sizing: content-box; }
   .kb-dot[hidden], .konv-sheet-count[hidden] { display: none; }
+  .kd-fab {
+    flex: 0 0 auto; width: calc(var(--dock-h) - 2px); height: calc(var(--dock-h) - 2px); border: 0; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 28px; color: #fff; background: rgba(0, 96, 223, .9);
+    transition: transform .2s var(--ease-lens);
+  }
+  html[data-theme="dark"] .kd-fab { background: rgba(11, 95, 196, .92); }
+  .kd-fab[aria-pressed="true"] { transform: rotate(45deg); }
+  .kd-fab:active { filter: brightness(.9); }
 
-  /* ══ Sheet "Lainnya" + sheet pindah modul ══ */
-  .konv-sheet { display: block; position: fixed; inset: 0; z-index: 80; }
+  /* Bar aksi kaca */
+  .kd-bar { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 6px 6px 18px; border-radius: 28px; }
+  .kd-bar[hidden] { display: none; }
+  .kd-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .kd-main { font-size: 18px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .kd-sub { font-size: 12px; color: var(--text-secondary); }
+  .kd-bar.kd-host { padding: 6px; }
+  .kd-btn, .kd-host > button:not(.clear-btn), .kd-host .sph-generate {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 18px; border: 0; border-radius: 22px;
+    font: inherit; font-size: 15px; font-weight: 600; color: var(--text); background: var(--surface-2); cursor: pointer; white-space: nowrap;
+  }
+  .kd-btn b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--glass-line); font-size: 12px; }
+  .kd-btn.is-primary, .kd-host > button:not(.clear-btn) { background: var(--kp); color: #fff; }
+  .kd-btn.is-wa { background: var(--kwa); color: #fff; min-height: 54px; }
+  .kd-btn.is-record { background: var(--kwa); color: #fff; }
+  .kd-btn.is-danger { background: var(--kdanger); color: #fff; }
+  .kd-btn.kd-wide, .kd-host > button:not(.clear-btn) { flex: 0 0 auto; width: 100%; min-height: 48px; }
+  .kd-host > button:not(.clear-btn) { flex: 1 1 auto; }
+  .kd-btn:disabled, .kd-host > button:disabled { opacity: .5; cursor: not-allowed; }
+  .kd-btn:active:not(:disabled) { filter: brightness(.92); }
+  .kd-btn:focus-visible, .konv-sheet-item:focus-visible, .kt-paste:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Tombol asli yang dipindah ke dock: buang gaya lama (ukuran kecil, ikon-only, dst.) */
+  .kd-host > .sesi-new-pill, .kd-host > #setcari-search-btn, .kd-host > #sph-generate-btn { display: inline-flex !important; width: 100%; height: auto; margin: 0; font-size: 15px; }
+  .kd-host > #sph-generate-btn[disabled] { opacity: .5; }
+  /* Kolom cari di dock: input polos di dalam kaca */
+  .kd-host > .search-wrap { position: relative; flex: 1 1 auto; margin: 0; padding: 0; background: none; border: 0; display: block; }
+  .kd-host > .search-wrap input, #app-root .kd-host > .search-wrap input { width: 100%; height: 48px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 44px 0 42px; font-size: 16px; color: var(--text); }
+  .kd-host > .search-wrap input:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 24px; }
+  .kd-host > .search-wrap > .ti-search { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--text-secondary); }
+  .kd-host > .search-wrap .clear-btn { right: 2px; width: 44px; height: 44px; }
+  .kd-host > .search-wrap #autocomplete { top: auto; bottom: calc(100% + 12px); max-height: 46dvh; overflow-y: auto; border-radius: 18px; }
+
+  /* Keyboard terbuka: dock naik mengikuti visualViewport; nav + ＋ disembunyikan; layar tanpa kolom di dock tidak butuh dock */
+  #app-root.konv-kb-open .konv-dock { bottom: calc(var(--konv-kb, 0px) + 8px); }
+  #app-root.konv-kb-open .kd-row { display: none; }
+  #app-root.konv-kb-open:not(.konv-kb-slot) .konv-dock { display: none; }
+
+  /* ══ Sheet kaca ══ */
+  .konv-sheet { display: block; position: fixed; inset: 0; z-index: 50; } /* di bawah .modal-overlay (60): konfirmasi brand tampil DI ATAS sheet Kirim */
   .konv-sheet[hidden] { display: none; }
   .konv-sheet-scrim { position: absolute; inset: 0; background: var(--overlay); }
   .konv-sheet-box {
-    position: absolute; left: 0; right: 0; bottom: 0; max-height: 85dvh; display: flex; flex-direction: column; overflow: hidden;
-    background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-    box-shadow: 0 -4px 24px rgba(0, 0, 0, .18); animation: kbSheetUp var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(.22, 1, .36, 1));
+    position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--konv-kb, 0px)); display: flex; flex-direction: column; overflow: hidden;
+    max-height: calc(88dvh - var(--konv-kb, 0px)); border-radius: 28px; animation: kbSheetUp var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(.22, 1, .36, 1));
   }
-  /* Grabber + judul = kaca lapis kedua; badan sheet tetap solid supaya daftar terbaca */
-  .konv-sheet-head.glass { flex: 0 0 auto; background: var(--glass-tint-2); box-shadow: inset 0 -1px 0 var(--glass-line); padding: 8px 16px 6px; }
-  .konv-sheet-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 8px calc(12px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
-  .konv-sheet-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: 0 auto 6px; }
-  .konv-sheet-title { font-size: 15px; font-weight: 600; color: var(--text); padding: 2px 0 4px; }
-  .konv-sheet-sep { height: 1px; background: var(--border); margin: 6px 16px; }
+  .konv-sheet-head { flex: 0 0 auto; padding: 8px 16px 0; }
+  .konv-sheet-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 4px; }
+  .konv-sheet-title { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; color: var(--text); min-height: var(--tap); }
+  .konv-sheet-x { width: var(--tap); height: var(--tap); margin-right: -12px; border: 0; background: none; border-radius: 50%; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
+  .konv-sheet-body { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px calc(14px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
+  .konv-sheet-body [hidden] { display: none !important; }
   .konv-sheet-item {
-    width: 100%; min-height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
-    border: 0; background: none; border-radius: var(--r-ctrl); font-family: inherit; font-size: 15px; font-weight: 500;
-    color: var(--text); text-align: left; cursor: pointer;
+    width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 6px 14px; border: 0; background: var(--surface-2);
+    border-radius: 20px; font-family: inherit; font-size: 15px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; flex: 0 0 auto;
   }
-  .konv-sheet-item .ti { font-size: 22px; color: var(--text-secondary); }
-  .konv-sheet-item:active { background: var(--surface-2); }
+  .konv-sheet-item:disabled { opacity: .5; }
+  .konv-sheet-item > .ti:first-child { font-size: 22px; color: var(--text-secondary); }
+  .konv-sheet-item.is-danger, .konv-sheet-item.is-danger > .ti:first-child { color: var(--danger); }
+  .konv-sheet-item .ksi-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .konv-sheet-item small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+  .konv-sheet-item .ksi-go { color: var(--text-muted); font-size: 18px; }
+  .konv-sheet-item:active { filter: brightness(.95); }
   .konv-sheet-item.is-current { color: var(--accent-text); background: var(--accent-bg); }
-  .konv-sheet-item.is-current .ti { color: var(--accent-text); }
-  .konv-sheet-count { margin-left: auto; min-width: 22px; padding: 0 7px; height: 22px; line-height: 22px; border-radius: 11px; background: var(--accent-bg); color: var(--accent-text); font-size: 12px; font-weight: 700; text-align: center; }
-  /* Hanya transform (tanpa opacity): backdrop-filter di dalam elemen berpudar bisa berhenti bekerja */
+  .konv-sheet-count { min-width: 22px; padding: 0 7px; height: 22px; line-height: 22px; border-radius: 11px; background: var(--accent-bg); color: var(--accent-text); font-size: 12px; font-weight: 700; text-align: center; }
+  .konv-sheet-pair, .ks-pair { display: flex; gap: 8px; }
+  .konv-sheet-pair > *, .ks-pair > * { flex: 1 1 0; min-width: 0; }
   @keyframes kbSheetUp { from { transform: translateY(24px); } to { transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .konv-sheet-box { animation: none; } .kb-lens { transition: none; } }
+  .kc-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 6px 4px 0; }
+  .kc-status { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
+  .kc-status:empty { display: none; }
+  .kc-group { display: flex; flex-direction: column; gap: 8px; }
+  .kc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kc-grid > * { min-height: var(--tap); justify-content: center; }
+  .kc-row { display: flex; flex-direction: column; gap: 8px; }
+  /* Elemen asli yang dipindah ke sheet ⋯ */
+  .kc-row #btn-permintaan { width: 100%; min-height: 56px; justify-content: flex-start; gap: 14px; padding: 6px 14px; border: 0; border-radius: 20px; background: var(--surface-2); font-size: 15px; font-weight: 500; position: relative; }
+  .kc-row #btn-permintaan .toggle-btn-label { display: inline; }
+  .kc-row #btn-permintaan .toggle-btn-count { position: static; margin-left: auto; }
+  .kc-row .ui-select, .kc-row .ui-select-btn { width: 100%; }
+  .kc-row .ui-select-btn { min-height: 48px; justify-content: flex-start; font-size: 14px; }
+  .kc-row .ui-select-menu { position: static; box-shadow: none; max-height: none; width: 100%; margin-top: 6px; }
+  .kc-grid .toggle-btn, .kc-grid button { width: 100%; min-height: var(--tap); border-radius: 16px; justify-content: center; font-size: 14px; }
+  .kc-row .rt-feed-wrap { width: 100%; }
+  .kc-row .rt-feed-toggle { width: 100%; min-height: 56px; justify-content: flex-start; gap: 14px; padding: 6px 14px; border-radius: 20px; background: var(--surface-2); border: 0; }
+  .kc-row .rt-feed-toggle #rt-feed-toggle-label { display: inline; }
+  .kc-row .rt-feed-collapsible { position: static !important; width: auto !important; box-shadow: none; border: 0; background: none; }
+  .kc-row .clip-header-form { display: flex; flex-direction: column; gap: 12px; padding: 0; }
+  .kc-row .clip-header-form .form-group { width: 100%; }
 
-  /* Fallback kaca berlapis (selaras primitif .glass di pnm-universal.css): tanpa dukungan / reduced-transparency / forced-colors -> solid */
+  /* Sheet Kirim */
+  .ks-seg { display: flex; padding: 3px; gap: 3px; border-radius: 22px; background: var(--surface-2); }
+  .ks-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 19px; background: none; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; }
+  .ks-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+  .ks-total { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 4px; color: var(--text-secondary); }
+  .ks-total b { font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .ks-note { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
+  .ks-note:empty { display: none; }
+  .ks-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 4px; color: var(--accent-text); font-size: 14px; font-weight: 600; }
+
+  /* Snackbar Undo */
+  .konv-snack {
+    display: flex; position: absolute; left: 12px; right: 12px; z-index: 45; align-items: center; gap: 8px; min-height: 52px; padding: 4px 6px 4px 18px; border-radius: 26px;
+    bottom: calc(var(--konv-dock-h, 96px) + 8px); color: var(--text); font-size: 14px;
+  }
+  .konv-snack[hidden] { display: none; }
+  .ksn-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ksn-undo { min-height: var(--tap); padding: 0 16px; border: 0; border-radius: 22px; background: var(--kp); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+
+  /* ══ Tempel ══ */
+  .konv-tempel {
+    display: flex; flex-direction: column; gap: 10px; position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; overflow-y: auto; background: var(--bg);
+    top: calc(var(--hdr-h) + env(safe-area-inset-top, 0px)); padding: 14px 14px var(--dock-space);
+  }
+  .konv-tempel[hidden] { display: none; }
+  .kt-paste {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; border: 0; border-radius: 28px;
+    background: var(--kp); color: #fff; font: inherit; cursor: pointer;
+  }
+  .kt-paste .ti { font-size: 28px; }
+  .kt-paste b { font-size: 19px; }
+  .kt-paste small { font-size: 13px; opacity: .95; }
+  .kt-paste:active { background: var(--kp-d); }
+  .kt-sec { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .kt-list { display: flex; flex-direction: column; gap: 8px; }
+  .kt-card { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+  .kt-card-t { flex: 1 1 auto; min-width: 0; }
+  .kt-card-n { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kt-card-m { margin-top: 2px; font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kt-all { min-height: var(--tap); border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+  .kt-all[hidden], .kt-sec[hidden] { display: none; }
+
+  /* ══ Clipboard ══ */
+  #app-root .clip-title-row, #app-root .clip-header-form-collapsible, #app-root .clip-footer, #app-root .clip-stage-label { display: none; }
+  #app-root .clip-sticky-top { padding-top: 8px; }
+  #app-root .clip-header { padding: 0; border: 0; background: none; }
+  #app-root .clip-tab-row {
+    display: flex; gap: 3px; margin: 4px 12px 0; padding: 3px; border-radius: 22px; background: var(--surface-2); overflow: visible; border: 0;
+  }
+  #app-root .clip-tab-row > .clip-tab-btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 0 6px; border: 0; border-radius: 19px; background: none; color: var(--text-secondary); }
+  #app-root .clip-tab-btn > i { display: none; }
+  #app-root .clip-tab-btn .clip-tab-label { display: inline; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #app-root .clip-tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); }
+  #app-root .clip-tab-btn.active .clip-tab-label { font-weight: 700; }
+  #app-root .conv-step-hint { display: none; }
+  #app-root #clip-tab-panel-list .clip-body { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
+  #app-root #clip-list, #app-root #clip-empty { flex: 1 1 100%; }
+  #app-root #clip-list { overflow-x: clip; display: flex; flex-direction: column; gap: 10px; }
+  /* Chip peringatan */
+  #app-root .brand-sesi-status, #app-root .clip-stok-bar { margin: 0; padding: 0; flex: 0 0 auto; width: auto; max-width: 100%; }
+  #app-root .clip-stok-bar[hidden] { display: none; }
+  #app-root .brand-sesi-status {
+    display: inline-flex; align-items: center; width: auto; min-height: 40px; padding: 0 14px; border-radius: 20px; cursor: pointer;
+    background: var(--surface-2); color: var(--text-secondary); font-size: 0; line-height: 1.4; border: 0;
+  }
+  #app-root .brand-sesi-status[hidden] { display: none; }
+  #app-root .brand-sesi-status::before { content: attr(data-chip); font-size: 13px; font-weight: 600; }
+  #app-root .brand-sesi-status.brand-sesi-bahaya { background: var(--warn-soft); color: var(--warn-text); }
+  #app-root .brand-sesi-status.brand-sesi-bahaya::before { content: "⚠ " attr(data-chip); }
+  #app-root .brand-sesi-status.is-open { flex: 1 1 100%; width: 100%; font-size: 13px; padding: 10px 14px; border-radius: 16px; }
+  #app-root .brand-sesi-status.is-open::before { display: none; }
+  #app-root .brand-sesi-status:focus-visible, #app-root .clip-stok-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #app-root .clip-stok-chip { min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--warn-soft); color: var(--warn-text); border: 0; }
+  #app-root .clip-stok-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--warn); }
+  /* Kartu item: info kiri, stepper kanan, geser kiri = hapus */
+  #app-root .clip-item {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "info step" "harga step"; align-items: center; gap: 6px 12px;
+    margin: 0; padding: 12px 12px 12px 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border);
+    touch-action: pan-y; transform: translateX(var(--sw, 0px)); transition: transform .2s var(--ease-smooth-out, ease-out); user-select: none; -webkit-user-select: none;
+  }
+  #app-root .clip-item.is-dragging { transition: none; }
+  #app-root .clip-item::after {
+    content: "Hapus"; position: absolute; top: 0; bottom: 0; left: calc(100% + 8px); width: 96px; display: flex; align-items: center; justify-content: center;
+    border-radius: 20px; background: var(--kdanger); color: #fff; font-weight: 700; font-size: 15px;
+  }
+  #app-root .clip-item-info { grid-area: info; min-width: 0; }
+  #app-root .clip-item-right { display: contents; }
+  #app-root .clip-item-harga { grid-area: harga; font-size: 14px; font-weight: 700; color: var(--success); font-variant-numeric: tabular-nums; }
+  #app-root .clip-item-name { font-size: 15px; font-weight: 600; line-height: 1.3; white-space: normal; overflow: visible; }
+  #app-root .clip-item-name-t { white-space: normal; }
+  #app-root .clip-item-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #app-root .clip-remove { display: none; } /* ganti: geser kiri + Undo, atau qty turun dari 1 (konfirmasi) */
+  #app-root .qty-ctrl { grid-area: step; gap: 0; padding: 2px; border-radius: 16px; background: var(--surface-2); border: 0; }
+  #app-root .qty-ctrl .qty-btn { width: 44px; height: 44px; min-width: 44px; border: 0; border-radius: 14px; background: none; font-size: 20px; color: var(--text); }
+  #app-root .qty-ctrl .qty-btn:active { background: var(--glass-line); }
+  #app-root .qty-ctrl .qty-input { width: 40px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; text-align: center; font-size: 16px; font-weight: 700; -moz-appearance: textfield; }
+  #app-root .qty-ctrl .qty-input::-webkit-outer-spin-button, #app-root .qty-ctrl .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  /* ══ Kebutuhan ══ */
+  #app-root .kb-head { flex-wrap: wrap; gap: 4px 8px; padding: 8px 12px; }
+  #app-root .kb-refresh-status { display: none; }
+  #app-root .kb-head-btns { margin-left: auto; gap: 4px; }
+  #app-root .kb-add-section-btn { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
+  #app-root .kb-add-section-btn i { font-size: 18px; }
+  #app-root .kb-head-btns .kb-collapse-btn { width: var(--tap); height: var(--tap); }
+  #app-root .konv-kbchips { display: flex; gap: 8px; padding: 4px 12px 8px; }
+  #app-root .konv-kbchips button { flex: 1 1 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  #app-root .konv-kbchips button[aria-pressed="true"] { background: var(--kp); color: #fff; }
+  #app-root .kb-list[data-kbf="belum"] .kb-item.terpenuhi, #app-root .kb-list[data-kbf="cocok"] .kb-item:not(.terpenuhi) { display: none; }
+  #app-root .kb-list { padding: 0 12px var(--dock-space); display: flex; flex-direction: column; gap: 10px; }
+  #app-root .kb-item { border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+  #app-root .kb-item-header, #app-root .kb-item-actions button, #app-root .kb-item-copy { min-height: 44px; }
+  #app-root #kb-empty-cta { min-height: 52px; padding: 0 22px; font-size: 15px; border-radius: 26px; background: var(--kp); color: #fff; border: 0; }
+  #app-root #kb-empty-state { padding: 28px 20px; }
+
+  /* ══ Buat SPH: satu kolom, isi form tidak tertutup bar ══ */
+  #app-root .sph-form, #app-root .sph-panel { display: flex; flex-direction: column; gap: 12px; padding-bottom: var(--dock-space); }
+  #app-root .sph-span-2 { grid-column: auto; }
+  #app-root .sph-form input, #app-root .sph-form select { width: 100%; }
+  #app-root .sph-preview-wrap { min-height: 0; }
+
+  /* ══ Cari Produk ══ */
+  #app-root[data-subtab="cari"] #panel-search { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #app-root[data-subtab="cari"] #panel-search > * { flex: 0 0 auto; }
+  #app-root[data-subtab="cari"] .panel-header, #app-root[data-subtab="cari"] #cari-controls { display: contents; }
+  #app-root[data-subtab="cari"] .filters { margin: 0; padding: 10px var(--pane-inset) 6px; }
+  #app-root[data-subtab="cari"] #panel-body-cari { overflow: visible; min-height: auto; }
+  #app-root[data-subtab="cari"] #panel-body-cari > .pane-scroll { overflow: visible; flex: 0 0 auto; padding-bottom: 8px; }
+  #app-root[data-subtab="cari"] #pagination { position: static; }
+  #app-root #results { gap: 10px; }
+  #app-root #results .rcard.rc3 {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "harga cta" "sub cta" "status status" "meta tools";
+    column-gap: 12px; row-gap: 6px; padding: 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); box-shadow: none;
+  }
+  #app-root #results .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
+  #app-root #results .rcard.rc3 .rcard-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  #app-root #results .rcard.rc3 .rcard-harga, #app-root #results .rcard.rc3 .rcard-sub-wrap { text-align: left; }
+  #app-root #results .rcard.rc3 .rcard-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #app-root #results .rcard.rc3 .rcard-sub { font-size: 13px; }
+  #app-root #results .rcard.rc3 .rcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+  #app-root #results .rcard.rc3 .rcard-meta { gap: 4px 12px; }
+  #app-root #results .rcard.rc3 .rcard-meta .mi > span, #app-root #results .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+  #app-root #results .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
+  #app-root #results .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
+  /* ＋ bulat (ikon saja) bila belum di Clipboard; stepper bila sudah */
+  #app-root #results .rcard.rc3 .btn-clip-toggle { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 24px; background: var(--kp); border: 0; color: #fff; font-size: 0; }
+  #app-root #results .rcard.rc3 .btn-clip-toggle .ti { font-size: 22px; }
+  #app-root #results .rcard.rc3 .btn-clip-toggle span { display: none; }
+  #app-root #results .rcard.rc3 .rcard-cta.has-step .btn-clip-toggle { display: none; }
+  .konv-step { display: flex; align-items: center; padding: 2px; border-radius: 16px; background: var(--surface-2); }
+  .konv-step button { width: 44px; height: 44px; border: 0; border-radius: 14px; background: none; color: var(--text); font-size: 20px; cursor: pointer; }
+  .konv-step button:active { background: var(--glass-line); }
+  .konv-step b { min-width: 28px; text-align: center; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+  #app-root #results .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
+  #app-root #results .rcard.rc3 .rc-tool .ti { font-size: 18px; }
+  #app-root #results .rcard.rc3 .rcard-tools { align-self: end; margin-right: -8px; }
+
+  /* ── Input 16px (cegah zoom Android/Brave) + chip filter ── */
+  #app-root input[type="text"], #app-root input[type="search"], #app-root input[type="number"], #app-root input[type="date"],
+  #app-root select, #app-root textarea, #app-root .filter-select, #app-root .conv-select, #app-root .prj-input { font-size: 16px; min-height: 44px; }
+  #app-root .filters { flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  #app-root .filters::-webkit-scrollbar { display: none; }
+  #app-root .filters .toggle-btn { flex: 0 0 auto; scroll-snap-align: start; border-radius: 999px; }
+  #app-root .toggle-btn, #app-root .pr-add-clip-btn { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 22px; }
+  #app-root .meta-row { flex-wrap: wrap; gap: 8px; }
+
+  /* ══ Berjalan ══ */
+  #app-root #panel-body-sesi .sesi-toolbar, #app-root .sesi-new-pill:not(.kd-host > *) { display: none; }
+  #app-root .sesi-card { border-radius: 20px; padding-right: 14px; }
+  #app-root .sesi-card::after { content: "Buka ›"; display: inline-flex; align-items: center; min-height: 36px; margin-top: 4px; color: var(--accent-text); font-weight: 600; font-size: 14px; }
+  #app-root .sesi-delete-btn { top: 10px; right: 10px; width: 44px; height: 44px; }
+  #app-root .sesi-wa-btn { top: 10px !important; right: 58px !important; width: 44px !important; height: 44px !important; }
+  #app-root #panel-body-sesi .rcard-top { padding-right: 112px !important; }
+
+  /* ══ Converter: Cek hasil ══ */
+  #app-root .conv-hint { font-size: 13px; color: var(--text-secondary); }
+  #app-root .conv-input { min-height: 180px; font-size: 16px; border-radius: 20px; padding: 14px; }
+  #app-root .conv-run-row, #app-root #conv-actions { display: none !important; } /* isinya pindah ke ⋯ / bar bawah */
+  #app-root[data-konv-conv="hasil"] .conv-input-wrap, #app-root[data-konv-conv="hasil"] #conv-status { display: none; }
+  #app-root #conv-results { display: flex; flex-direction: column; gap: 10px; }
+  #app-root #conv-results > .kb-item { order: -1; border-radius: 20px; background: var(--surface); border: 1px solid var(--danger); }
+  #app-root #conv-results .conv-row { border-radius: 20px; background: var(--surface); border: 1px solid var(--border); margin: 0; padding: 12px 14px; align-items: center; }
+  /* Baris gagal: ajakan "Perbaiki" (header baris = tombol buka/tutup asli; isi perbaikan = pilih varian / cari manual di katalog) */
+  #app-root #conv-results > .kb-item.tidak-terpenuhi .kb-item-chevron { display: none; }
+  #app-root #conv-results > .kb-item.tidak-terpenuhi .kb-item-header::after {
+    content: "Perbaiki"; flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--warn-soft); color: var(--warn-text); font-size: 13px; font-weight: 700;
+  }
+  #app-root #conv-results > .kb-item.tidak-terpenuhi.expanded .kb-item-header::after { content: "Tutup"; }
+  #app-root .conv-check { width: 24px; height: 24px; margin: 10px; }
+  #app-root #conv-results .conv-manual-pick, #app-root #conv-results .conv-alt-pick, #app-root #conv-results .conv-alt-toggle { min-height: 44px; }
+
+  /* ══ Riwayat / Project / Cari SET / Dictionary: kartu, filter jadi chip ══ */
+  #app-root #panel-body-riwayat { overflow-y: auto; }
+  #app-root #panel-body-riwayat .pane-top { border-bottom: 0; }
+  #app-root #panel-body-riwayat .pane-scroll { flex: 0 0 auto; overflow: visible; }
+  #app-root .riwayat-toolbar, #app-root .dict-toolbar, #app-root .setcari-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  #app-root .riwayat-toolbar .ui-select, #app-root .dict-toolbar .ui-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  #app-root .riwayat-toolbar .ui-select-btn, #app-root .dict-toolbar .ui-select-btn { width: 100%; border-radius: 22px; min-height: 44px; }
+  #app-root .riwayat-toolbar .filter-select, #app-root .dict-toolbar .filter-select { flex: 1 1 calc(50% - 4px); min-width: 0; border-radius: 22px; }
+  #app-root .riwayat-scope { display: flex; flex-wrap: wrap; gap: 8px; }
+  #app-root .riwayat-scope-btn { min-height: 44px; border-radius: 22px; }
+  #app-root .setcari-seg { display: flex; gap: 8px; width: 100%; }
+  #app-root .setcari-seg .toggle-btn { flex: 1; justify-content: center; }
+  #app-root .dict-toolbar { position: static; }
+  #app-root .dict-stats-row { overflow-x: auto; scrollbar-width: none; }
+  #app-root .dict-table-wrap { overflow: visible; }
+  #app-root .dict-table, #app-root .dict-table tbody, #app-root .dict-table tr, #app-root .dict-table td { display: block; width: 100%; }
+  #app-root .dict-table thead { display: none; }
+  #app-root .dict-table tr { margin-bottom: 10px; padding: 12px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); min-height: 56px; }
+  #app-root .dict-table td { padding: 0; border: 0; font-size: 13px; color: var(--text-secondary); }
+  #app-root .dict-table td.dict-term { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  #app-root .dict-table td.dict-col-freq, #app-root .dict-table td.dict-col-time { display: inline-block; width: auto; margin-right: 12px; }
+  #app-root .prj-list { display: flex; flex-direction: column; gap: 10px; }
+  #app-root .prj-toolbar .pr-add-clip-btn { display: none; } /* "Project Baru" ada di bar bawah */
+  #app-root .prj-trx-fields { flex-direction: column; align-items: stretch; }
+  #app-root .prj-harga { width: 100%; height: 44px; font-size: 16px; }
+  #app-root .rc-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  #app-root .rc-title { flex: none; width: 100%; }
+  #app-root .rc-name { font-size: 15px; overflow-wrap: break-word; }
+  #app-root .rc-head .ro-pill { align-self: flex-start; height: 32px; font-size: 12px; }
+  #app-root .rc-sub { gap: 4px 14px; font-size: 12.5px; }
+  #app-root .rc-act { height: 44px; padding: 0 14px; font-size: 13px; border-radius: 22px; flex: 1 1 auto; justify-content: center; }
+  #app-root .rcard-top { flex-wrap: wrap; }
+  #app-root .rcard-name { flex: 1 1 100%; font-size: 14.5px; overflow-wrap: break-word; }
+  #app-root .riwayat-card, #app-root .rcard { padding: 14px; }
+
+  /* ── Modal bawaan -> bottom sheet ── */
+  #app-root .modal-overlay, .modal-overlay.show { align-items: flex-end !important; padding: 0 !important; }
+  #app-root .modal-box, .modal-overlay .modal-box {
+    width: 100% !important; max-width: 100% !important; max-height: 92dvh; overflow-y: auto;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0 !important; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Fallback kaca: tanpa dukungan / reduced-transparency / forced-colors -> solid */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    #app-root .pw-topbar, .konv-sheet-head.glass { background: var(--surface); }
+    #app-root .pw-topbar { background: var(--surface); }
+    .kd-fab { background: var(--kp); }
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    #app-root .pw-topbar, .konv-sheet-head.glass { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #app-root .pw-topbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .kd-fab { background: var(--kp); }
+  }
+  @media (forced-colors: active) {
+    .kd-btn, .kt-paste, .ksn-undo, .kd-fab { border: 1px solid ButtonText; }
+    .kb-dest.is-active { outline: 2px solid Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .konv-sheet-box { animation: none; }
+    .kb-lens, .kd-fab, #app-root .clip-item { transition: none; }
   }
 }
