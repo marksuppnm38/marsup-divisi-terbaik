@@ -4202,3 +4202,23 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root .ng-field input,#app-root .ng-ov{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){#app-root .ng-box *{transition:none!important}}
+
+/* Gabung sesi (tab Buat SPH) */
+.gs-daftar{list-style:none;margin:0 0 8px;padding:0}
+.gs-daftar li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border,#8884)}
+.gs-nama{flex:1;min-width:0;overflow-wrap:anywhere}
+.gs-jml,.gs-dup small,.gs-opsi small{opacity:.7;font-size:12px}
+.gs-tambah,.gs-hapus,.gs-tutup,.gs-opsi{font:inherit;color:inherit;background:none;border:1px solid var(--border,#8886);border-radius:6px;padding:6px 10px;cursor:pointer}
+.gs-tambah{width:100%;border-style:dashed}
+.gs-total{margin:8px 0 0;font-weight:600}
+.gs-dup{margin-top:8px;padding:8px;border:1px solid #c98a1b;border-radius:6px}
+.gs-dup p{margin:0}
+.gs-dup-baris{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding-top:8px}
+.gs-dup-baris>div{flex:1 1 180px;min-width:0}
+.gs-dup strong,.gs-dup small{display:block}
+.gs-dialog{width:min(520px,calc(100vw - 24px));max-height:80vh;border:1px solid var(--border,#8886);border-radius:10px;padding:16px;background:var(--surface,Canvas);color:var(--text,CanvasText)}
+.gs-dialog::backdrop{background:#0008}
+.gs-dialog h3{margin:0 0 10px}
+.gs-dialog input{box-sizing:border-box;width:100%}
+.gs-hasil{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:48vh;overflow:auto}
+.gs-opsi{text-align:left;display:flex;flex-direction:column}

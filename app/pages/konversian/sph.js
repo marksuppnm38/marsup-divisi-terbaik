@@ -2,6 +2,8 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+import { buatGabungSesi } from './gabung-sesi.js';
+
 export function installSph(S) {
 // ══════════════════════════════════════════
 // SPH — Generate Surat Penawaran Harga langsung dari item yang ada di Clipboard
@@ -528,10 +530,7 @@ async function sphRecordToSupabase(record, ownerValue) {
     sphGetNextRevisi(sesiIdUntukSph)
   ]);
 
-  const headerRes = await S.sesiFetch('sph_records', {
-    method: 'POST',
-    headers: { 'Prefer': 'return=representation' },
-    body: JSON.stringify({
+  const header = {
       no_sph: record.nomorSph,
       tanggal_surat: record.tanggalSurat,
       distributor: record.distributor,
@@ -544,8 +543,20 @@ async function sphRecordToSupabase(record, ownerValue) {
       sesi_id: sesiIdUntukSph,
       konversi_record_id: konversiRecordId,
       revisi: revisiKe
-    })
+  };
+  const gabungan = record.sesiGabungan || [];
+  if (gabungan.length) header.sesi_gabungan = gabungan;
+  const kirimHeader = () => S.sesiFetch('sph_records', {
+    method: 'POST',
+    headers: { 'Prefer': 'return=representation' },
+    body: JSON.stringify(header)
   });
+  let headerRes = await kirimHeader();
+  // Kolom sesi_gabungan opsional (migration belum dijalankan) -> simpan tanpa kolom itu.
+  if (!headerRes.ok && header.sesi_gabungan) {
+    const e = await headerRes.clone().json().catch(() => ({}));
+    if (String(e.message || '').includes('sesi_gabungan')) { delete header.sesi_gabungan; headerRes = await kirimHeader(); }
+  }
   if (!headerRes.ok) {
     const errData = await headerRes.json().catch(() => ({}));
     throw new Error(errData.message || errData.hint || 'Gagal menyimpan header sph_records');
@@ -578,7 +589,8 @@ async function sphRecordToSupabase(record, ownerValue) {
   // (jadi_sph / klik_ekat) gak pernah diturunin. Best-effort: gagal tag jangan ngegagalin SPH.
   if (sesiIdUntukSph) {
     try {
-      await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(sesiIdUntukSph)}&hasil_order=is.null`, {
+      const semuaSesi = [sesiIdUntukSph, ...gabungan].map(encodeURIComponent).join(',');
+      await S.sesiFetch(`${S.SESI_TABLE}?id=in.(${semuaSesi})&hasil_order=is.null`, {
         method: 'PATCH',
         body: JSON.stringify({ hasil_order: 'jadi_sph' })
       });
@@ -674,6 +686,17 @@ function sphPrefillFromSession() {
 // beda total. Dipanggil dari resetChecklistUI() (titik pusat "sesi ganti") di
 // konversian.js, SEBELUM sphPrefillFromSession jalan lagi pas tab SPH dibuka —
 // jadi field kosong lagi dan keisi FRESH dari sesi yang baru dibuka.
+// Sumber produk berubah -> PDF/Word/Record lama sudah tidak mewakili isinya.
+const gabung = buatGabungSesi(S, {
+  onUbah() {
+    sphLastRecord = null;
+    for (const n of [sphRecordBtn, sphDownloadLink, sphDownloadLinkDocx, sphPreviewFrame]) if (n) n.style.display = 'none';
+    if (sphPreviewFrame) sphPreviewFrame.src = '';
+    if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
+    sphStatusEl.textContent = 'Sumber produk berubah. Generate ulang.';
+  }
+});
+
 window.sphFlow = {
   reset() {
     sphTanggalInput.value = '';
@@ -688,7 +711,7 @@ window.sphFlow = {
     if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
     if (sphDownloadLink) sphDownloadLink.style.display = 'none';
     if (sphDownloadLinkDocx) sphDownloadLinkDocx.style.display = 'none';
-    sphItemCountEl.textContent = String(S.clipboard.length);
+    gabung.reset();
   }
 };
 
@@ -699,6 +722,7 @@ window.onSphTabOpen = function () {
     sphApplyCompanyProfile('smy');
   }
   sphPrefillFromSession();
+  gabung.render();
 };
 
 // ===== LAYOUT PDF (diadaptasi dari generatesph.html) =====
@@ -1299,9 +1323,12 @@ async function sphGenerate() {
   // Gerbang keluar yang sama dengan Export/Record: SATU potret imutabel (layar==data, brand sesi). SELURUH SPH (tabel, lampiran,
   // cek brosur, Record SPH) dibuat dari `klipSph`; sebelumnya S.clipboard dibaca ulang di beberapa titik setelah await panjang,
   // dan loop brosur memakai indeks S.clipboard[u] yang bisa bergeser kalau kolaborator menambah/menghapus item.
-  const klipSph = await S.ambilSnapshotKeluar('SPH');
+  const klipSesi = await S.ambilSnapshotKeluar('SPH');
+  if (!klipSesi) return;
+  // Record Konversi otomatis tetap memakai isi sesi aktif saja, supaya item sesi lain tidak terhitung dua kali.
+  sphSnapshot = klipSesi;
+  const klipSph = await gabung.siapkan(klipSesi);
   if (!klipSph) return;
-  sphSnapshot = klipSph;
   if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga: klipSph.filter(S.itemTanpaHarga) }))) return;
 
   sphGenerateBtn.disabled = true;
@@ -1712,6 +1739,7 @@ async function sphGenerate() {
       .map(i => `${i.deskripsi}${i.qty ? ` (x${i.qty})` : ''}`)
       .join('; ');
     sphLastRecord = {
+      sesiGabungan: gabung.idSumber(),
       nomorSph,
       distributor: namaPt,
       tanggalSurat,
