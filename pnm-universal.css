@@ -13,6 +13,9 @@
    2026-11-08: Fase A motion (transitions-dev) — token motion di :root, guard reduced-motion
    global di akhir file, toast jadi satu sistem (transition + @starting-style, tanpa @keyframes
    toastIn/toastOut), transition:all diganti properti eksplisit (--transition-state). — Claude
+   2026-12-14: patch chrome HP. (1) token --shadow-seg (bayangan segmen aktif, terang + gelap); (2) blok @media (max-width:640px) setelah
+   .cmdk-overlay yang mencabut blur + will-change dari .modal-overlay / .detail-modal-overlay / .cmdk-overlay di HP (alasan: performa dan
+   konsistensi "satu lapis kaca" = dock; scrim dinaikkan sedikit agar latar tetap redup). Blok itu berdiri sendiri: hapus bloknya = blur kembali. — Claude
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ============================================================
@@ -219,6 +222,7 @@ html[data-theme="light"]{ color-scheme: light; }
   --hdr-h:52px;--dock-h:64px;--dock-gap:10px;--tap:44px;
   --ease-lens:cubic-bezier(.34,1.25,.64,1);
   --dur-lens:320ms;
+  --shadow-seg:0 1px 3px rgba(0,0,0,.18);
 }
 html[data-theme="dark"]{
   --glass-tint:rgba(28,28,30,.66);
@@ -227,6 +231,7 @@ html[data-theme="dark"]{
   --glass-edge:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.05);
   --glass-shadow:0 10px 30px rgba(0,0,0,.45);
   --glass-line:rgba(255,255,255,.07);
+  --shadow-seg:0 1px 3px rgba(0,0,0,.5);
 }
 .glass{
   background:var(--glass-tint);
@@ -1804,6 +1809,13 @@ body.no-delete .perm-hapus,body.no-delete #deleteBtn,body.no-delete #deleteAkdBt
    already needs to sit above everything else, unrelated to this fix). */
 .cmdk-overlay{display:none;position:fixed;inset:0;background:rgba(10,12,16,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);will-change:backdrop-filter;z-index:80;align-items:flex-start;justify-content:center;padding-top:12vh}
 .cmdk-overlay.open{display:flex}
+/* HP (<=640px): overlay modal TANPA blur. Satu-satunya blur di HP adalah dock (lihat app/mobile-shell.css). Scrim sedikit lebih pekat
+   supaya latar tetap redup tanpa blur. Blok ini berdiri sendiri: hapus bloknya untuk mengembalikan blur. */
+@media (max-width:640px){
+  .modal-overlay,.detail-modal-overlay,.cmdk-overlay{-webkit-backdrop-filter:none;backdrop-filter:none;will-change:auto}
+  .modal-overlay,.detail-modal-overlay{background:rgba(10,12,16,.62)}
+  .cmdk-overlay{background:rgba(10,12,16,.58)}
+}
 .cmdk-box{background:var(--surface);border-radius:12px;width:100%;max-width:560px;max-height:70vh;display:flex;flex-direction:column;border:1px solid var(--border-strong)}
 .cmdk-input-wrap{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
 .cmdk-input-wrap i{color:var(--text-muted);font-size:17px}

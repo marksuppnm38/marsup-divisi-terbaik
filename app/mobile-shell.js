@@ -1,4 +1,4 @@
-// Cangkang HP bersama (<=640px) untuk modul selain konversian: header kaca + tombol [≡] (pindah modul),
+// Cangkang HP bersama (<=640px) untuk modul selain konversian: header solid + tombol [≡] (pindah modul),
 // dock kaca mengambang dengan lens yang meluncur, dan sheet "Lainnya". Versi umum dari yang dipakai
 // konversian (DESIGN.md fase B+C) supaya stok / crud-produk tidak menyalin ~250 baris.
 //
@@ -17,6 +17,10 @@
 //   2026-11-29: file baru. Dipakai stok/mobile.js (dock = lompat antar kartu) dan crud-produk/mobile.js
 //   (dock = sub-view Products/Sets/AKD/KFA). Konversian belum dipindah ke sini (sengaja, supaya patch ini
 //   tidak menyentuh modul yang sudah diuji di HP). — Claude
+//   2026-12-14: header + kepala sheet jadi solid (kaca hanya di dock); dock memakai token --dock-bg/--dock-blur, bukan kelas
+//   .glass; sheet "Pindah modul" berkelompok lewat mobile-groups.js dan fillModuleList() (dipakai juga oleh konversian). — Claude
+
+import { groupModules } from './mobile-groups.js';
 
 const CSS_ID = 'shared-mobile-shell-css';
 
@@ -51,6 +55,58 @@ function h(tag, cls, attrs) {
 function icon(name) { const i = document.createElement('i'); i.className = 'ti ' + name; return i; }
 
 /**
+ * Isi daftar "Pindah modul" (berkelompok) ke `host`. Dipakai cangkang msh- DAN konversian supaya hanya ada satu
+ * implementasi. Sumber daftar = rail asli (#app-nav), dibaca saat sheet dibuka: tidak ada daftar modul kedua.
+ * Klik: tutup sheet (`close`, boleh async), lalu klik item rail asli kecuali modul itu sudah aktif.
+ * @param {HTMLElement} host
+ * @param {() => (void|Promise<void>)} close
+ */
+export function fillModuleList(host, close) {
+  host.textContent = '';
+  const items = [...document.querySelectorAll('#app-nav .pw-nav-item[data-module]')].map((a) => {
+    const ic = a.querySelector('i.ti');
+    const lbEl = a.querySelector('span');
+    return {
+      id: a.dataset.module,
+      active: a.classList.contains('active'),
+      a,
+      iconClass: ic ? ic.className : 'ti ti-square',
+      label: (lbEl && lbEl.textContent) || a.getAttribute('title') || '',
+    };
+  });
+  groupModules(items).forEach((g) => {
+    const wrap = h('div', 'msh-group', g.label ? { role: 'group', 'aria-label': g.label } : null);
+    if (g.label) {
+      const lb = h('div', 'msh-group-label', { 'aria-hidden': 'true' });
+      lb.textContent = g.label;
+      wrap.appendChild(lb);
+    }
+    const list = h('div', 'msh-list');
+    g.items.forEach((it) => {
+      const b = h('button', 'msh-row' + (it.active ? ' is-current' : ''), { type: 'button' });
+      const i = document.createElement('i');
+      i.className = it.iconClass;
+      const sp = document.createElement('span');
+      sp.className = 'msh-row-t';
+      sp.textContent = it.label;
+      b.append(i, sp);
+      if (it.active) {
+        b.setAttribute('aria-current', 'page');
+        b.appendChild(icon('ti-check msh-check'));
+      }
+      b.addEventListener('click', async () => {
+        const r = close();
+        if (r && typeof r.then === 'function') await r;
+        if (!it.a.classList.contains('active')) it.a.click(); // modul aktif: cukup tutup sheet
+      });
+      list.appendChild(b);
+    });
+    wrap.appendChild(list);
+    host.appendChild(wrap);
+  });
+}
+
+/**
  * @param {object} o
  * @param {HTMLElement} o.root          container modul (tempat dock + sheet ditempel; harus memuat .pw-topbar)
  * @param {string}      [o.label]       aria-label dock
@@ -72,7 +128,7 @@ export function installMobileShell(o) {
   let opener = null;
 
   // ── Dock ──────────────────────────────────────────────────────────────
-  const dock = h('nav', 'msh-dock glass', { 'aria-label': label });
+  const dock = h('nav', 'msh-dock', { 'aria-label': label });
   dock.style.setProperty('--msh-n', String(n));
   dock.style.setProperty('--msh-i', '0');
   dock.appendChild(h('span', 'msh-lens', { 'aria-hidden': 'true' }));
@@ -94,7 +150,7 @@ export function installMobileShell(o) {
     s.hidden = true;
     const scrim = h('div', 'msh-scrim', { 'data-close': '' });
     const box = h('div', 'msh-box', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' });
-    const head = h('div', 'msh-head glass');
+    const head = h('div', 'msh-head');
     head.appendChild(h('div', 'msh-grab'));
     const t = h('div', 'msh-title');
     t.textContent = title;
@@ -124,7 +180,7 @@ export function installMobileShell(o) {
   const menuBtn = h('button', 'msh-menu-btn', { type: 'button', 'aria-label': 'Pindah modul' });
   menuBtn.appendChild(icon('ti-menu-2'));
   topbar.insertBefore(menuBtn, topbar.firstChild);
-  topbar.classList.add('glass', 'msh-top');
+  topbar.classList.add('msh-top');
 
   root.append(dock, moreSheet.s, menuSheet.s);
 
@@ -142,26 +198,8 @@ export function installMobileShell(o) {
     sheet.box.focus({ preventScroll: true });
   }
 
-  // Isi sheet modul DIBACA dari rail asli saat dibuka: tidak ada daftar modul kedua yang bisa basi.
-  function fillModules() {
-    menuSheet.body.textContent = '';
-    document.querySelectorAll('#app-nav .pw-nav-item').forEach((a) => {
-      const b = h('button', 'msh-item' + (a.classList.contains('active') ? ' is-current' : ''), { type: 'button' });
-      const ic = a.querySelector('i.ti');
-      const i = document.createElement('i');
-      i.className = ic ? ic.className : 'ti ti-square';
-      const sp = document.createElement('span');
-      const lbEl = a.querySelector('span');
-      sp.textContent = (lbEl && lbEl.textContent) || a.getAttribute('title') || '';
-      b.append(i, sp);
-      if (a.classList.contains('active')) b.setAttribute('aria-current', 'page');
-      b.addEventListener('click', () => {
-        closeSheets(false);
-        if (!a.classList.contains('active')) a.click(); // modul aktif: cukup tutup sheet
-      });
-      menuSheet.body.appendChild(b);
-    });
-  }
+  // Isi sheet modul DIBACA dari rail asli saat dibuka (fillModuleList): tidak ada daftar modul kedua yang bisa basi.
+  function fillModules() { fillModuleList(menuSheet.body, () => closeSheets(false)); }
   menuBtn.addEventListener('click', () => { fillModules(); open(menuSheet, menuBtn); });
 
   dock.addEventListener('click', (e) => {
@@ -217,7 +255,7 @@ export function installMobileShell(o) {
       mo.disconnect();
       document.removeEventListener('keydown', onKey, true);
       if (mq.removeEventListener) mq.removeEventListener('change', onMq); else mq.removeListener(onMq);
-      topbar.classList.remove('glass', 'msh-top');
+      topbar.classList.remove('msh-top');
       menuBtn.remove();
       dock.remove();
       moreSheet.s.remove();
