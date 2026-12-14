@@ -3606,6 +3606,47 @@ function sesiTimeAgo(iso) {
 }
 S.sesiTimeAgo = sesiTimeAgo;
 
+// Tanggal konversi yang STABIL: konversi_record.tanggal (tanggal Record, sama dengan konvensi analytics.sql:
+// coalesce(record.tanggal, updated_at::date)). updated_at TIDAK dipakai sebagai tanggal utama karena ikut ter-bump
+// tiap ganti status / auto-tag jadi_sph / sesi digabung ke SPH lain.
+function tanggalLokal(v) {
+  if (!v) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
+  if (m && String(v).length <= 10) return new Date(+m[1], +m[2] - 1, +m[3]);
+  const d = new Date(v);
+  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function sesiTanggalHtml(s, latest) {
+  const dasar = (latest && latest.tanggal) || null;
+  const d = tanggalLokal(dasar || s.updated_at);
+  if (!d) return '<span class="rc-stat rc-time"><i class="ti ti-clock"></i>Selesai -</span>';
+  const hari = Math.round((tanggalLokal(new Date().toISOString()) - d) / 86400000);
+  const rel = hari <= 0 ? 'hari ini' : hari === 1 ? 'kemarin' : hari + ' hari lalu';
+  const tgl = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  const label = dasar ? 'Konversi' : 'Selesai';
+  const tip = `${dasar ? 'Tanggal Record konversi' : 'Belum ada Record, memakai waktu sesi terakhir diubah'}. Terakhir diubah: ${new Date(s.updated_at).toLocaleString('id-ID')}`;
+  return `<span class="rc-stat rc-time" title="${S.escapeHtmlAttr(tip)}"><i class="ti ti-clock"></i>${label} ${tgl} · ${rel}</span>`;
+}
+
+// Sesi yang digabung ke SPH lain. sph_records.sesi_gabungan berisi [{id,nama,produk}] (format lama: [id]).
+// Satu query kecil per muat Riwayat; kolom belum ada / gagal = peta kosong (kartu tampil seperti sebelumnya).
+const idGabung = (e) => String(e && typeof e === 'object' ? e.id : e);
+async function muatPetaGabungan() {
+  const asSumber = new Map(), asUtama = new Map();
+  try {
+    const res = await S.sesiFetch('sph_records?sesi_gabungan=not.is.null&select=id,no_sph,customer,sesi_id,sesi_gabungan&order=created_at.desc&limit=1000');
+    if (res.ok) {
+      for (const r of await res.json()) {
+        if (!Array.isArray(r.sesi_gabungan) || !r.sesi_gabungan.length) continue;
+        const u = String(r.sesi_id);
+        asUtama.set(u, { n: r.sesi_gabungan.length, no: r.no_sph });
+        for (const e of r.sesi_gabungan) { const k = idGabung(e); if (!asSumber.has(k)) asSumber.set(k, { no: r.no_sph, customer: r.customer, utama: u }); }
+      }
+    }
+  } catch (_) { /* opsional */ }
+  S.riwayatGabungan = { asSumber, asUtama };
+}
+
 // ══════════════════════════════════════════
 // SESI MANDEK: sesi 'berjalan' yang gak ada aktivitas > SESI_STALE_DAYS hari.
 // "Aktivitas" = sesi_konversi.updated_at (di-bump tiap simpan item, ganti mode
@@ -3873,6 +3914,9 @@ function renderRiwayatCard(s, matches, tokens) {
   // Sesi yang ditutup otomatis oleh sweep (auto_closed_at) tapi belum pernah
   // di-Record -> kasih penanda + tombol "Buka & Record" (lihat handler di bawah).
   const perluRecord = !!s.auto_closed_at && records.length === 0 && itemCount > 0;
+  const peta = S.riwayatGabungan || { asSumber: new Map(), asUtama: new Map() };
+  const sumberGabung = peta.asSumber.get(String(s.id)) || null;   // sesi ini sudah dilebur ke SPH sesi lain
+  const utamaGabung = peta.asUtama.get(String(s.id)) || null;     // sesi ini pemilik SPH hasil gabungan
   const stats = [
     `<span class="rc-stat"><i class="ti ti-package"></i>${itemCount} produk</span>`,
     perluRecord ? `<span class="rc-stat" style="background:var(--warning-bg,#fff7e6);color:var(--warning,#b45309);border-radius:6px;padding:1px 6px" title="Ditutup otomatis karena mandek, belum pernah di-Record"><i class="ti ti-alert-triangle"></i>Belum di-Record</span>` : '',
@@ -3881,17 +3925,18 @@ function renderRiwayatCard(s, matches, tokens) {
     (latest && latest.synced_to_sheet === false) ? `<span class="rc-stat" style="background:var(--warning-bg,#fff7e6);color:var(--warning,#b45309);border-radius:6px;padding:1px 6px"><i class="ti ti-cloud-off"></i>Belum ke Sheet</span>` : '',
     (latest && latest.grand_total != null) ? `<span class="rc-stat rc-total"><i class="ti ti-cash"></i>${S.rupiah(latest.grand_total)}</span>` : '',
     `<span class="rc-stat rc-klik${klikArr.length ? '' : ' empty'}" ${isEkat ? '' : 'hidden'}><i class="ti ti-click"></i><span>${klikArr.length ? klikArr.length + ' item di-klik' : 'Item yang di-klik belum dipilih'}</span></span>`,
-    `<span class="rc-stat rc-time"><i class="ti ti-clock"></i>Selesai ${sesiTimeAgo(s.updated_at)}</span>`
+    sumberGabung ? `<span class="rc-stat rc-gabung" title="Isi sesi ini sudah masuk ke SPH ${S.escapeHtmlAttr(sumberGabung.no || '')} (${S.escapeHtmlAttr(sumberGabung.customer || '')}). Nilainya jangan dihitung lagi sebagai SPH sendiri."><i class="ti ti-git-merge"></i>Digabung ke SPH ${S.escapeHtmlAttr(sumberGabung.no || 'sesi lain')}</span>` : '',
+    sesiTanggalHtml(s, latest)
   ].join('');
 
   // stopPropagation di listener (lihat loadRiwayatList) biar klik aksi gak ikut buka sesi.
   const actions = [
     perluRecord ? `<button type="button" class="rc-act riwayat-record-btn" data-id="${s.id}"><i class="ti ti-file-export"></i><span>Buka &amp; Record</span></button>` : '',
-    (records.length === 0 && itemCount > 0 && (perluRecord || isEkat || s.hasil_order === 'jadi_sph')) ? `<button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="0" title="Simpan Record sekarang, tanpa isi modal"><i class="ti ti-file-check"></i><span>Record cepat</span></button><button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="1" title="Simpan Record lalu langsung kirim ke Sheet"><i class="ti ti-cloud-upload"></i><span>Record &amp; Sheet</span></button>` : '',
+    (!sumberGabung && records.length === 0 && itemCount > 0 && (perluRecord || isEkat || s.hasil_order === 'jadi_sph')) ? `<button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="0" title="Simpan Record sekarang, tanpa isi modal"><i class="ti ti-file-check"></i><span>Record cepat</span></button><button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="1" title="Simpan Record lalu langsung kirim ke Sheet"><i class="ti ti-cloud-upload"></i><span>Record &amp; Sheet</span></button>` : '',
     (latest && latest.synced_to_sheet === false) ? `<button type="button" class="rc-act riwayat-sheet-btn" data-rec="${latest.id}"><i class="ti ti-cloud-upload"></i><span>Kirim ke Sheet</span></button>` : '',
     `<button type="button" class="rc-act riwayat-peek-btn" data-id="${s.id}"><i class="ti ti-eye"></i><span>Lihat isi</span></button>`,
     records.length > 1 ? `<button type="button" class="rc-act konversi-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-versions"></i><span>${records.length} versi</span></button>` : '',
-    sphCount > 0 ? `<button type="button" class="rc-act sph-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-file-invoice"></i><span>${sphCount} SPH</span></button>` : '',
+    sphCount > 0 ? `<button type="button" class="rc-act sph-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-file-invoice"></i><span>${sphCount} SPH${utamaGabung ? ` · gabungan ${utamaGabung.n + 1} sesi` : ''}</span></button>` : '',
     (latest && latest.link && S.isSafeHttpUrl(latest.link)) ? `<a class="rc-act record-link-chip" href="${S.escapeHtmlAttr(latest.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i><span>Buka file</span></a>` : '',
     `<button type="button" class="rc-act riwayat-del-btn" data-id="${s.id}" data-nama="${namaSafe}" title="Hapus riwayat ini (beserta Record/SPH-nya)" style="color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg)"><i class="ti ti-trash"></i><span>Hapus</span></button>`
   ].join('');
@@ -4487,13 +4532,13 @@ function renderRiwayatSummary(data) {
   }
   if (!data.length) { S.riwayatSummary.style.display = 'none'; S.riwayatSummary.innerHTML = ''; return; }
   const f = S.riwayatStatusFilter;
-  let sphCount = 0, sphValue = 0, ekatCount = 0, ekatItems = 0, nungguCount = 0, totalRecorded = 0, recordedCount = 0;
+  let sphCount = 0, sphDigabung = 0, sphValue = 0, ekatCount = 0, ekatItems = 0, nungguCount = 0, totalRecorded = 0, recordedCount = 0;
   data.forEach(s => {
     const latest = riwayatLatestRecord(s);
     const val = (latest && latest.grand_total != null) ? Number(latest.grand_total) : null;
     // Nilai tercatat ngikutin filter status yang aktif (tile lain tetap ngitung semua, biar bisa diklik buat pindah filter).
     if (val != null && riwayatStatusMatch(s)) { totalRecorded += val; recordedCount++; }
-    if (s.hasil_order === 'jadi_sph') { sphCount++; if (val != null) sphValue += val; }
+    if (s.hasil_order === 'jadi_sph') { sphCount++; if (val != null) sphValue += val; if ((S.riwayatGabungan?.asSumber || new Map()).has(String(s.id))) sphDigabung++; }
     else if (s.hasil_order === 'klik_ekat') { ekatCount++; if (Array.isArray(s.klik_ekat_items)) ekatItems += s.klik_ekat_items.length; }
     else if (!s.hasil_order) nungguCount++;
   });
@@ -4503,7 +4548,7 @@ function renderRiwayatSummary(data) {
   S.riwayatSummary.innerHTML = `
     <div class="rsum-tile clickable" data-rfilter="" role="button" tabindex="0" title="Tampilkan semua status"><span class="rsum-k">Sesi</span><span class="rsum-v">${data.length}</span>${capped}</div>
     <div class="rsum-tile warn clickable${f === 'menunggu' ? ' active' : ''}" data-rfilter="menunggu" role="button" tabindex="0" aria-pressed="${f === 'menunggu'}" title="Filter: menunggu feedback sales"><span class="rsum-k"><i class="ti ti-hourglass-empty"></i>Menunggu</span><span class="rsum-v">${nungguCount}</span></div>
-    <div class="rsum-tile sph clickable${f === 'jadi_sph' ? ' active' : ''}" data-rfilter="jadi_sph" role="button" tabindex="0" aria-pressed="${f === 'jadi_sph'}" title="Filter: jadi SPH"><span class="rsum-k"><i class="ti ti-file-invoice"></i>Jadi SPH</span><span class="rsum-v">${sphCount}</span>${sphValue ? `<span class="rsum-s">${S.rupiah(sphValue)}</span>` : ''}</div>
+    <div class="rsum-tile sph clickable${f === 'jadi_sph' ? ' active' : ''}" data-rfilter="jadi_sph" role="button" tabindex="0" aria-pressed="${f === 'jadi_sph'}" title="Filter: jadi SPH"><span class="rsum-k"><i class="ti ti-file-invoice"></i>Jadi SPH</span><span class="rsum-v">${sphCount}</span>${sphDigabung ? `<span class="rsum-s" title="Sesi yang isinya sudah dilebur ke SPH sesi lain">${sphDigabung} digabung</span>` : ''}${sphValue ? `<span class="rsum-s">${S.rupiah(sphValue)}</span>` : ''}</div>
     <div class="rsum-tile ok clickable${f === 'klik_ekat' ? ' active' : ''}" data-rfilter="klik_ekat" role="button" tabindex="0" aria-pressed="${f === 'klik_ekat'}" title="Filter: klik e-Kat"><span class="rsum-k"><i class="ti ti-click"></i>Klik e-Kat</span><span class="rsum-v">${ekatCount}</span><span class="rsum-s">${ekatItems} item di-klik</span></div>
     <div class="rsum-tile wide"><span class="rsum-k"><i class="ti ti-cash"></i>Nilai tercatat${f ? ` · ${RIWAYAT_STATUS_LABEL[f]}` : ''}</span><span class="rsum-v">${S.rupiah(totalRecorded)}</span><span class="rsum-s">${recordedCount} sesi ada record</span></div>
     ${f ? `<div class="rsum-note"><i class="ti ti-filter"></i>Difilter: <b>${RIWAYAT_STATUS_LABEL[f]}</b> · ${data.filter(riwayatStatusMatch).length} sesi <button type="button" class="rsum-clear" data-rfilter="">Hapus filter</button></div>` : ''}
@@ -4620,10 +4665,10 @@ async function loadRiwayatList(keepPage) {
     // Kolom konversi_record.sumber (migration-auto-record.sql) belum tentu sudah ada: kalau belum, muat ulang tanpa itu
     // supaya Riwayat TIDAK ikut rusak gara-gara fitur Record otomatis.
     const riwayatQ = (recCols) => `${S.SESI_TABLE}?status=eq.selesai${searchFilter}${salesFilter}${dateFilter}${statusFilter}&select=*,${S.SESI_ITEM_TABLE}(count),konversi_record(${recCols}),sph_records(count)&order=updated_at.desc&limit=${RIWAYAT_PAGE_SIZE}&offset=${S.riwayatPage * RIWAYAT_PAGE_SIZE}`;
-    let res = await S.sesiFetch(riwayatQ('id,grand_total,kategori,revisi,link,synced_to_sheet,sumber'));
+    let res = await S.sesiFetch(riwayatQ('id,grand_total,kategori,revisi,link,synced_to_sheet,sumber,tanggal'));
     if (!res.ok) {
       const probe = await res.clone().json().catch(() => ({}));
-      if (/sumber/i.test(probe.message || '')) res = await S.sesiFetch(riwayatQ('id,grand_total,kategori,revisi,link,synced_to_sheet'));
+      if (/sumber/i.test(probe.message || '')) res = await S.sesiFetch(riwayatQ('id,grand_total,kategori,revisi,link,synced_to_sheet,tanggal'));
     }
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -4663,6 +4708,7 @@ async function loadRiwayatList(keepPage) {
       const totalQty = shown.reduce((a, k) => a + itemMatches.get(String(k)).reduce((b, m) => b + (Number(m.qty) || 0), 0), 0);
       S.riwayatBarangNote = `<div class="rsum-note"><i class="ti ti-package"></i>Barang cocok muncul di <b>${shown.length}</b> sesi · total qty <b>${totalQty}</b>${itemCapped ? ' <span title="Hasil pencarian barang dibatasi 800 baris per sumber">· mungkin belum lengkap, persempit kata kunci</span>' : ''}</div>`;
     }
+    await muatPetaGabungan();
     S.riwayatList.innerHTML = data.map(sx => renderRiwayatCard(sx, itemMatches.get(String(sx.id)), tokens)).join('');
     renderRiwayatSummary(data);
     renderRiwayatPager(S.riwayatSummaryAll ? S.riwayatSummaryAll.filter(riwayatStatusMatch).length : null, data.length);
