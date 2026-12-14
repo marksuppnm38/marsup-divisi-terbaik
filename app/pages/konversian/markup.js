@@ -619,7 +619,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
           <div class="sph-form" id="sph-form">
             <div class="sph-form-body">
               <section class="sph-group" aria-labelledby="sph-g-sumber">
-                <h4 class="sph-group-title" id="sph-g-sumber">Sumber produk (SPH dan Export Excel)</h4>
+                <h4 class="sph-group-title" id="sph-g-sumber">Produk</h4>
                 <div id="sph-sumber" class="sph-span-2"></div>
               </section>
 
@@ -659,10 +659,10 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
                 </div>
               </section>
 
-              <section class="sph-group sph-group-assets" aria-labelledby="sph-g-aset">
-                <h4 class="sph-group-title" id="sph-g-aset">Kop, footer, dan tanda tangan</h4>
-                <div id="sph-asset-slots" class="sph-span-2"></div>
-              </section>
+              <details class="sph-assets" id="sph-assets-details">
+                <summary id="sph-assets-summary">Kop, footer, dan tanda tangan</summary>
+                <div id="sph-asset-slots"></div>
+              </details>
 
               <label class="sph-checkbox-row">
                 <input type="checkbox" id="sph-include-lampiran" checked/>
@@ -672,6 +672,13 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
 
             <div class="sph-actionbar">
               <div id="sph-validation" class="sph-validation" role="alert" style="display:none"></div>
+              <div class="sph-ringkasan">
+                <strong id="sph-total"></strong>
+                <span class="sph-mode" role="group" aria-label="Mode harga">
+                  <button type="button" id="sph-mode-ekat" class="active">e-Katalog</button>
+                  <button type="button" id="sph-mode-swasta">Swasta</button>
+                </span>
+              </div>
               <button class="pr-add-clip-btn sph-btn-block sph-generate" id="sph-generate-btn" type="button">
                 <i class="ti ti-file-text"></i> Generate SPH
               </button>
@@ -697,7 +704,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
             <div class="sph-stage">
               <div class="clip-empty sph-empty" id="sph-preview-empty">
                 <i class="ti ti-file-text"></i>
-                <p>Preview muncul di sini setelah surat di-generate.<br>Isi surat diambil dari Clipboard (<span id="sph-item-count">0</span> produk).</p>
+                <p>Preview muncul di sini setelah surat di-generate.<br>Isi surat: <span id="sph-item-count">0</span> produk <span id="sph-item-asal">dari sesi ini</span>.</p>
               </div>
               <iframe id="sph-preview-frame" title="Preview SPH" style="display:none"></iframe>
             </div>

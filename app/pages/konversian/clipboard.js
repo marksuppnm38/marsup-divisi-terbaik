@@ -2953,6 +2953,9 @@ function setModeSwastaOutput(swasta) {
   S.modeSwastaOutput = swasta;
   if (S.comEkatBtn) S.comEkatBtn.classList.toggle('active', !swasta);
   if (S.comSwastaBtn) S.comSwastaBtn.classList.toggle('active', swasta);
+  document.getElementById('sph-mode-ekat')?.classList.toggle('active', !swasta);
+  document.getElementById('sph-mode-swasta')?.classList.toggle('active', swasta);
+  S.gabung?.render();
   updateClipboard(); // re-render daftar clipboard + total/pagu pakai mode baru
 }
 S.setModeSwastaOutput = setModeSwastaOutput;
@@ -2972,6 +2975,8 @@ async function persistModeSwastaOutput(swasta) {
 }
 if (S.comEkatBtn) S.comEkatBtn.addEventListener('click', () => persistModeSwastaOutput(false));
 if (S.comSwastaBtn) S.comSwastaBtn.addEventListener('click', () => persistModeSwastaOutput(true));
+document.getElementById('sph-mode-ekat')?.addEventListener('click', () => persistModeSwastaOutput(false));
+document.getElementById('sph-mode-swasta')?.addEventListener('click', () => persistModeSwastaOutput(true));
 
 function switchTab(tab) {
   const ps = document.getElementById('panel-search');

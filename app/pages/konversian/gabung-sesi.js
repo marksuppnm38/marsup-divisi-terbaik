@@ -65,86 +65,121 @@ export function buatGabungSesi(S) {
     render();
   }
 
+  const rupiah = (items) => S.rupiah(items.reduce((t, x) => t + (Number(x[hargaKey()]) || 0) * (Number(x.qty) || 1), 0));
+  const isi = (id, teks) => { const n = document.getElementById(id); if (n) n.textContent = teks; };
+
   function render() {
     const h = host();
     if (!h) return;
     const { items, duplikat } = hitung();
-    const baris = (nama, jumlah, aksi) => el('li', {},
-      el('span', { className: 'gs-nama', textContent: nama }),
-      el('span', { className: 'gs-jml', textContent: `${jumlah} produk` }), ...(aksi ? [aksi] : []));
-    const daftar = el('ul', { className: 'gs-daftar' }, baris('Sesi yang sedang dibuka', S.clipboard.length));
-    const aktif = milikSesiIni() ? sumber : [];
-    aktif.forEach((s) => daftar.append(baris(s.nama, s.items.length, el('button', {
-      type: 'button', className: 'gs-hapus', textContent: 'Lepas',
-      onclick: () => { sumber = sumber.filter((x) => x !== s); ubah(); },
-    }))));
-    h.replaceChildren(daftar, el('button', { type: 'button', className: 'gs-tambah', textContent: 'Gabung sesi lain', onclick: bukaPemilih }));
-    if (aktif.length) h.append(el('p', { className: 'gs-total', textContent: `${items.length} produk akan masuk SPH dan Export Excel` }));
-    if (duplikat.length) {
-      const box = el('div', { className: 'gs-dup' }, el('p', { textContent: `${duplikat.length} produk ada di lebih dari satu sesi. Cek qty-nya.` }));
-      duplikat.forEach((d) => {
-        const pilih = el('select', { onchange: (e) => { aturan[d.kode] = e.target.value; ubah(); } },
-          ...Object.entries(ATURAN).map(([v, t]) => new Option(t, v)));
-        pilih.value = d.aturan;
-        pilih.setAttribute('aria-label', `Aturan qty ${d.kode}`);
-        box.append(el('div', { className: 'gs-dup-baris' },
-          el('div', {},
-            el('strong', { textContent: `${d.kode} ${d.nama || ''}` }),
-            el('small', { textContent: `${d.rincian.map((r) => r.qty).join(' dan ')}, jadi ${d.hasil}${d.bedaHarga ? '. Harga beda: dipakai harga baris pertama' : ''}` })),
-          pilih));
-      });
-      h.append(box);
-    }
-    const hitungEl = document.getElementById('sph-item-count');
-    if (hitungEl) hitungEl.textContent = String(items.length);
+    const n = milikSesiIni() ? sumber.length : 0;
+    const asal = n ? `dari ${n + 1} sesi` : 'dari sesi ini';
+    const info = el('div', {}, el('strong', { textContent: `${items.length} produk ${asal}` }));
+    if (duplikat.length) info.append(el('small', { className: 'gs-warn', textContent: `${duplikat.length} produk kembar, cek qty-nya` }));
+    h.replaceChildren(el('div', { className: 'gs-ringkas' }, info,
+      el('button', { type: 'button', className: 'gs-btn', textContent: 'Atur sumber', onclick: bukaPemilih })));
+    isi('sph-item-count', String(items.length));
+    isi('sph-item-asal', asal);
+    isi('sph-total', `${items.length} produk · ${rupiah(items)}`);
   }
+
+  // Kata pembeda nama RS, untuk menaruh sesi RS yang sama di atas.
+  const kata = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !['rsu', 'rsud', 'rumah', 'sakit', 'regional', 'kota', 'umum', 'daerah'].includes(w));
 
   function bukaPemilih() {
     if (!milikSesiIni()) { sumber = []; aturan = {}; pemilik = idAktif(); }
     const gen = generasi;
+    let draf = sumber.slice();
+    const drafAturan = { ...aturan };
+    const kataRs = kata(S.inpRs?.value);
+    const miripRs = (r) => kata(r.nama_rs).filter((w) => kataRs.includes(w)).length >= Math.min(2, kataRs.length || 2);
     const cari = el('input', { type: 'search', placeholder: 'Cari nama RS', autocomplete: 'off' });
+    cari.setAttribute('aria-label', 'Cari sesi');
     const hasil = el('div', { className: 'gs-hasil' });
+    const kanan = el('div', { className: 'gs-kanan' });
+    const pakai = el('button', { type: 'button', className: 'gs-btn gs-utama', onclick: () => {
+      if (gen !== generasi) return dlg.close();
+      sumber = draf; aturan = drafAturan; dlg.close(); ubah();
+    } });
     const dlg = el('dialog', { className: 'gs-dialog' },
-      el('h3', { textContent: 'Pilih sesi untuk digabung' }), cari, hasil,
-      el('button', { type: 'button', className: 'gs-tutup', textContent: 'Tutup', onclick: () => dlg.close() }));
+      el('h3', { textContent: 'Atur sumber produk' }),
+      el('div', { className: 'gs-kolom' }, el('div', {}, cari, hasil), kanan),
+      el('div', { className: 'gs-kaki' }, el('button', { type: 'button', className: 'gs-btn', textContent: 'Batal', onclick: () => dlg.close() }), pakai));
     dlg.addEventListener('close', () => dlg.remove());
+
+    function ringkas() {
+      const { items, duplikat } = gabungItem({ utama: S.clipboard, sumber: draf, aturan: drafAturan, hargaKey: hargaKey() });
+      pakai.textContent = `Pakai ${items.length} produk`;
+      kanan.replaceChildren(el('strong', { textContent: 'Hasil gabungan' }),
+        el('small', { textContent: `Sesi ini ${S.clipboard.length} produk + ${draf.length} sesi lain = ${items.length} produk, ${rupiah(items)}` }),
+        ...draf.map((s) => el('div', { className: 'gs-baris' }, el('span', { textContent: `${s.nama} (${s.items.length})` }),
+          el('button', { type: 'button', className: 'gs-btn', textContent: 'Lepas', onclick: () => {
+            draf = draf.filter((x) => x !== s);
+            const cek = hasil.querySelector(`input[data-id="${s.id}"]`);
+            if (cek) cek.checked = false;
+            ringkas();
+          } }))));
+      if (duplikat.length) kanan.append(el('strong', { className: 'gs-warn', textContent: `${duplikat.length} produk kembar` }));
+      duplikat.forEach((d) => {
+        const pilih = el('select', { onchange: (e) => { drafAturan[d.kode] = e.target.value; ringkas(); } },
+          ...Object.entries(ATURAN).map(([v, t]) => new Option(t, v)));
+        pilih.value = d.aturan;
+        pilih.setAttribute('aria-label', `Aturan qty ${d.kode}`);
+        kanan.append(el('div', { className: 'gs-baris' }, el('span', {},
+          el('span', { textContent: `${d.kode} ${d.nama || ''}` }),
+          el('small', { textContent: `${d.rincian.map((r) => r.qty).join(' dan ')}, jadi ${d.hasil}${d.bedaHarga ? '. Harga beda, dipakai baris pertama' : ''}` })), pilih));
+      });
+    }
+
+    function opsi(r) {
+      const cek = el('input', { type: 'checkbox', checked: draf.some((s) => String(s.id) === String(r.id)) });
+      cek.dataset.id = r.id;
+      cek.onchange = async () => {
+        if (!cek.checked) { draf = draf.filter((s) => String(s.id) !== String(r.id)); return ringkas(); }
+        cek.disabled = pakai.disabled = true;
+        try {
+          const items = await ambilItem(r.id);
+          if (!draf.some((s) => String(s.id) === String(r.id))) draf.push({ id: r.id, nama: namaSesi(r), items });
+        } catch (_) { cek.checked = false; S.showToast('Isi sesi gagal dimuat, coba lagi', 'error'); }
+        cek.disabled = pakai.disabled = false;
+        ringkas();
+      };
+      return el('label', { className: 'gs-opsi' }, cek, el('span', {},
+        el('strong', { textContent: namaSesi(r) }),
+        el('small', { textContent: `${r[S.SESI_ITEM_TABLE][0].count} produk, ${r.status}, diubah ${new Date(r.updated_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })}` })));
+    }
+
+    async function ambilDaftar(q) {
+      const res = await S.sesiFetch(`${S.SESI_TABLE}?select=id,nama_rs,nama_sales,status,updated_at,${S.SESI_ITEM_TABLE}(count)`
+        + (q ? `&nama_rs=ilike.${encodeURIComponent('*' + q + '*')}` : '') + '&order=updated_at.desc&limit=30');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+
     let urutan = 0;
-    async function muat() {
+    async function muatDaftar() {
       const ini = ++urutan;
       hasil.textContent = 'Memuat…';
       const q = cari.value.replace(/[*%,()\\"]/g, ' ').trim();
       try {
-        const res = await S.sesiFetch(`${S.SESI_TABLE}?select=id,nama_rs,nama_sales,status,updated_at,${S.SESI_ITEM_TABLE}(count)`
-          + (q ? `&nama_rs=ilike.${encodeURIComponent('*' + q + '*')}` : '') + '&order=updated_at.desc&limit=30');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const rows = await res.json();
+        const khas = [...kataRs].sort((x, y) => y.length - x.length)[0];
+        const [serupa, baru] = await Promise.all([!q && khas ? ambilDaftar(khas) : [], ambilDaftar(q)]);
         if (ini !== urutan) return;
-        const pakai = new Set([String(S.currentSesiId), ...sumber.map((s) => String(s.id))]);
-        hasil.replaceChildren(...rows.filter((r) => !pakai.has(String(r.id)) && r[S.SESI_ITEM_TABLE]?.[0]?.count > 0).map((r) =>
-          el('button', {
-            type: 'button', className: 'gs-opsi',
-            onclick: async (e) => {
-              const tombol = e.currentTarget;
-              tombol.disabled = true;
-              try {
-                const items = await ambilItem(r.id);
-                if (gen !== generasi) return;
-                if (!sumber.some((s) => s.id === r.id)) sumber.push({ id: r.id, nama: namaSesi(r), items });
-                dlg.close();
-                ubah();
-              } catch (_) { S.showToast('Isi sesi gagal dimuat, coba lagi', 'error'); tombol.disabled = false; }
-            },
-          },
-          el('strong', { textContent: namaSesi(r) }),
-          el('small', { textContent: `${r[S.SESI_ITEM_TABLE][0].count} produk, ${r.status}, diubah ${new Date(r.updated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` }))));
-        if (!hasil.childElementCount) hasil.textContent = 'Tidak ada sesi lain yang cocok. Konversikan dulu dokumennya di sesi baru, lalu gabungkan di sini.';
+        const rows = [...new Map([...serupa, ...baru].map((r) => [String(r.id), r])).values()]
+          .filter((r) => String(r.id) !== String(S.currentSesiId) && r[S.SESI_ITEM_TABLE]?.[0]?.count > 0);
+        const sama = rows.filter(miripRs), lain = rows.filter((r) => !miripRs(r));
+        hasil.replaceChildren(
+          ...(sama.length ? [el('small', { textContent: 'RS yang sama' }), ...sama.map(opsi)] : []),
+          ...(lain.length ? [el('small', { textContent: 'Sesi lain' }), ...lain.map(opsi)] : []));
+        if (!rows.length) hasil.textContent = 'Tidak ada sesi lain yang cocok. Konversikan dokumennya di sesi baru, lalu gabungkan di sini.';
       } catch (_) { if (ini === urutan) hasil.textContent = 'Daftar sesi gagal dimuat. Tutup lalu buka lagi.'; }
     }
     let tunda;
-    cari.addEventListener('input', () => { clearTimeout(tunda); tunda = setTimeout(muat, 250); });
+    cari.addEventListener('input', () => { clearTimeout(tunda); tunda = setTimeout(muatDaftar, 250); });
     document.body.append(dlg);
     dlg.showModal();
-    muat();
+    ringkas();
+    muatDaftar();
   }
 
   // Dipanggil saat Generate / Export. utama = potret Clipboard yang sudah lolos pemeriksaan.

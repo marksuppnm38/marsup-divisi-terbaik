@@ -333,6 +333,14 @@ function sphRenderAssetSlots() {
     sphAssetSlotHtml('footer', 'Footer', sphFooterAsset, sphFooterStatus) +
     sphAssetSlotHtml('ttd', 'Tanda Tangan', sphTtdAsset, sphTtdStatus);
 
+  const aset = [['Kop', sphHeaderStatus], ['footer', sphFooterStatus], ['TTD', sphTtdStatus]];
+  const kurang = aset.filter(([, st]) => st !== 'ok');
+  const memuat = kurang.some(([, st]) => st === 'loading');
+  const ringkas = document.getElementById('sph-assets-summary');
+  if (ringkas) ringkas.textContent = !kurang.length ? '✓ Kop, footer, dan TTD siap'
+    : memuat ? 'Memuat kop, footer, dan TTD…' : `Perlu dicek: ${kurang.map(([n]) => n).join(', ')}`;
+  if (kurang.length && !memuat) document.getElementById('sph-assets-details')?.setAttribute('open', '');
+
   ['header', 'footer', 'ttd'].forEach(kind => {
     const btn = document.getElementById(`sph-asset-${kind}-btn`);
     const input = document.getElementById(`sph-asset-${kind}-input`);
