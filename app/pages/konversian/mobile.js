@@ -14,6 +14,10 @@
 //   per layar di atas dock (Kirim / Masukkan / pagu / cari di bawah), layar Tempel (baca clipboard dari ketukan), sheet Kirim
 //   (WhatsApp, Salin teks, Excel + Drive, Hitung nego, Record), geser kiri hapus + Undo, tombol Back menutup layer dulu,
 //   kolom cari naik mengikuti keyboard (visualViewport). Converter keluar dari dock: masuk lewat ＋ / Tempel. — Claude
+//   2026-12-14 (patch chrome HP): satu lapis kaca = .kd-panel (bar aksi + nav dibungkus satu panel), ＋ / snackbar / sheet / header solid;
+//   sheet "Pindah modul" memakai fillModuleList() milik mobile-shell.js (berkelompok, satu implementasi untuk semua cangkang). — Claude
+
+import { loadMobileShellCss, fillModuleList } from '../../mobile-shell.js';
 
 const DEST = [
   { id: 'cari', label: 'Cari', icon: 'ti-search', sub: 'cari' },
@@ -94,39 +98,41 @@ export function installMobileNav(S) {
   const dock = document.createElement('div');
   dock.id = 'konv-dock'; dock.className = 'konv-dock';
   dock.innerHTML = `
-    <div class="kd-slot" id="konv-slot">
-      <div class="kd-bar glass" data-bar="clip" hidden>
-        <div class="kd-info"><span class="kd-sub" data-f="sub"></span><b class="kd-main" data-f="main"></b></div>
-        <button type="button" class="kd-btn is-primary" data-act="kirim">Kirim</button>
-      </div>
-      <div class="kd-bar glass" data-bar="conv" hidden>
-        <div class="kd-info"><b class="kd-main" data-f="main"></b><span class="kd-sub" data-f="sub"></span></div>
-        <button type="button" class="kd-btn is-primary" data-act="conv-go"></button>
-      </div>
-      <div class="kd-bar glass" data-bar="kb" hidden>
-        <div class="kd-info"><span class="kd-sub" data-f="sub"></span><b class="kd-main" data-f="main"></b></div>
-        <button type="button" class="kd-btn is-primary" data-act="kb-item"><i class="ti ti-plus"></i> Item</button>
-      </div>
-      <div class="kd-bar kd-host glass" data-bar="sph" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="cari" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="riwayat" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="dict" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="sesi" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="setcari" hidden></div>
-      <div class="kd-bar kd-host glass" data-bar="project" hidden>
-        <button type="button" class="kd-btn is-primary kd-wide" data-act="prj-new"><i class="ti ti-folder-plus"></i> Project Baru</button>
-      </div>
-    </div>
     <div class="kd-row">
-      <nav id="konv-bottombar" class="konv-bottombar glass" aria-label="Navigasi konversi">
-        <span class="kb-lens" aria-hidden="true"></span>
-        ${DEST.map(d => `
-        <button type="button" class="kb-dest" data-dest="${d.id}" aria-label="${d.label}">
-          <span class="kb-pill"><i class="ti ${d.icon}"></i><span class="kb-dot" data-badge="${d.badge || ''}" hidden></span></span>
-          <span class="kb-label">${d.label}</span>
-        </button>`).join('')}
-      </nav>
-      <button type="button" id="konv-fab" class="kd-fab glass" aria-label="Tempel kode" aria-pressed="false"><i class="ti ti-plus"></i></button>
+      <div class="kd-panel">
+        <div class="kd-slot" id="konv-slot">
+          <div class="kd-bar" data-bar="clip" hidden>
+            <div class="kd-info"><span class="kd-sub" data-f="sub"></span><b class="kd-main" data-f="main"></b></div>
+            <button type="button" class="kd-btn is-primary" data-act="kirim">Kirim</button>
+          </div>
+          <div class="kd-bar" data-bar="conv" hidden>
+            <div class="kd-info"><b class="kd-main" data-f="main"></b><span class="kd-sub" data-f="sub"></span></div>
+            <button type="button" class="kd-btn is-primary" data-act="conv-go"></button>
+          </div>
+          <div class="kd-bar" data-bar="kb" hidden>
+            <div class="kd-info"><span class="kd-sub" data-f="sub"></span><b class="kd-main" data-f="main"></b></div>
+            <button type="button" class="kd-btn is-primary" data-act="kb-item"><i class="ti ti-plus"></i> Item</button>
+          </div>
+          <div class="kd-bar kd-host" data-bar="sph" hidden></div>
+          <div class="kd-bar kd-host" data-bar="cari" hidden></div>
+          <div class="kd-bar kd-host" data-bar="riwayat" hidden></div>
+          <div class="kd-bar kd-host" data-bar="dict" hidden></div>
+          <div class="kd-bar kd-host" data-bar="sesi" hidden></div>
+          <div class="kd-bar kd-host" data-bar="setcari" hidden></div>
+          <div class="kd-bar kd-host" data-bar="project" hidden>
+            <button type="button" class="kd-btn is-primary kd-wide" data-act="prj-new"><i class="ti ti-folder-plus"></i> Project Baru</button>
+          </div>
+        </div>
+        <nav id="konv-bottombar" class="konv-bottombar" aria-label="Navigasi konversi">
+          <span class="kb-lens" aria-hidden="true"></span>
+          ${DEST.map(d => `
+          <button type="button" class="kb-dest" data-dest="${d.id}" aria-label="${d.label}">
+            <span class="kb-pill"><i class="ti ${d.icon}"></i><span class="kb-dot" data-badge="${d.badge || ''}" hidden></span></span>
+            <span class="kb-label">${d.label}</span>
+          </button>`).join('')}
+        </nav>
+      </div>
+      <button type="button" id="konv-fab" class="kd-fab" aria-label="Tempel kode" aria-pressed="false"><i class="ti ti-plus"></i></button>
     </div>`;
   const bars = {};
   dock.querySelectorAll('.kd-bar').forEach(b => { bars[b.dataset.bar] = b; });
@@ -139,7 +145,7 @@ export function installMobileNav(S) {
     el.id = id; el.className = 'konv-sheet'; el.hidden = true;
     el.innerHTML = `
       <div class="konv-sheet-scrim" data-close></div>
-      <div class="konv-sheet-box glass" role="dialog" aria-modal="true" aria-label="${label}">
+      <div class="konv-sheet-box" role="dialog" aria-modal="true" aria-label="${label}">
         <div class="konv-sheet-head"><div class="konv-sheet-grab"></div><div class="konv-sheet-title"><span>${title}</span><button type="button" class="konv-sheet-x" data-close aria-label="Tutup"><i class="ti ti-x"></i></button></div></div>
         <div class="konv-sheet-body">${bodyHtml}</div>
       </div>`;
@@ -219,7 +225,7 @@ export function installMobileNav(S) {
 
   // Snackbar Undo
   const snack = document.createElement('div');
-  snack.id = 'konv-snack'; snack.className = 'konv-snack glass'; snack.hidden = true;
+  snack.id = 'konv-snack'; snack.className = 'konv-snack'; snack.hidden = true;
   snack.setAttribute('role', 'status'); snack.setAttribute('aria-live', 'polite');
   snack.innerHTML = '<span class="ksn-t"></span><button type="button" class="ksn-undo">Urungkan</button>';
 
@@ -423,25 +429,9 @@ export function installMobileNav(S) {
     syncProxies(sendSheet);
   }
 
-  // ══ Sheet pindah modul: isinya DIBACA dari rail asli saat dibuka ══
+  // ══ Sheet pindah modul: isinya DIBACA dari rail asli saat dibuka (fillModuleList di mobile-shell.js, berkelompok) ══
   function fillModules() {
-    const host = moduleSheet.querySelector('[data-modules]');
-    host.innerHTML = '';
-    [...document.querySelectorAll('#app-nav .pw-nav-item')].forEach(a => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'konv-sheet-item' + (a.classList.contains('active') ? ' is-current' : '');
-      const ic = document.createElement('i'); ic.className = a.querySelector('i.ti')?.className || 'ti ti-square';
-      const t = document.createElement('span'); t.className = 'ksi-t';
-      const lb = document.createElement('span'); lb.textContent = a.querySelector('span')?.textContent || a.title || '';
-      t.appendChild(lb); b.append(ic, t);
-      if (a.classList.contains('active')) b.setAttribute('aria-current', 'page');
-      b.addEventListener('click', async () => {
-        await dismiss('sheet-module');
-        if (!a.classList.contains('active')) a.click(); // modul aktif: cukup tutup (klik asli akan membuka accordion rail)
-      });
-      host.appendChild(b);
-    });
+    fillModuleList(moduleSheet.querySelector('[data-modules]'), () => dismiss('sheet-module'));
   }
 
   // ══ Navigasi ══
@@ -812,8 +802,10 @@ export function installMobileNav(S) {
   // ══ HP <-> desktop ══
   function onViewport() {
     document.documentElement.classList.toggle('konv-phone', isPhone());
-    topbar?.classList.toggle('glass', isPhone()); // desktop: header apa adanya
-    if (isPhone()) { placeAdopts(); sync(); }
+    if (isPhone()) {
+      loadMobileShellCss(); // hanya di HP: gaya daftar "Pindah modul" (.msh-group/.msh-row) + token bahan dock; fallback ada di mobile.css, jadi tidak ditunggu
+      placeAdopts(); sync();
+    }
     else {
       dismissAll();
       if (tempelOpen) { tempelOpen = false; tempel.hidden = true; }
@@ -840,7 +832,6 @@ export function installMobileNav(S) {
     if (brandEl) { ['data-chip', 'role', 'tabindex', 'aria-expanded'].forEach(a => brandEl.removeAttribute(a)); brandEl.classList.remove('is-open'); }
     clipListEl?.querySelectorAll('.clip-item.is-open').forEach(o => o.classList.remove('is-open'));
     S.resultsEl?.querySelectorAll('.konv-step').forEach(s => s.remove());
-    topbar?.classList.remove('glass');
     [menuBtn, titleBox, ctxBtn, dock, moreSheet, moduleSheet, ctxSheet, dataSheet, sendSheet, tempel, snack].forEach(el => el.remove());
   };
 }
