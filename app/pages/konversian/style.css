@@ -4230,3 +4230,5 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 .gs-opsi:has(input:checked){border-color:#0a6fd6}
 .gs-baris{border-top:1px solid var(--border,#8884);padding-top:8px;overflow-wrap:anywhere}
 .gs-kaki{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+#app-root .rc-gabung{color:var(--text-muted);background:var(--surface-2,rgba(127,127,127,.12));border-radius:6px;padding:1px 6px}

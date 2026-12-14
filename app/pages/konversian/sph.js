@@ -550,7 +550,7 @@ async function sphRecordToSupabase(record, ownerValue) {
       konversi_record_id: konversiRecordId,
       revisi: revisiKe
   };
-  const gabungan = record.sesiGabungan || [];
+  const gabungan = record.sesiGabungan || [];   // [{ id, nama, produk }]
   if (gabungan.length) header.sesi_gabungan = gabungan;
   const kirimHeader = () => S.sesiFetch('sph_records', {
     method: 'POST',
@@ -595,7 +595,7 @@ async function sphRecordToSupabase(record, ownerValue) {
   // (jadi_sph / klik_ekat) gak pernah diturunin. Best-effort: gagal tag jangan ngegagalin SPH.
   if (sesiIdUntukSph) {
     try {
-      const semuaSesi = [sesiIdUntukSph, ...gabungan].map(encodeURIComponent).join(',');
+      const semuaSesi = [sesiIdUntukSph, ...gabungan.map((g) => g.id)].map(encodeURIComponent).join(',');
       await S.sesiFetch(`${S.SESI_TABLE}?id=in.(${semuaSesi})&hasil_order=is.null`, {
         method: 'PATCH',
         body: JSON.stringify({ hasil_order: 'jadi_sph' })
@@ -1745,7 +1745,7 @@ async function sphGenerate() {
       .map(i => `${i.deskripsi}${i.qty ? ` (x${i.qty})` : ''}`)
       .join('; ');
     sphLastRecord = {
-      sesiGabungan: hasilGabung.sumber.map((x) => x.id),
+      sesiGabungan: hasilGabung.sumber.map((x) => ({ id: String(x.id), nama: x.nama, produk: x.items.length })),
       nomorSph,
       distributor: namaPt,
       tanggalSurat,
