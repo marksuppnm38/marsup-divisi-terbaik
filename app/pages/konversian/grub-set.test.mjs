@@ -46,3 +46,36 @@ test('muatGrubSet: gagal fetch tidak melempar, item tetap undefined', async () =
   await muatGrubSet(items, async () => { throw new Error('x'); });
   assert.equal(items[0].grub_set, undefined);
 });
+
+import { saringGrub, hitungGrub, perluPilihGrub, bucketGrub, GRUB_SEMUA } from './grub-set.js';
+
+const baris = [
+  { kode_produk: 'U1', tipe: 'UNIT' },
+  { kode_produk: 'S-REG', tipe: 'SET', grub_set: 'REG' },
+  { kode_produk: 'S-NULL', tipe: 'SET', grub_set: null },
+  { kode_produk: 'S-PRO', tipe: 'SET', grub_set: 'PRO' },
+  { kode_produk: 'S-ANO', tipe: 'set', grub_set: 'ano' },
+  { kode_produk: 'S-MIK-EXACT', tipe: 'SET', grub_set: 'MIK', score: 1000 }
+];
+const kodes = (r) => r.tampil.map(x => x.kode_produk);
+
+test('default REG: non-SET + REG + SET tanpa grub + exact match tetap tampil', () => {
+  const r = saringGrub(baris, 'REG');
+  assert.deepEqual(kodes(r), ['U1', 'S-REG', 'S-NULL', 'S-MIK-EXACT']);
+  assert.equal(r.tersembunyi, 2);
+});
+test('pilih PRO: hanya PRO (+ non-SET + exact), REG disembunyikan', () => {
+  assert.deepEqual(kodes(saringGrub(baris, 'PRO')), ['U1', 'S-PRO', 'S-MIK-EXACT']);
+});
+test('SEMUA tidak menyembunyikan apa pun', () => {
+  const r = saringGrub(baris, GRUB_SEMUA);
+  assert.equal(r.tampil.length, baris.length); assert.equal(r.tersembunyi, 0);
+});
+test('hitungGrub urut, null dihitung REG, non-SET diabaikan', () => {
+  assert.deepEqual([...hitungGrub(baris)], [['REG', 2], ['PRO', 1], ['MIK', 1], ['ANO', 1]]);
+  assert.equal(bucketGrub({ tipe: 'UNIT' }), null);
+});
+test('pill hanya perlu bila ada set non-reguler', () => {
+  assert.equal(perluPilihGrub(baris), true);
+  assert.equal(perluPilihGrub(baris.filter(x => x.grub_set !== 'PRO' && x.grub_set !== 'ano' && x.grub_set !== 'MIK')), false);
+});

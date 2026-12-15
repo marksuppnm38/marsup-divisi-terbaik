@@ -76,3 +76,46 @@ export async function muatGrubSet(items, fetchRows) {
   } catch (e) { /* diam: penanda opsional */ }
   return terapkanGrubSetDariCache(items);
 }
+
+// ---- Filter tampilan hasil cari: default HANYA set reguler ----
+// Memilih Project / Mikom / Anomaly / ... harus keputusan sadar, jadi default-nya REG dan pilihan direset tiap pencarian baru.
+// Aturan:
+//  - Non-SET selalu tampil (grub set hanya berlaku untuk SET).
+//  - SET tanpa grub_set (set ADLER, set lama 2026) dihitung Reguler: bukan penanda "khusus", tidak boleh hilang.
+//  - Pencocokan persis kode/nama (score >= 1000) selalu tampil: kalau orang mengetik kode set PRO, jangan disembunyikan.
+export const GRUB_DEFAULT = 'REG';
+export const GRUB_SEMUA = 'SEMUA';
+const URUT = ['REG', 'PRO', 'MIK', 'SHT', 'ANO', 'SMY'];
+export const labelGrub = (k) => (k === GRUB_SEMUA ? 'Semua' : k === 'REG' ? 'Reguler' : GRUB_SET[k] ? GRUB_SET[k].nama.replace(/ \(.*\)$/, '') : k);
+
+export function bucketGrub(r) {
+  if (!r || String(r.tipe || '').toUpperCase() !== 'SET') return null;
+  return normGrubSet(r.grub_set) || 'REG';
+}
+const persis = (r) => Number(r && r.score) >= 1000;
+
+// Map bucket -> jumlah, hanya baris SET. Urutan: REG, PRO, MIK, SHT, ANO, SMY, lalu kode lain.
+export function hitungGrub(rows) {
+  const m = new Map();
+  for (const r of rows || []) { const b = bucketGrub(r); if (b) m.set(b, (m.get(b) || 0) + 1); }
+  const kunci = [...m.keys()].sort((a, b) => {
+    const ia = URUT.indexOf(a), ib = URUT.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  });
+  return new Map(kunci.map(k => [k, m.get(k)]));
+}
+
+// Pill baru perlu ada hanya kalau ADA set non-reguler di hasil; kalau semuanya reguler tidak ada yang perlu dipilih.
+export const perluPilihGrub = (rows) => [...hitungGrub(rows).keys()].some(k => k !== 'REG');
+
+export function saringGrub(rows, pilihan) {
+  const p = pilihan || GRUB_DEFAULT;
+  if (p === GRUB_SEMUA) return { tampil: rows || [], tersembunyi: 0 };
+  const tampil = [];
+  let tersembunyi = 0;
+  for (const r of rows || []) {
+    const b = bucketGrub(r);
+    if (b === null || b === p || persis(r)) tampil.push(r); else tersembunyi++;
+  }
+  return { tampil, tersembunyi };
+}
