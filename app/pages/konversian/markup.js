@@ -141,6 +141,7 @@ export const KONVERSIAN_MARKUP = `
             <button type="button" id="pagu-clear" hidden aria-label="Hapus pagu"><i class="ti ti-x"></i></button>
           </label>
           <span id="brand-pills" class="brand-pills" role="group" aria-label="Filter brand"></span>
+          <span id="grub-pills" class="brand-pills" role="group" aria-label="Filter grub set"></span>
         </div>
       </div>
     </div>

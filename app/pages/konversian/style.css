@@ -807,6 +807,7 @@
 .grub-chip.is-sht{background:var(--amber-bg);border-color:transparent;color:var(--amber-text)}
 .grub-chip.is-ano{background:var(--rust-bg);border-color:transparent;color:var(--rust-text)}
 .grub-chip.is-smy{background:var(--teal-ok-bg);border-color:transparent;color:var(--teal-ok-text)}
+#app-root .filters .grub-lab{align-self:center;font-size:11px;color:var(--text-muted)}
 .kb-matched-row .grub-chip,.kb-picker-name .grub-chip{margin-left:6px;vertical-align:middle}
 .clip-rs-reset{
   background:none;border:none;padding:0 0 0 2px;margin:0;cursor:pointer;

@@ -9,7 +9,7 @@
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
-import { grubSetChipHtml } from './grub-set.js';
+import { grubSetChipHtml, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from './grub-set.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat, totalQty } from './cari-diset.js';
 import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
@@ -146,6 +146,35 @@ function renderBrandPills() {
   });
 })();
 
+// ---- FILTER GRUB SET: default hanya set Reguler ----
+// Set Project / Mikom / Anomaly / Shot / Samaya disembunyikan sampai orangnya memilih sendiri lewat pill.
+// Filter TAMPILAN (seperti Ready): tanpa query ulang; direset ke Reguler tiap pencarian baru (bukan saat ganti brand).
+S.grubTampil = GRUB_DEFAULT;
+function renderGrubPills(rows) {
+  const box = document.getElementById('grub-pills');
+  if (!box) return;
+  if (!perluPilihGrub(rows)) { box.innerHTML = ''; return; }
+  const sel = S.grubTampil;
+  const hit = hitungGrub(rows);
+  const total = [...hit.values()].reduce((a, b) => a + b, 0);
+  const btn = (k, n) => `<button type="button" class="toggle-btn brand-btn grub-btn${k === sel ? ' on' : ''}" data-grub="${S.escapeHtmlAttr(k)}" aria-pressed="${k === sel}" title="${k === GRUB_SEMUA ? 'Tampilkan semua grub set' : k === GRUB_DEFAULT ? 'Hanya set reguler (default)' : 'Hanya set ' + S.escapeHtmlAttr(labelGrub(k))}">${S.escapeHtmlAttr(labelGrub(k))}<span class="brand-n">${n}</span></button>`;
+  box.innerHTML = '<span class="brand-sep" aria-hidden="true"></span><span class="grub-lab">Set</span>'
+    + [...hit.entries()].map(([k, n]) => btn(k, n)).join('') + btn(GRUB_SEMUA, total);
+}
+(function wireGrubPills() {
+  const box = document.getElementById('grub-pills');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.grub-btn');
+    if (!b) return;
+    // Klik pill yang sedang aktif (selain Reguler) = kembali ke default Reguler.
+    S.grubTampil = (S.grubTampil === b.dataset.grub) ? GRUB_DEFAULT : b.dataset.grub;
+    S.currentPage = 1;
+    if (S.kbdCardIdx >= 0) { S.kbdCardIdx = -1; S.kbdAnchor = -1; }
+    if (S.lastResults && S.lastResults.length) renderResults(S.lastResults);
+  });
+})();
+
 // ---- FILTER TAMBAHAN: Ready + Pagu (2026-11-24) ----
 // Dua-duanya filter TAMPILAN: dikerjakan di renderResults atas hasil yang sudah ada, tanpa query ulang ke database.
 //  - Ready : hanya produk yang stoknya READY (stok >= 1). SET dengan data komponen belum lengkap TIDAK dihitung Ready
@@ -187,19 +216,22 @@ function isReadyRow(r) {
   return S.stokStatusUntukQty(r, 1) === 'READY';
 }
 // Angka "N produk ditemukan" mengikuti jumlah yang BENAR-BENAR tampil, plus catatan berapa yang disaring Ready.
-function syncMetaView(shown, hiddenReady) {
+function syncMetaView(shown, hiddenReady, hiddenGrub) {
   const el = S.metaEl;
   if (!el) return;
   const first = el.firstChild;
   if (first && first.nodeType === 3) first.nodeValue = first.nodeValue.replace(/^\d+/, String(shown));
   let note = el.querySelector('.view-note');
-  if (!hiddenReady) { if (note) note.remove(); return; }
+  if (!hiddenReady && !hiddenGrub) { if (note) note.remove(); return; }
   if (!note) {
     note = document.createElement('span');
     note.className = 'view-note';
     if (first) first.after(note); else el.append(note);
   }
-  note.textContent = ` (${hiddenReady} belum Ready disembunyikan)`;
+  note.textContent = ' (' + [
+    hiddenGrub ? `${hiddenGrub} set non-reguler disembunyikan` : '',
+    hiddenReady ? `${hiddenReady} belum Ready disembunyikan` : ''
+  ].filter(Boolean).join(', ') + ')';
 }
 (function wireReadyPagu() {
   if (treadEl) {
@@ -365,6 +397,7 @@ async function runSearch(opts) {
   if (opts && opts.qOverride) q = opts.qOverride;
   else if (opts && opts.reuse && S.corrected && S.corrected.from === qInput) q = S.corrected.to;
   else S.corrected = null;
+  if (!(opts && opts.reuse)) S.grubTampil = GRUB_DEFAULT; // pencarian baru = kembali ke set reguler; memilih Project/Anomali harus sadar
   const mySeq = ++searchSeq; // request lama yang telat balik nanti diabaikan, bukan nimpa hasil yang lebih baru
   const signal = terbaru.mulai(); // ...dan request jaringannya DIBATALKAN (bukan cuma diabaikan): ketik cepat tidak menumpuk RPC berat
   // OPERATOR (| ATAU, -kata KECUALI, "frasa", spek:kata) — dibaca di sini; ketikan biasa (adaOperator=false)
@@ -668,10 +701,22 @@ function lampiranCardLabel(n) { return n != null ? String(n) : ''; }
 
 function renderResults(data) {
   // Filter "Ready" = filter tampilan atas hasil yang sudah ada (lihat blok FILTER TAMBAHAN di atas).
+  renderGrubPills(data);
+  const grub = saringGrub(data, S.grubTampil);
+  data = grub.tampil;
+  if (!data.length && grub.tersembunyi) {
+    S.kbdCardIdx = -1; S.kbdAnchor = -1;
+    S.resultsEl.innerHTML = `<div class="rcard-none"><span>Hanya ada ${grub.tersembunyi} set non-reguler untuk pencarian ini.</span><button type="button" class="rcard-none-btn" data-act="show-grub">Tampilkan semua</button></div>`;
+    const showGrub = S.resultsEl.querySelector('[data-act="show-grub"]');
+    if (showGrub) showGrub.addEventListener('click', () => { S.grubTampil = GRUB_SEMUA; S.currentPage = 1; renderResults(S.lastResults); });
+    syncMetaView(0, 0, grub.tersembunyi);
+    renderPagination(0);
+    return;
+  }
   const totalSemua = data.length;
   if (S.onlyReady) data = data.filter(isReadyRow);
   const disaringReady = S.onlyReady ? totalSemua - data.length : 0;
-  syncMetaView(data.length, disaringReady);
+  syncMetaView(data.length, disaringReady, grub.tersembunyi);
   if (!data.length && totalSemua) {
     S.kbdCardIdx = -1; S.kbdAnchor = -1;
     S.resultsEl.innerHTML = `<div class="rcard-none"><span>Tidak ada yang Ready dari ${totalSemua} hasil.</span><button type="button" class="rcard-none-btn" data-act="show-all">Tampilkan semua</button></div>`;
