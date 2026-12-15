@@ -34,6 +34,7 @@ export function modeTersedia(a, b) {
 export const ATRIBUT = [
   { key: 'nama', label: 'Nama', teks: true },
   { key: 'tipe', label: 'Jenis' },
+  { key: 'grub_set', label: 'Grub set' }, // hanya SET; baris dibuang di bandingAtribut kalau kedua sisi kosong
   { key: 'brand', label: 'Brand' },
   { key: 'spek', label: 'Spesifikasi', teks: true },
   { key: 'berat', label: 'Berat (gram)', angka: true },
@@ -54,7 +55,7 @@ export function profilProduk(row, extra, isFirm) {
   const tipe = String(r.tipe || '').toUpperCase();
   const stok = r.stok_status ? `${r.stok_status}${r.stok_qty != null ? ' (' + r.stok_qty + ')' : ''}` : '';
   return {
-    nama: bersih(r.nama_produk), tipe: TIPE_TXT[tipe] || bersih(r.tipe), brand: bersih(r.brand),
+    nama: bersih(r.nama_produk), tipe: TIPE_TXT[tipe] || bersih(r.tipe), grub_set: bersih(r.grub_set).toUpperCase(), brand: bersih(r.brand),
     spek: bersih(x.spesifikasi), berat: num(x.berat_gram),
     harga: num(r.harga_ekat), tahun_harga: r.tahun_harga || null,
     firm: typeof isFirm === 'function' ? (isFirm(r) ? 'Firm' : 'Belum firm') : '',
@@ -89,8 +90,9 @@ export function bandingAtribut(pa, pb) {
       if (def.pakai && !row.beda && !kosong && !sama(a, b)) row.info = 'jumlah berbeda'; // mis. stok READY (5) vs READY (31): bukan perbedaan
     }
     row.dihitung = row.beda && !def.identitas;
+    row.kosongDua = kosong;
     return row;
-  });
+  }).filter(r => r.key !== 'grub_set' || !r.kosongDua); // non-SET / set tanpa grub set: tidak ada baris kosong
   const beda = rows.filter(r => r.dihitung).length;
   return { rows, ringkasan: ringkasanBeda(rows), jumlahBeda: beda, jumlahSama: rows.filter(r => !r.identitas && !r.beda && !((r.a == null || r.a === '') && (r.b == null || r.b === ''))).length };
 }

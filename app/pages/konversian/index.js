@@ -5411,6 +5411,7 @@ async function openSesi(id, opts) {
     S.updateEndSesiBtnState();
 
     S.clipboard = items.map(S.mapSesiItemRowToClipItem);
+    if (typeof S.muatGrubSetClip === 'function') S.muatGrubSetClip(S.clipboard).catch(() => {}); // chip grub set; tidak menunda tampilan sesi
     S._campurDikonfirmasi = ''; // sesi lain = konfirmasi campur brand sebelumnya tidak berlaku
 
     // Mode harga ikut sesi (ditetapkan pembuatnya), bukan default lokal —

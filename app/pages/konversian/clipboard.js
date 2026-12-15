@@ -8,6 +8,7 @@ import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-tek
 import { bandingkanLinkMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
+import { grubSetChipHtml, grubSetDariCache, muatGrubSet } from './grub-set.js';
 
 export function installClipboard(S) {
 S.gabung = buatGabungSesi(S);
@@ -1267,6 +1268,7 @@ function tambahProdukKeClip(r, opts) { // opts.via = dari fitur mana produk ini 
     tahun_harga: r.tahun_harga || null,
     harga_swasta: r.harga_swasta || null,
     tahun_harga_swasta: r.tahun_harga_swasta || null,
+    grub_set: r.grub_set !== undefined ? (r.grub_set || null) : undefined, // penanda saja; TIDAK ikut di-POST ke sesi_konversi_item (tak ada kolomnya)
     stok_status: r.stok_status || null,
     stok_qty: r.stok_qty ?? null,
     qty: 1,
@@ -1278,6 +1280,7 @@ function tambahProdukKeClip(r, opts) { // opts.via = dari fitur mana produk ini 
   S.clipboard.push(newItem);
   updateClipboard();
   S.renderResults(S.lastResults);
+  lengkapiGrubSet(newItem);
   persistAddItem(newItem); // simpan ke sesi (async, gak nunggu biar UI tetep responsif)
   return 'added';
 }
@@ -1702,6 +1705,27 @@ function stokIkonHtml(item) {
   return `<i class="ti ${info[0]} clip-stok-ic is-${k}" role="img" title="${S.escapeHtmlAttr(tip)}" aria-label="${S.escapeHtmlAttr(tip)}"></i>`;
 }
 
+// ---- GRUB SET (penanda REG/PRO/MIK/...) ----
+// Item dari hasil cari sudah membawanya (RPC). Item dari sesi tersimpan / kolaborator tidak: dimuat per kode dari tabel produk,
+// di belakang layar, lalu baris dirender ulang. Gagal = chip saja yang tidak muncul.
+const bacaProduk = async (path) => {
+  const res = await sesiFetch(path);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+};
+function lengkapiGrubSet(item) {
+  if (!item || !item.is_set || item.grub_set !== undefined) return;
+  muatGrubSet([item], bacaProduk).then(n => {
+    if (n && S.clipboard.includes(item)) patchClipItem(item.kode_produk, { grub_set: item.grub_set });
+  });
+}
+// Dipanggil setelah seluruh Clipboard sesi dimuat (openSesi): satu query untuk semua kode SET.
+async function muatGrubSetClip(items = S.clipboard) {
+  const n = await muatGrubSet(items, bacaProduk);
+  if (n && items === S.clipboard) updateClipboard();
+}
+S.muatGrubSetClip = muatGrubSetClip;
+
 // Template satu baris clipboard — dipakai render awal (updateClipboard) MAUPUN
 // patch realtime (insertClipItem/patchClipItem), biar markup-nya gak dobel definisi.
 function renderClipItemHtml(item) {
@@ -1737,6 +1761,7 @@ function renderClipItemHtml(item) {
           <span class="clip-item-code">${kodeEsc}</span>
           ${rsBadge}
           <span class="clip-item-tipe" style="${tipeColor}">${tipeEsc}</span>
+          ${isSet ? grubSetChipHtml(item.grub_set, S.escapeHtmlAttr) : ''}
         </div>
       </div>
       <div class="clip-item-right">
@@ -1841,6 +1866,7 @@ S.patchClipItem = patchClipItem;
 function insertClipItem(item) {
   if (S.clipboard.some(c => c.kode_produk === item.kode_produk)) { patchClipItem(item.kode_produk, item); return; }
   S.clipboard.push(item);
+  lengkapiGrubSet(item);
   const temp = document.createElement('div');
   temp.innerHTML = renderClipItemHtml(item);
   const newNode = temp.firstElementChild;
@@ -1873,6 +1899,7 @@ function mapSesiItemRowToClipItem(it) {
     tipe: it.tipe, is_set: it.is_set, produk_id: it.produk_id, no_akd: it.no_akd,
     kode_kfa: it.kode_kfa, link_v6: it.link_v6, harga_ekat: it.harga_ekat, tahun_harga: it.tahun_harga,
     harga_swasta: it.harga_swasta, tahun_harga_swasta: it.tahun_harga_swasta,
+    grub_set: grubSetDariCache(it.kode_produk), // sesi_konversi_item tak punya kolom ini; dilengkapi muatGrubSetClip()
     stok_status: it.stok_status, stok_qty: it.stok_qty, qty: it.qty, _sesiItemId: it.id, _via: 'sesi/kolaborator'
   };
 }

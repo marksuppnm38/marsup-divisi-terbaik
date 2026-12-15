@@ -1165,6 +1165,7 @@ async function muatRevisiKeClipboard(idx, btnEl) {
         tahun_harga: null,
         harga_swasta: it.harga != null ? it.harga : null,
         tahun_harga_swasta: null,
+        grub_set: (p && p.grub_set) || null,
         stok_status: (p && p.stok_status) || null,
         stok_qty: p ? (p.stok_qty ?? null) : null,
         qty: it.qty || 1,

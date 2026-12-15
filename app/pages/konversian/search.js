@@ -9,6 +9,7 @@
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
+import { grubSetChipHtml } from './grub-set.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat, totalQty } from './cari-diset.js';
 import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
@@ -742,6 +743,7 @@ function renderResults(data) {
     const tipeLabel = tipeUp === 'SET' ? 'Set' : tipeUp === 'UNIT' ? 'Unit' : tipeUp === 'INSTRUMENT' ? 'Instrumen' : tipeEsc;
     const flags = [
       (r.tipe && tipeCampur) ? `<span class="rcard-flag" title="Jenis produk">${tipeLabel}</span>` : '',
+      isSet ? grubSetChipHtml(r.grub_set, S.escapeHtmlAttr) : '', // REG/PRO/MIK/...; kosong (set ADLER / set lama) = tanpa chip
       (!S.modeSwasta && !S.isProdukFirm(r)) ? `<span class="rcard-flag is-warn" title="Link V6 masih ada catatan — tidak dipakai buat konversi">Belum firm</span>` : '',
       (r._diset && r._diset.length) ? `<span class="rcard-flag" title="${S.escapeHtmlAttr(r._diset.map(x => x.itemKode.join(', ') + ' ×' + x.qty).join(' · '))}">Memuat ×${totalQty(r)}</span>` : '',
       r.dict_istilah ? `<span class="rcard-flag is-dict" title="Cocok dengan istilah di Dictionary: ${S.escapeHtmlAttr(r.dict_istilah)}"><i class="ti ti-book-2"></i>Dictionary</span>` : ''
