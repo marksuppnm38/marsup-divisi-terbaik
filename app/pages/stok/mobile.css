@@ -22,7 +22,10 @@
   /* Target sentuh >=44px (di desktop 30-32px) */
   #app-root .mini-btn { min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctrl); font-size: 13px; }
   #app-root .btn-primary-lg, #app-root .btn-secondary { height: var(--tap); border-radius: var(--r-ctrl); font-size: 14px; }
-  #app-root .dropzone { min-height: 96px; padding: 16px; border-radius: var(--r-ctrl); }
+  #app-root .dropzone { padding: 16px; border-radius: var(--r-ctrl); }
+  #app-root .stk-pick { width: 100%; line-height: var(--tap); text-align: center; border-radius: var(--r-ctrl); }
+  #app-root .stk-top-upload { display: none; } /* sudah ada di dock */
+  #app-root .stk-views button { min-height: var(--tap); }
   #app-root .file-row .mini-btn { min-width: var(--tap); }
 
   /* Baris status sinkron: satu blok rapat di atas kartu pertama */

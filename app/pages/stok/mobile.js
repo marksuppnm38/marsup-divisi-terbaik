@@ -1,11 +1,11 @@
 // Lapisan HP modul stok (<=640px). Memasang cangkang bersama (header solid + [≡] + dock kaca) dari app/mobile-shell.js.
 //
-// Halaman stok satu kolom panjang berisi 4 kartu (Upload, Kelengkapan, Siap tayang, Riwayat). Di HP dock berfungsi
-// sebagai pintasan lompat antar kartu + penanda posisi (scrollspy): lens meluncur mengikuti kartu yang sedang dibaca.
-// Tidak ada logika upload/precheck yang disentuh; file ini hanya membaca posisi kartu dan memanggil scrollIntoView.
+// Halaman stok = panel upload + 3 tab data (Siap tayang, Kelengkapan, Riwayat). Di HP dock membuka pemilih file
+// atau pindah tab. Tidak ada logika upload/precheck di sini.
 //
 // COORD LOG
 //   2026-11-29: file baru (DESIGN.md diterapkan ke stok). Visual saja. — Claude
+//   2026-12-16: scrollspy diganti tab. — Claude
 //   2026-12-14: komentar header diperbarui (header sekarang solid); tidak ada perubahan kode. — Claude
 
 import { installMobileShell } from '../../mobile-shell.js';
@@ -22,46 +22,30 @@ export function installStokMobile(root) {
   if (!secs.length) return () => {};
 
   const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let active = secs[0].id;
+  // Upload = buka pemilih file; tiga tujuan lain = tab data (tombol .stk-views di halaman).
+  const current = () => root.querySelector('.stk-views [aria-pressed="true"]')?.dataset.go || 'siap';
 
   const shell = installMobileShell({
     root,
     label: 'Bagian halaman stok',
     dests: secs.map(({ id, label, icon }) => ({ id, label, icon })),
-    getActive: () => active,
+    getActive: current,
     onSelect(id) {
-      const s = secs.find((x) => x.id === id);
-      if (!s || s.el.hidden) return;
-      active = id;
-      s.el.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+      if (id === 'upload') { root.querySelector('#stok-file')?.click(); return; }
+      root.querySelector(`.stk-views [data-go="${id}"]`)?.click();
+      root.querySelector('.stk-views')?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'nearest' });
     },
   });
 
-  // Scrollspy: bagian aktif = kartu terakhir yang bagian atasnya sudah melewati garis ±30% tinggi layar;
-  // di dasar halaman selalu kartu terakhir (kartu pendek tidak akan pernah mencapai garis itu).
-  let raf = 0;
-  function spy() {
-    raf = 0;
-    const line = window.innerHeight * 0.3;
-    let cur = secs[0];
-    for (const s of secs) {
-      if (s.el.hidden || s.el.offsetParent === null) continue;
-      if (s.el.getBoundingClientRect().top <= line) cur = s;
-    }
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
-      for (let i = secs.length - 1; i >= 0; i--) if (!secs[i].el.hidden && secs[i].el.offsetParent !== null) { cur = secs[i]; break; }
-    }
-    if (cur.id !== active) { active = cur.id; shell.sync(); }
-  }
-  const onScroll = () => { if (!raf) raf = requestAnimationFrame(spy); };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
-  spy();
+  const views = root.querySelector('.stk-views');
+  const onView = () => shell.sync();
+  // Ditunda satu tick: handler tab di index.js dipasang sesudah lapisan ini.
+  const onViewClick = () => setTimeout(onView);
+  views?.addEventListener('click', onViewClick);
+  onView();
 
   return function cleanup() {
-    window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('resize', onScroll);
-    if (raf) cancelAnimationFrame(raf);
+    views?.removeEventListener('click', onViewClick);
     shell.cleanup();
   };
 }
