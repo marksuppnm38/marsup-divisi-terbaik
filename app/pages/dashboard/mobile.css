@@ -5,43 +5,22 @@
    aman untuk notch & gesture bar, hanya memakai token tema yang sudah ada.
    ══════════════════════════════════════════════════════════════════════ */
 
-.db-jump { display: none; }
+.bk-fbtn { display: none; }
 
 @media (max-width: 640px) {
   #app-root { -webkit-tap-highlight-color: transparent; }
-  #app-root .pw-topbar { height: 48px; padding: 0 12px; }
   #app-root .db-fresh { font-size: 11.5px; text-align: right; }
 
   /* clip (bukan hidden) supaya chip sticky tetap jalan; mencegah satu elemen lebar menggeser seluruh halaman */
   .pw-content, #app-root, #app-root main { max-width: 100%; overflow-x: clip; }
   #app-root .pw-topbar-crumb, #app-root .pw-topbar-actions { min-width: 0; }
   #app-root .db-fresh { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52vw; }
-  #app-root main { padding: 16px 14px calc(32px + env(safe-area-inset-bottom, 0px)); }
-  .db-head { min-width: 0; }
-  .db-date { white-space: normal; }
-  .db-head { margin-bottom: 12px; }
-  .db-title { font-size: 20px; }
-
-  /* ── Chip lompat-bagian: menempel di atas, bisa digeser ── */
-  .db-jump {
-    display: flex; gap: 8px; overflow-x: auto; position: sticky; top: 0; z-index: 10;
-    margin: 0 -14px 4px; padding: 8px 14px; background: var(--surface);
-    border-bottom: 1px solid var(--border); scrollbar-width: none; scroll-snap-type: x proximity;
-  }
-  .db-jump::-webkit-scrollbar { display: none; }
-  .db-chip {
-    flex: 0 0 auto; min-height: 40px; padding: 0 16px; border-radius: 999px; scroll-snap-align: start;
-    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-secondary);
-    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
-    transition: background-color .15s, color .15s, border-color .15s;
-  }
-  .db-chip.is-active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-  .db-chip:active { background: var(--surface-3); }
-  .db-row, .db-sec-head { scroll-margin-top: 60px; }
+  #app-root main { padding: 0 14px calc(var(--msh-space, 0px) + 16px); }
+  /* Satu layar per tujuan dock; judulnya ada di header */
+  .db-head, .db-row.db-off { display: none; }
 
   /* ── Ritme vertikal: antar bagian lebih rapat ── */
-  .db-row { padding: 24px 0; row-gap: 28px; }
-  .db-head + .db-row { padding-top: 12px; }
+  .db-row { padding: 14px 0; row-gap: 32px; border: 0; }
   .db-sec-head { margin-bottom: 12px; }
   .db-sec-title { font-size: 16px; }
   .db-sec-tools { margin-left: 0; width: 100%; gap: 10px; }
@@ -58,7 +37,7 @@
   .out-actions .db-btn { flex: 1 1 100%; justify-content: center; }
 
   /* ── Booking tracker: filter jadi grid 2 kolom yang rapat, bukan tumpukan 1 kontrol per baris ── */
-  .bk-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .bk-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: stretch; }
   .bk-dates { display: contents; }
   .bk-controls .ui-select { display: flex; min-width: 0; }
   .bk-controls .ui-select-btn { width: 100%; min-height: 44px; justify-content: flex-start; font-size: 13px; }
@@ -66,10 +45,22 @@
   .bk-controls .ui-select-menu { max-width: calc(100vw - 32px); }
   .bk-search input, .bk-date { min-height: 44px; font-size: 16px; }
   .bk-date { width: 100%; min-width: 0; }
-  .bk-search, .bk-dates > .ui-select, .bk-check, .bk-reset { grid-column: 1 / -1; }
+  .bk-dates > .ui-select, .bk-check, .bk-reset { grid-column: 1 / -1; }
   .bk-sd { display: none; }
   .bk-check { min-height: 44px; font-size: 14px; }
   .bk-reset { min-height: 44px; justify-self: start; }
+  .bk-search { grid-column: 1; min-width: 0; }
+  .bk-fbtn {
+    display: inline-flex; grid-column: 2; justify-self: end; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px;
+    background: var(--surface); color: var(--text); font: 500 13px var(--font-body, inherit); cursor: pointer;
+  }
+  .bk-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .bk-controls > .ui-select, .bk-controls > select, .bk-dates > .ui-select, .bk-date, .bk-check, .bk-reset { grid-column: 1 / -1; }
+  .bk-dates > .bk-date { grid-column: auto; }
+  .bk-controls.is-open .bk-dates { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .bk-controls:not(.is-open) > :not(.bk-search, .bk-fbtn), .bk-controls:not(.is-open) > .bk-dates { display: none; }
+  .bk-fbtn[aria-expanded="true"], .bk-controls:has(.bk-reset:not([hidden])) .bk-fbtn { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-text); }
   .bk-head { min-height: 56px; padding: 10px 0; }
   .bk-body { padding-left: 0; }
   .bk-meta { grid-template-columns: 1fr 1fr; }
@@ -114,6 +105,4 @@
     border-radius: 20px 20px 0 0 !important; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   }
   .detail-actions .btn { flex: 1 1 100%; min-height: 44px; justify-content: center; }
-
-  @media (prefers-reduced-motion: reduce) { .db-chip { transition: none; } }
 }
