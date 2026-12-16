@@ -479,6 +479,7 @@ export async function mount(container) {
   const UPLOAD_BTN_HTML = 'Upload stok';
   function resetUploadUI() {
     stokParsedRows = null; stokMatchedRows = null; stokSkippedRows = null; currentFileName = null;
+    dropzone.hidden = false;
     fileChip.hidden = true;
     checkingRow.hidden = true;
     progressTrack.hidden = true;
@@ -493,13 +494,33 @@ export async function mount(container) {
   }
   fileChipRemove.addEventListener('click', resetUploadUI);
   stokCancelBtn.addEventListener('click', resetUploadUI);
-  ['dragover', 'dragenter'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
-  ['dragleave', 'drop'].forEach(evt => dropzone.addEventListener(evt, e => { dropzone.classList.remove('drag'); }));
-  dropzone.addEventListener('drop', e => {
+  // Jatuhkan file di mana saja di halaman, bukan cuma di kotak upload.
+  const page = document.getElementById('app-root');
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  ['dragenter', 'dragover'].forEach(evt => page.addEventListener(evt, e => {
+    if (!hasFiles(e)) return;
     e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) { stokFile.files = e.dataTransfer.files; handleFile(f); }
+    page.classList.add('drag');
+  }));
+  page.addEventListener('dragleave', e => {
+    if (!page.contains(e.relatedTarget)) page.classList.remove('drag');
   });
+  page.addEventListener('drop', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    page.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  const topbarUpload = document.getElementById('topbar-upload');
+  topbarUpload.addEventListener('click', () => stokFile.click());
+
+  // Tab data: hanya satu bagian yang tampil.
+  const viewBtns = [...page.querySelectorAll('.stk-views [data-go]')];
+  viewBtns.forEach(btn => btn.addEventListener('click', () => {
+    viewBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    page.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== btn.dataset.go; });
+  }));
   stokFile.addEventListener('change', () => {
     const file = stokFile.files[0];
     if (file) handleFile(file);
@@ -511,8 +532,12 @@ export async function mount(container) {
   // with a clear message instead.
   const MAX_XLSX_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 
+  let uploading = false;
   async function handleFile(file) {
+    if (uploading) return; // jangan ganti file saat data sedang ditimpa
     resetUploadUI();
+    dropzone.hidden = true;
+    dropzone.closest('section').scrollIntoView({ block: 'nearest' });
     if (file.size > MAX_XLSX_SIZE_BYTES) {
       fileChip.hidden = false;
       fileChipName.textContent = file.name;
@@ -662,6 +687,9 @@ export async function mount(container) {
       { title: 'Timpa data stok?', okLabel: 'Timpa data stok', danger: true }
     );
     if (!ok) return;
+    uploading = true;
+    topbarUpload.disabled = true;
+    fileChipRemove.disabled = true;
     stokUploadBtn.disabled = true;
     actionsRow.hidden = false;
     stokCancelBtn.hidden = true;
@@ -712,6 +740,9 @@ export async function mount(container) {
       actionsRow.hidden = false;
       stokCancelBtn.hidden = false;
     } finally {
+      uploading = false;
+      topbarUpload.disabled = false;
+      fileChipRemove.disabled = false;
       stokUploadBtn.innerHTML = UPLOAD_BTN_HTML;
     }
   });

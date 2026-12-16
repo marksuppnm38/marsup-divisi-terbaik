@@ -16,22 +16,18 @@ export const STOK_MARKUP = `
 <div id="app-root">
 <div class="pw-topbar">
   <div class="pw-topbar-crumb"><strong>Stock Inventory</strong></div>
+  <div class="pw-topbar-actions"><button class="stk-top-upload" id="topbar-upload" type="button">Upload stok</button></div>
 </div>
 <main>
-  <!-- STATUS SINKRON TERAKHIR (diisi renderLastStatus di index.js) -->
-  <div class="sync-line" id="last-status-body" role="status">Memuat status terakhir…</div>
-
-  <!-- UPLOAD -->
-  <section class="card" aria-labelledby="upload-title">
-    <div class="card-head">
-      <div class="card-head-text">
-        <h2 id="upload-title">Upload stok</h2>
-        <p>File Excel dengan kolom <b>KODEASLI</b> dan <b>QTY</b>. Isi file menggantikan seluruh data stok yang ada.</p>
-      </div>
-    </div>
+  <!-- UPLOAD: selalu paling atas. File juga bisa dijatuhkan di mana saja di halaman. -->
+  <section class="card stk-upload" aria-labelledby="upload-title">
+    <div class="sync-line" id="last-status-body" role="status">Memuat status terakhir…</div>
     <label class="dropzone" id="dropzone">
-      <div class="dropzone-title">Tarik file Excel ke sini, atau klik untuk memilih</div>
-      <div class="dropzone-sub">.xlsx atau .xls, maksimal 50 MB</div>
+      <span class="stk-drop-text">
+        <h2 class="dropzone-title" id="upload-title">Upload file stok terbaru</h2>
+        <span class="dropzone-sub">Excel dengan kolom KODEASLI dan QTY, maks. 50 MB. Isinya menggantikan seluruh data stok.</span>
+      </span>
+      <span class="stk-pick" aria-hidden="true">Pilih file</span>
       <input type="file" id="stok-file" accept=".xlsx,.xls" aria-label="Pilih file stok Excel"/>
     </label>
     <div class="file-row" id="file-chip" hidden>
@@ -80,14 +76,21 @@ export const STOK_MARKUP = `
     <div id="stok-status-msg" role="status" aria-live="polite"></div>
   </section>
 
+  <!-- TAMPILAN DATA: satu tabel sekaligus (dipilih di index.js) -->
+  <nav class="stk-views" aria-label="Data stok">
+    <button type="button" data-go="siap" aria-pressed="true">Siap tayang</button>
+    <button type="button" data-go="kelengkapan" aria-pressed="false">Kelengkapan set</button>
+    <button type="button" data-go="riwayat" aria-pressed="false">Riwayat upload</button>
+  </nav>
+
   <!-- KELENGKAPAN STOK SET (diisi kelengkapan.js) -->
-  <section class="card" id="kelengkapan-card" aria-labelledby="kel-title"></section>
+  <section class="card" id="kelengkapan-card" data-view="kelengkapan" hidden aria-labelledby="kel-title"></section>
 
   <!-- SIAP TAYANG: ada link e-Katalog + stok ready (diisi siap-tayang.js) -->
-  <section class="card" id="siap-card" aria-labelledby="siap-title"></section>
+  <section class="card" id="siap-card" data-view="siap" aria-labelledby="siap-title"></section>
 
   <!-- RIWAYAT -->
-  <section class="card" aria-labelledby="riwayat-title">
+  <section class="card" data-view="riwayat" aria-labelledby="riwayat-title" hidden>
     <div class="card-head">
       <div class="card-head-text">
         <h2 id="riwayat-title">Riwayat upload</h2>
