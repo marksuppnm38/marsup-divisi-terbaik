@@ -224,6 +224,7 @@ export const KEYS = {
 // Kolom TURUNAN (dihitung sistem). Ditempel = ditandai "turunan, diabaikan". `table` = key TABLE_COLS yang dicakup.
 // `aliases` mencakup label tabel + label Export Excel (xl) supaya round-trip Export -> paste balik tidak error.
 export const DERIVED_PRODUK = [
+  { label: 'Grub set', table: 'grub' }, // belum bisa diubah lewat bulk
   { label: 'Golongan', table: 'golongan' },
   { label: 'Jenis (instrumen)', aliases: ['jenis'], table: 'jenis' },
   { label: 'Sumber klasifikasi', aliases: ['sumber klasifikasi', 'klasifikasi perlu dicek'], table: 'klas_sumber' },

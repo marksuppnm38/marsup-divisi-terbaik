@@ -25,6 +25,8 @@
 import { parseLinkV6, sembunyikanAkdPlaceholder } from './ui-utils.js';
 import { fetchKeluargaMap, pesanKeluarga } from './keluarga.js';
 import { muatKlasIds, klasOf, pesanKlasifikasi, katNama, spesTeks, spesNama, sumberLabel, perluCek } from './klasifikasi.js';
+import { grubSetChipHtml, punyaGrubSet, normGrubSet } from '../konversian/grub-set.js';
+import { lengkapiGrub } from './grub.js';
 
 const LS_KEY = 'pnm_crud_produk_tbl_cols_v1';
 
@@ -69,6 +71,10 @@ export const TABLE_COLS = [
     // Di layar: label manusia (Instrumen). Disalin: nilai data aslinya (INSTRUMENT) supaya bisa ditempel balik ke Bulk / sheet.
     cp: (p) => p.tipe || '',
     xl: [{ label: 'Tipe', fmt: 'center', w: 12, get: (p) => p.tipe }] },
+  { key: 'grub', label: 'Grub set', td: 'tipe-cell', needs: 'grub',
+    // Set / unit tanpa label sengaja ditandai; instrumen memang tidak punya grub set.
+    render: (p, c) => !punyaGrubSet(p.tipe) ? '—' : (grubSetChipHtml(c.grub, esc) || '<span class="flag flag-mute">Belum diisi</span>'),
+    xl: [{ label: 'Grub Set', fmt: 'center', w: 10, get: (p, c) => (punyaGrubSet(p.tipe) ? normGrubSet(c.grub) : null) }] },
   { key: 'golongan', label: 'Golongan', td: 'tipe-cell',
     render: (p, c) => p.golongan ? `${esc(p.golongan)}${c.h.btn('golongan', 'Salin golongan')}` : '—',
     xl: [{ label: 'Golongan', w: 18, get: (p) => p.golongan }] },
@@ -239,6 +245,7 @@ export function createTableColumns(opts) {
   let state = readState();
   const akdNamaCache = new Map(); // produk_id -> [{ no, nama }]
   const keluargaCache = new Map(); // produk_id -> keluarga (hanya set yang punya)
+  const grubCache = new Map(); // produk_id -> grub_set
   let needsError = '';             // pesan kegagalan muat terakhir (kolom tambahan), '' = baik-baik saja
   let pop = null, popAnchor = null, popCleanup = null;
 
@@ -297,6 +304,13 @@ export function createTableColumns(opts) {
     return true;
   }
 
+  async function loadGrub(ids) {
+    const rows = ids.filter((id) => !grubCache.has(id)).map((id) => ({ id: Number.isNaN(Number(id)) ? id : Number(id) }));
+    if (!(await lengkapiGrub(sb, rows))) return false;
+    rows.forEach((r) => grubCache.set(r.id, r.grub_set));
+    return true;
+  }
+
   // ---------- data tambahan: Kategori & Spesialisasi ----------
   // Kolom kategori / spes ada di baris produk. Baris dari .from('produk') sudah dicatat klasifikasi.js; hanya baris yang
   // belum punya (hasil RPC) ditanya per id, jadi ganti halaman paling banyak 1 request. Gagal (kolom belum ada) -> kolom kosong + pesan.
@@ -340,7 +354,7 @@ export function createTableColumns(opts) {
     headMenu.buka(b.dataset.col, b);
   };
   if (headMenu && headRow.addEventListener) headRow.addEventListener('click', onHeadClick);
-  const ctxOf = (p, extraCtx) => ({ h, x: h.extraOf(p.id), akdNama: akdNamaCache.get(p.id) || [], keluarga: p.keluarga || keluargaCache.get(p.id) || '', klas: klasOf(p.id), flags: '', flagsText: '', ...extraCtx });
+  const ctxOf = (p, extraCtx) => ({ h, x: h.extraOf(p.id), akdNama: akdNamaCache.get(p.id) || [], keluarga: p.keluarga || keluargaCache.get(p.id) || '', klas: klasOf(p.id), grub: p.grub_set ?? grubCache.get(p.id), flags: '', flagsText: '', ...extraCtx });
   const xcols = () => visibleCols().flatMap((c) => (c.xl || []).map((x) => ({ ...x, key: c.key })));
   function rowHtml(p, extraCtx) {
     const ctx = ctxOf(p, extraCtx);
@@ -499,6 +513,7 @@ export function createTableColumns(opts) {
       needsError = '';
       if (cols.some((c) => c.needs === 'akdNama')) jobs.push(loadAkdNama(ids));
       if (cols.some((c) => c.needs === 'keluarga')) jobs.push(loadKeluarga(ids));
+      if (cols.some((c) => c.needs === 'grub')) jobs.push(loadGrub(ids));
       if (cols.some((c) => c.needs === 'klas')) jobs.push(loadKlas(ids));
       return (await Promise.all(jobs)).every(Boolean);
     },
@@ -540,7 +555,7 @@ export function createTableColumns(opts) {
     /** Key kolom yang muncul karena filter aktif (bukan pilihan user) -> ditandai di panel Export. */
     autoKeys() { return autoExtra(); },
     /** Dibuang tiap loadProduk() supaya Nama AKD tidak basi setelah edit. */
-    invalidate() { akdNamaCache.clear(); keluargaCache.clear(); },
+    invalidate() { akdNamaCache.clear(); keluargaCache.clear(); grubCache.clear(); },
     /** Kolom yang diminta filter aktif (urutan = urutan tampil). Panggil sebelum renderHead(). */
     setAuto(keys) { autoKeys = (keys || []).filter((x) => MOVABLE.includes(x)); },
     openPicker,
