@@ -13,6 +13,7 @@
 //
 // Sengaja tanpa ketergantungan DOM; tidak pernah throw (mengembalikan { error }). Diuji dengan Supabase tiruan.
 import { NILAI_ISI, NILAI_KOSONG, KOLOM_URUT, adalahKolomUrut, urutkan } from './urut-header.js';
+import { pasangGrubServer } from './grub.js';
 
 const PAGE = 1000; // batas baris PostgREST per request
 
@@ -20,6 +21,7 @@ const PAGE = 1000; // batas baris PostgREST per request
 export const DIM_SERVER = {
   tipe: 'tipe', golongan: 'golongan', brand: 'brand', is_active: 'is_active', status_inaproc: 'status_inaproc', link_v6: 'link_v6', akd: 'status_akd',
   // Product Manager (2026-11): Status (= status_akd: belum_firm / di_luar_cakupan / belum_diajukan) dan Terakhir diubah (updated_at >= batas).
+  grub: 'grub_set',
   status: 'status_akd', terakhir: 'updated_at',
 };
 
@@ -54,6 +56,7 @@ export function pasangFilterServer(q, serverFilters) {
   let out = q;
   serverFilters.forEach((f) => {
     const col = DIM_SERVER[f.dim];
+    if (f.dim === 'grub') { out = pasangGrubServer(out, f); return; }
     if (f.dim === 'tipe') { const v = nilaiFilter(f); if (v.length) out = out.in('tipe', v); return; }
     if (f.dim === 'is_active') { out = out.eq('is_active', f.value === 'aktif'); return; }
     // AKD: "ada" = status_akd 'terhubung'; "kosong" = selain itu (termasuk NULL).

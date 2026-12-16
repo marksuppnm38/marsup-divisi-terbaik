@@ -57,6 +57,7 @@ import { muatHanyaPlaceholder, tanpaAkdAsli } from './akd-placeholder.js';
 import { bagiFilter, ambilHalamanLangsung, ambilSemuaLangsung, ambilIdStok, saringKlienLaluUrut, cocokTerakhir } from './daftar-langsung.js';
 import { fetchKeluargaOptions, fetchKeluargaMap, fetchRowsByKeluarga, pesanKeluarga, urutKeluarga } from './keluarga.js';
 import { muatKlasifikasi, resetKlasifikasi, opsiKlasifikasi, cocokKlas, fetchRowsByKlas, attachKlas, simpanKlasDariBaris, KLAS_COLS, pesanKlasifikasi, isKlasDim } from './klasifikasi.js';
+import { OPSI_GRUB, cocokGrub, lengkapiGrub } from './grub.js';
 import { installKalkulatorHarga } from './kalkulator-harga.js';
 import { createStaleTracker } from './kesegaran.js';
 import { peringatanBrand, opsiBrand } from './brand-awalan.js';
@@ -185,7 +186,7 @@ function ensureStyle() {
 const PRODUK_PAGE_SIZE = 30;
 // BASE = kolom yang pasti ada di view / RPC lain (v_produk_keluarga, dll.); PRODUK_LIST_COLUMNS = BASE + kategori & spesialisasi, hanya untuk .from('produk').
 const PRODUK_LIST_COLUMNS_BASE = 'id, kode_produk, nama_produk, tipe, golongan, brand, is_active, status_akd, status_inaproc, link_v6, updated_at';
-const PRODUK_LIST_COLUMNS = PRODUK_LIST_COLUMNS_BASE + ', ' + KLAS_COLS;
+const PRODUK_LIST_COLUMNS = PRODUK_LIST_COLUMNS_BASE + ', ' + KLAS_COLS + ', grub_set';
 
 // ---- Pengukuran waktu load tab Produk. Selalu tersimpan di window.__produkPerf (ms sejak mount() mulai);
 // tabelnya dicetak ke console kalau URL punya ?perf atau localStorage pnm_perf = '1'.
@@ -948,6 +949,7 @@ let produkCurrentFilteredFull = null; // hasil filter lengkap dari jalur search 
 
 const PRODUK_FILTER_DIMS = [
   { key: 'tipe', label: 'Tipe', icon: 'ti-category-2', dynamic: 'tipe', multi: true },
+  { key: 'grub', label: 'Grub set', icon: 'ti-tags', multi: true, options: OPSI_GRUB },
   { key: 'golongan', label: 'Golongan', icon: 'ti-tag', dynamic: 'golongan' },
   { key: 'brand', label: 'Brand', icon: 'ti-building-factory-2', dynamic: 'brand' },
   // Keluarga set: pilih banyak keluarga sekaligus (ada ratusan, jadi ada kotak cari). Hanya menyaring SET.
@@ -1366,6 +1368,7 @@ function produkRowMatchesFilter(row, filt){
   if (isi !== null) return isi;
   switch (filt.dim) {
     case 'tipe': return filt.values ? filt.values.includes(row.tipe) : row.tipe === filt.value;
+    case 'grub': return cocokGrub(row, filt);
     case 'golongan': return row.golongan === filt.value;
     case 'brand': return filt.value === BRAND_NONE ? !String(row.brand || '').trim() : String(row.brand || '').trim().toUpperCase() === filt.value;
     case 'is_active': return filt.value === 'aktif' ? !!row.is_active : !row.is_active;
@@ -1410,6 +1413,7 @@ function buildProdukDimParams(){
 // Hanya menambah di atas pilihan kolom user -- lihat kolom-tabel.js.
 const FILTER_COLS_DIM = {
   tipe: ['tipe'],
+  grub: ['grub'],
   golongan: ['golongan'],
   brand: ['brand'],
   keluarga: ['keluarga'],
@@ -1549,6 +1553,7 @@ async function loadProduk(q, page, opts){
       showToast('Gagal memuat status stok — pastikan SQL migrasi stok sudah dijalankan.', true);
     }
     if (keluargaAktif()) await attachKeluarga(produkSearchRawRows); // search_produk_list tidak membawa keluarga
+    if (produkActiveFilters.some(f => f.dim === 'grub') && !(await lengkapiGrub(sb, produkSearchRawRows))) showToast('Gagal memuat grub set.', true);
     if (klasAktif()) await lengkapiKlas(produkSearchRawRows);          // ... dan tidak membawa kategori / spesialisasi
     const matcher = PRODUK_FILTERS[produkActiveFilter];
     let filtered = matcher ? produkSearchRawRows.filter(matcher) : produkSearchRawRows;
@@ -1587,6 +1592,7 @@ async function loadProduk(q, page, opts){
     if (needsStok && !(await ensureStokForIds(kRows.map(r => r.id)))) {
       showToast('Gagal memuat status stok — pastikan SQL migrasi stok sudah dijalankan.', true);
     }
+    if (produkActiveFilters.some(f => f.dim === 'grub') && !(await lengkapiGrub(sb, kRows))) showToast('Gagal memuat grub set.', true);
     if (klasAktif()) await lengkapiKlas(kRows);
     const matcher = PRODUK_FILTERS[produkActiveFilter];
     let filtered = matcher ? kRows.filter(matcher) : kRows;
@@ -2261,7 +2267,7 @@ async function muatDataKolom(ids, uses){
   const [okExtra, okStok, okNeeds] = await Promise.all([
     uses.has('extra') ? copyKit.loadExtra(ids) : true,
     uses.has('stok') ? ensureStokForIds(ids) : true,
-    (uses.has('akdNama') || uses.has('keluarga') || uses.has('klas')) ? muatManual(sb).then(() => colKit.loadNeeds(ids)) : true,
+    (uses.has('akdNama') || uses.has('keluarga') || uses.has('klas') || uses.has('grub')) ? muatManual(sb).then(() => colKit.loadNeeds(ids)) : true,
   ]);
   return { okExtra, okStok, okNeeds };
 }

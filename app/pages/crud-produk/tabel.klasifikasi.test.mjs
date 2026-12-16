@@ -117,6 +117,6 @@ test('definisi kolom: semua kolom klas punya xl (ikut export) dan kolom lama tid
   const baru = ['kategori', 'spes', 'jenis', 'klas_sumber'];
   baru.forEach((k) => assert.ok(TABLE_COLS.find((c) => c.key === k).xl.length >= 1, k));
   assert.deepEqual(TABLE_COLS.map((c) => c.key).filter((k) => !baru.includes(k)),
-    ['kode', 'nama', 'tipe', 'golongan', 'keluarga', 'brand', 'akd', 'no_akd', 'nama_akd', 'ekat', 'swasta', 'tahun', 'link', 'status_inaproc', 'stok', 'nilai', 'flags', 'aktif', 'verified', 'updated']);
+    ['kode', 'nama', 'tipe', 'grub', 'golongan', 'keluarga', 'brand', 'akd', 'no_akd', 'nama_akd', 'ekat', 'swasta', 'tahun', 'link', 'status_inaproc', 'stok', 'nilai', 'flags', 'aktif', 'verified', 'updated']);
   assert.deepEqual(COL_PRESETS.map((p) => p.id), ['standar', 'harga', 'akd', 'keluarga', 'klasifikasi', 'audit']);
 });

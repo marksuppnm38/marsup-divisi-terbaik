@@ -122,6 +122,7 @@ export function cocokIsi(row, filt) {
  */
 export function butuhJalurLangsung(filt) {
   if (!filt) return false;
+  if (filt.dim === 'grub') return true; // RPC tidak punya parameter grub set
   if (filt.dim === 'akd') return true; // RPC tidak punya parameter AKD
   if (filt.dim === 'status' || filt.dim === 'terakhir') return true; // Status & Terakhir diubah: juga tidak dikenal RPC
   if (filt.value === NILAI_ISI) return filt.dim in DIM_TEKS_ISI;
