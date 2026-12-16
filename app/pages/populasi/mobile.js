@@ -103,7 +103,18 @@ export function installPopulasiMobile(container) {
     });
     dock.querySelector('.psm-fab').disabled = !!real('xlsx')?.disabled;
     labelTables();
+    const bar = q('#ps-pasar .ps-pasar-bar');
+    if (bar) { bar.tabIndex = 0; bar.setAttribute('role', 'button'); bar.setAttribute('aria-expanded', String(q('#ps-pasar').classList.contains('psm-open'))); }
   }
+
+  // Panel Pemerintah vs Swasta: terlipat, ketuk judulnya untuk membuka. Kelas ada di wadah, jadi bertahan saat render ulang.
+  const pasar = q('#ps-pasar');
+  const onPasar = (e) => {
+    if (!mq.matches || !e.target.closest('.ps-pasar-bar') || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); pasar.classList.toggle('psm-open'); sync();
+  };
+  pasar.addEventListener('click', onPasar);
+  pasar.addEventListener('keydown', onPasar);
 
   dock.addEventListener('click', (e) => {
     if (e.target.closest('.psm-fab')) { real('xlsx')?.click(); return; }
@@ -168,6 +179,8 @@ export function installPopulasiMobile(container) {
     vv?.removeEventListener('resize', onVv);
     vv?.removeEventListener('scroll', onVv);
     releaseAll();
+    pasar.removeEventListener('click', onPasar);
+    pasar.removeEventListener('keydown', onPasar);
     [menuBtn, title, moreBtn, dock, ...Object.values(sheets)].forEach((el) => el.remove());
   };
 }
