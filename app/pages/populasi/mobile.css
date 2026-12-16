@@ -84,4 +84,26 @@
   /* dialog bawaan -> bottom sheet */
   #app-root .confirm-overlay { align-items: flex-end; padding: 0; }
   #app-root .confirm-overlay .confirm-card { max-width: 100%; max-height: 92dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+
+  /* Pemerintah vs Swasta: terlipat */
+  #app-root .ps-pasar-bar { flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding: 4px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); cursor: pointer; }
+  #app-root .ps-pasar-bar .ps-muted { flex: 1; text-align: right; font-size: 12px; }
+  .ps-pasar-bar::after { content: '\203A'; flex: none; font-size: 20px; transform: rotate(90deg); }
+  .ps-pasar.psm-open .ps-pasar-bar { margin-bottom: 8px; }
+  .ps-pasar.psm-open .ps-pasar-bar::after { transform: rotate(-90deg); }
+  #app-root .ps-pasar:not(.psm-open) :is(.ps-pasar-grid, .ps-pasar-note) { display: none; }
+
+  /* Salin / Excel sudah ada di menu dan tombol bulat */
+  #app-root main #ps-table .filter-bar { display: none; }
+
+  /* Kartu RS ringkas: angka berjajar, tanpa label yang tidak perlu */
+  #app-root main #ps-body > tr.ps-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; }
+  #app-root main #ps-body > tr.ps-row > td { grid-column: 1 / -1; background: none !important; }
+  #app-root main #ps-body > tr.ps-row > td.ps-num { grid-column: auto; flex-direction: column; justify-content: flex-start; gap: 0; text-align: left; }
+  #app-root main #ps-body > tr.ps-row > td:is(.ps-col-wil, .ps-jenis, .ps-col-act)::before { content: none; }
+  #app-root main #ps-body > tr.ps-row > td.ps-col-wil { justify-content: flex-start; color: var(--text-secondary); }
+  #app-root main #ps-body > tr.ps-row > td.ps-jenis { display: block; text-align: left; margin-top: 4px; }
+  #app-root main #ps-body > tr.ps-row > td.ps-col-act { justify-content: flex-end; }
+  #app-root main .psm-cards > tbody > tr > td::before { font-family: var(--font-body, inherit); }
+  #app-root main .psm-cards > tbody > tr > td.ps-date::before { font-family: Inter, sans-serif; }
 }
