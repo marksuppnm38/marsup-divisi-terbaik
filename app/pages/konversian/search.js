@@ -9,7 +9,7 @@
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
-import { grubSetChipHtml, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from './grub-set.js';
+import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from './grub-set.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat, totalQty } from './cari-diset.js';
 import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
@@ -157,8 +157,8 @@ function renderGrubPills(rows) {
   const sel = S.grubTampil;
   const hit = hitungGrub(rows);
   const total = [...hit.values()].reduce((a, b) => a + b, 0);
-  const btn = (k, n) => `<button type="button" class="toggle-btn brand-btn grub-btn${k === sel ? ' on' : ''}" data-grub="${S.escapeHtmlAttr(k)}" aria-pressed="${k === sel}" title="${k === GRUB_SEMUA ? 'Tampilkan semua grub set' : k === GRUB_DEFAULT ? 'Hanya set reguler (default)' : 'Hanya set ' + S.escapeHtmlAttr(labelGrub(k))}">${S.escapeHtmlAttr(labelGrub(k))}<span class="brand-n">${n}</span></button>`;
-  box.innerHTML = '<span class="brand-sep" aria-hidden="true"></span><span class="grub-lab">Set</span>'
+  const btn = (k, n) => `<button type="button" class="toggle-btn brand-btn grub-btn${k === sel ? ' on' : ''}" data-grub="${S.escapeHtmlAttr(k)}" aria-pressed="${k === sel}" title="${k === GRUB_SEMUA ? 'Tampilkan semua grub set' : k === GRUB_DEFAULT ? 'Hanya yang reguler (default)' : 'Hanya ' + S.escapeHtmlAttr(labelGrub(k))}">${S.escapeHtmlAttr(labelGrub(k))}<span class="brand-n">${n}</span></button>`;
+  box.innerHTML = '<span class="brand-sep" aria-hidden="true"></span><span class="grub-lab">Grub</span>'
     + [...hit.entries()].map(([k, n]) => btn(k, n)).join('') + btn(GRUB_SEMUA, total);
 }
 (function wireGrubPills() {
@@ -229,7 +229,7 @@ function syncMetaView(shown, hiddenReady, hiddenGrub) {
     if (first) first.after(note); else el.append(note);
   }
   note.textContent = ' (' + [
-    hiddenGrub ? `${hiddenGrub} set non-reguler disembunyikan` : '',
+    hiddenGrub ? `${hiddenGrub} non-reguler disembunyikan` : '',
     hiddenReady ? `${hiddenReady} belum Ready disembunyikan` : ''
   ].filter(Boolean).join(', ') + ')';
 }
@@ -706,7 +706,7 @@ function renderResults(data) {
   data = grub.tampil;
   if (!data.length && grub.tersembunyi) {
     S.kbdCardIdx = -1; S.kbdAnchor = -1;
-    S.resultsEl.innerHTML = `<div class="rcard-none"><span>Hanya ada ${grub.tersembunyi} set non-reguler untuk pencarian ini.</span><button type="button" class="rcard-none-btn" data-act="show-grub">Tampilkan semua</button></div>`;
+    S.resultsEl.innerHTML = `<div class="rcard-none"><span>Hanya ada ${grub.tersembunyi} produk non-reguler (Project/Mikom/Anomaly) untuk pencarian ini.</span><button type="button" class="rcard-none-btn" data-act="show-grub">Tampilkan semua</button></div>`;
     const showGrub = S.resultsEl.querySelector('[data-act="show-grub"]');
     if (showGrub) showGrub.addEventListener('click', () => { S.grubTampil = GRUB_SEMUA; S.currentPage = 1; renderResults(S.lastResults); });
     syncMetaView(0, 0, grub.tersembunyi);
@@ -788,7 +788,7 @@ function renderResults(data) {
     const tipeLabel = tipeUp === 'SET' ? 'Set' : tipeUp === 'UNIT' ? 'Unit' : tipeUp === 'INSTRUMENT' ? 'Instrumen' : tipeEsc;
     const flags = [
       (r.tipe && tipeCampur) ? `<span class="rcard-flag" title="Jenis produk">${tipeLabel}</span>` : '',
-      isSet ? grubSetChipHtml(r.grub_set, S.escapeHtmlAttr) : '', // REG/PRO/MIK/...; kosong (set ADLER / set lama) = tanpa chip
+      punyaGrubSet(r.tipe) ? grubSetChipHtml(r.grub_set, S.escapeHtmlAttr) : '', // REG/PRO/MIK/... untuk SET & UNIT; kosong (set ADLER / lama) = tanpa chip
       (!S.modeSwasta && !S.isProdukFirm(r)) ? `<span class="rcard-flag is-warn" title="Link V6 masih ada catatan — tidak dipakai buat konversi">Belum firm</span>` : '',
       (r._diset && r._diset.length) ? `<span class="rcard-flag" title="${S.escapeHtmlAttr(r._diset.map(x => x.itemKode.join(', ') + ' ×' + x.qty).join(' · '))}">Memuat ×${totalQty(r)}</span>` : '',
       r.dict_istilah ? `<span class="rcard-flag is-dict" title="Cocok dengan istilah di Dictionary: ${S.escapeHtmlAttr(r.dict_istilah)}"><i class="ti ti-book-2"></i>Dictionary</span>` : ''

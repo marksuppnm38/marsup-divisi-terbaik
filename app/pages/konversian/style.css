@@ -800,7 +800,7 @@
 .kb-picker-stok .mi{white-space:nowrap}
 .kb-matched-row .mi{margin-left:8px;vertical-align:middle;white-space:nowrap}
 .clip-item-meta .mi{white-space:nowrap}
-/* Penanda grub set (REG/PRO/MIK/ANO/SHT/SMY) — hanya untuk produk SET; REG sengaja netral, sisanya berwarna lembut */
+/* Penanda grub set (REG/PRO/MIK/ANO/SHT/SMY) — untuk produk SET & UNIT; REG sengaja netral, sisanya berwarna lembut */
 .grub-chip{display:inline-flex;align-items:center;flex:none;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;line-height:15px;letter-spacing:.02em;white-space:nowrap;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted)}
 .grub-chip.is-pro{background:var(--accent-bg);border-color:transparent;color:var(--accent-text)}
 .grub-chip.is-mik{background:var(--purple-bg);border-color:var(--purple-border);color:var(--purple)}

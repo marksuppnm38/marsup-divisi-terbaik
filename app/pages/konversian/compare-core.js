@@ -34,7 +34,7 @@ export function modeTersedia(a, b) {
 export const ATRIBUT = [
   { key: 'nama', label: 'Nama', teks: true },
   { key: 'tipe', label: 'Jenis' },
-  { key: 'grub_set', label: 'Grub set' }, // hanya SET; baris dibuang di bandingAtribut kalau kedua sisi kosong
+  { key: 'grub_set', label: 'Grub set' }, // SET & UNIT; baris dibuang di bandingAtribut kalau kedua sisi kosong
   { key: 'brand', label: 'Brand' },
   { key: 'spek', label: 'Spesifikasi', teks: true },
   { key: 'berat', label: 'Berat (gram)', angka: true },
@@ -92,7 +92,7 @@ export function bandingAtribut(pa, pb) {
     row.dihitung = row.beda && !def.identitas;
     row.kosongDua = kosong;
     return row;
-  }).filter(r => r.key !== 'grub_set' || !r.kosongDua); // non-SET / set tanpa grub set: tidak ada baris kosong
+  }).filter(r => r.key !== 'grub_set' || !r.kosongDua); // instrumen / set-unit tanpa grub set: tidak ada baris kosong
   const beda = rows.filter(r => r.dihitung).length;
   return { rows, ringkasan: ringkasanBeda(rows), jumlahBeda: beda, jumlahSama: rows.filter(r => !r.identitas && !r.beda && !((r.a == null || r.a === '') && (r.b == null || r.b === ''))).length };
 }

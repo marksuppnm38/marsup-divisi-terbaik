@@ -1,6 +1,7 @@
-// Penanda GRUB SET (REG / PRO / MIK / ANO / SHT / SMY) untuk produk bertipe SET.
-// Hanya penanda, bukan filter: tidak dipakai untuk pencocokan maupun pemeringkatan.
-// Nilai null / kosong (produk non-SET, set ADLER, set lama 2026) = tidak ada chip sama sekali.
+// Penanda GRUB SET (REG / PRO / MIK / ANO / SHT / SMY) untuk produk bertipe SET dan UNIT (sheet DB 2027 memakai
+// konvensi yang sama untuk keduanya). Instrumen satuan tidak punya grub set.
+// Tidak dipakai untuk pencocokan maupun pemeringkatan; hanya penanda + filter tampilan hasil cari.
+// Nilai null / kosong (instrumen, set ADLER, set/unit lama 2026) = tidak ada chip sama sekali.
 //
 // Sumber data: kolom produk.grub_set. Hasil RPC search_produk_dengan_harga sudah membawanya;
 // item sesi tersimpan (sesi_konversi_item) tidak punya kolomnya, jadi dimuat sekali per kode
@@ -14,6 +15,11 @@ export const GRUB_SET = {
   SHT: { nama: 'Shot (custom set AKD)' },
   SMY: { nama: 'Link INAPROC Samaya' }
 };
+
+// Jenis produk yang punya grub set. Pakai ini, bukan is_set: unit juga ikut.
+export const punyaGrubSet = (tipe) => { const t = String(tipe == null ? '' : tipe).trim().toUpperCase(); return t === 'SET' || t === 'UNIT'; };
+// Untuk objek item/baris: is_set (item clipboard lama) ATAU tipe SET/UNIT.
+export const itemPunyaGrubSet = (it) => !!it && (it.is_set === true || punyaGrubSet(it.tipe));
 
 // Rapikan nilai mentah dari database. Kosong -> null.
 export function normGrubSet(v) {
@@ -38,11 +44,11 @@ export const grubSetDariCache = (kode) => (cache.has(kode) ? cache.get(kode) : u
 export function simpanGrubSet(kode, v) { if (kode) cache.set(kode, normGrubSet(v)); }
 export function resetCacheGrubSet() { cache.clear(); }
 
-// Kode SET yang grub_set-nya belum diketahui (undefined) dan belum ada di cache.
+// Kode SET/UNIT yang grub_set-nya belum diketahui (undefined) dan belum ada di cache.
 export function kodeButuhGrubSet(items) {
   const out = new Set();
   for (const it of items || []) {
-    if (!it || !it.is_set || !it.kode_produk) continue;
+    if (!itemPunyaGrubSet(it) || !it.kode_produk) continue;
     if (it.grub_set !== undefined || cache.has(it.kode_produk)) continue;
     out.add(it.kode_produk);
   }
@@ -59,7 +65,7 @@ export function terapkanGrubSetDariCache(items) {
   return berubah;
 }
 
-// Ambil grub_set untuk item SET yang belum punya, satu query. fetchRows(path) -> Promise<Array>.
+// Ambil grub_set untuk item SET/UNIT yang belum punya, satu query. fetchRows(path) -> Promise<Array>.
 // Gagal jaringan / RLS tidak boleh merusak tampilan sesi: kembalikan 0 dan chip tetap tak muncul.
 export async function muatGrubSet(items, fetchRows) {
   const kodes = kodeButuhGrubSet(items);
@@ -77,11 +83,11 @@ export async function muatGrubSet(items, fetchRows) {
   return terapkanGrubSetDariCache(items);
 }
 
-// ---- Filter tampilan hasil cari: default HANYA set reguler ----
+// ---- Filter tampilan hasil cari: default HANYA yang reguler ----
 // Memilih Project / Mikom / Anomaly / ... harus keputusan sadar, jadi default-nya REG dan pilihan direset tiap pencarian baru.
 // Aturan:
-//  - Non-SET selalu tampil (grub set hanya berlaku untuk SET).
-//  - SET tanpa grub_set (set ADLER, set lama 2026) dihitung Reguler: bukan penanda "khusus", tidak boleh hilang.
+//  - Instrumen (bukan SET/UNIT) selalu tampil (grub set tidak berlaku untuk instrumen).
+//  - SET/UNIT tanpa grub_set (set ADLER, set/unit lama 2026) dihitung Reguler: bukan penanda "khusus", tidak boleh hilang.
 //  - Pencocokan persis kode/nama (score >= 1000) selalu tampil: kalau orang mengetik kode set PRO, jangan disembunyikan.
 export const GRUB_DEFAULT = 'REG';
 export const GRUB_SEMUA = 'SEMUA';
@@ -89,12 +95,12 @@ const URUT = ['REG', 'PRO', 'MIK', 'SHT', 'ANO', 'SMY'];
 export const labelGrub = (k) => (k === GRUB_SEMUA ? 'Semua' : k === 'REG' ? 'Reguler' : GRUB_SET[k] ? GRUB_SET[k].nama.replace(/ \(.*\)$/, '') : k);
 
 export function bucketGrub(r) {
-  if (!r || String(r.tipe || '').toUpperCase() !== 'SET') return null;
+  if (!r || !punyaGrubSet(r.tipe)) return null;
   return normGrubSet(r.grub_set) || 'REG';
 }
 const persis = (r) => Number(r && r.score) >= 1000;
 
-// Map bucket -> jumlah, hanya baris SET. Urutan: REG, PRO, MIK, SHT, ANO, SMY, lalu kode lain.
+// Map bucket -> jumlah, hanya baris SET/UNIT. Urutan: REG, PRO, MIK, SHT, ANO, SMY, lalu kode lain.
 export function hitungGrub(rows) {
   const m = new Map();
   for (const r of rows || []) { const b = bucketGrub(r); if (b) m.set(b, (m.get(b) || 0) + 1); }
@@ -105,7 +111,7 @@ export function hitungGrub(rows) {
   return new Map(kunci.map(k => [k, m.get(k)]));
 }
 
-// Pill baru perlu ada hanya kalau ADA set non-reguler di hasil; kalau semuanya reguler tidak ada yang perlu dipilih.
+// Pill baru perlu ada hanya kalau ADA set/unit non-reguler di hasil; kalau semuanya reguler tidak ada yang perlu dipilih.
 export const perluPilihGrub = (rows) => [...hitungGrub(rows).keys()].some(k => k !== 'REG');
 
 export function saringGrub(rows, pilihan) {

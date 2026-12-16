@@ -50,7 +50,7 @@ test('muatGrubSet: gagal fetch tidak melempar, item tetap undefined', async () =
 import { saringGrub, hitungGrub, perluPilihGrub, bucketGrub, GRUB_SEMUA } from './grub-set.js';
 
 const baris = [
-  { kode_produk: 'U1', tipe: 'UNIT' },
+  { kode_produk: 'U1', tipe: 'INSTRUMENT' }, // instrumen: tidak punya grub set (UNIT sekarang ikut grub set)
   { kode_produk: 'S-REG', tipe: 'SET', grub_set: 'REG' },
   { kode_produk: 'S-NULL', tipe: 'SET', grub_set: null },
   { kode_produk: 'S-PRO', tipe: 'SET', grub_set: 'PRO' },
@@ -73,9 +73,48 @@ test('SEMUA tidak menyembunyikan apa pun', () => {
 });
 test('hitungGrub urut, null dihitung REG, non-SET diabaikan', () => {
   assert.deepEqual([...hitungGrub(baris)], [['REG', 2], ['PRO', 1], ['MIK', 1], ['ANO', 1]]);
-  assert.equal(bucketGrub({ tipe: 'UNIT' }), null);
+  assert.equal(bucketGrub({ tipe: 'UNIT' }), 'REG'); // unit tanpa grub_set = reguler
+  assert.equal(bucketGrub({ tipe: 'INSTRUMENT' }), null);
 });
 test('pill hanya perlu bila ada set non-reguler', () => {
   assert.equal(perluPilihGrub(baris), true);
   assert.equal(perluPilihGrub(baris.filter(x => x.grub_set !== 'PRO' && x.grub_set !== 'ano' && x.grub_set !== 'MIK')), false);
+});
+
+
+import { punyaGrubSet, itemPunyaGrubSet } from './grub-set.js';
+
+test('punyaGrubSet: SET dan UNIT, bukan INSTRUMENT', () => {
+  assert.equal(punyaGrubSet('SET'), true);
+  assert.equal(punyaGrubSet('unit'), true);
+  assert.equal(punyaGrubSet('INSTRUMENT'), false);
+  assert.equal(punyaGrubSet(null), false);
+  assert.equal(itemPunyaGrubSet({ is_set: true }), true);
+  assert.equal(itemPunyaGrubSet({ tipe: 'UNIT' }), true);
+  assert.equal(itemPunyaGrubSet({ tipe: 'INSTRUMENT', is_set: false }), false);
+});
+
+test('UNIT ikut filter grub set: MIK/ANO disembunyikan default, tanpa grub_set dianggap REG', () => {
+  const rows = [
+    { kode_produk: 'U-REG', tipe: 'UNIT', grub_set: 'REG' },
+    { kode_produk: 'U-NULL', tipe: 'UNIT', grub_set: null },
+    { kode_produk: 'U-MIK', tipe: 'UNIT', grub_set: 'MIK' },
+    { kode_produk: 'U-ANO', tipe: 'UNIT', grub_set: 'ano' },
+    { kode_produk: 'I-1', tipe: 'INSTRUMENT' }
+  ];
+  assert.equal(bucketGrub(rows[1]), 'REG');
+  assert.equal(bucketGrub(rows[4]), null);
+  const r = saringGrub(rows, undefined);
+  assert.deepEqual(r.tampil.map(x => x.kode_produk), ['U-REG', 'U-NULL', 'I-1']);
+  assert.equal(r.tersembunyi, 2);
+  assert.equal(perluPilihGrub(rows), true);
+});
+
+test('muatGrubSet: UNIT tanpa nilai ikut dimuat', async () => {
+  resetCacheGrubSet();
+  const items = [{ kode_produk: 'UX', tipe: 'UNIT', is_set: false }, { kode_produk: 'IX', tipe: 'INSTRUMENT', is_set: false }];
+  assert.deepEqual(kodeButuhGrubSet(items), ['UX']);
+  await muatGrubSet(items, async () => [{ kode_produk: 'UX', grub_set: 'mik' }]);
+  assert.equal(items[0].grub_set, 'MIK');
+  assert.equal(items[1].grub_set, undefined);
 });
