@@ -1,0 +1,87 @@
+/* Populasi di HP (<=640px), standar konversian/mobile.css. Kaca hanya di .psm-panel. Desktop tidak tersentuh. */
+.psm { display: none; }
+@media (max-width: 640px) {
+  .pw-shell:has(.psm-dock) > #app-nav { display: none; }
+  #app-root { --kp: #0060df; }
+  html[data-theme="dark"] #app-root { --kp: #0b5fc4; }
+
+  #app-root .pw-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 2px; height: calc(var(--hdr-h) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 6px 0 4px; background: var(--bg); border: 0; box-shadow: 0 1px 0 var(--border); }
+  #app-root .pw-topbar-crumb, #app-root .pw-topbar-actions { display: none; }
+  #app-root .psm-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font-size: 22px; }
+  #app-root .psm-title { display: flex; flex: 1; min-width: 0; flex-direction: column; line-height: 1.2; }
+  .psm-title b { font-size: 17px; font-weight: 600; }
+  .psm-title span { font-size: 12px; color: var(--text-secondary); }
+
+  /* dock */
+  #app-root .psm-dock { display: flex; position: fixed; z-index: 50; left: 10px; right: 10px; gap: 8px; align-items: flex-end; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px)); }
+  .psm-panel { flex: 1; min-width: 0; border-radius: var(--r-dock); background: var(--dock-bg, var(--surface)); -webkit-backdrop-filter: var(--dock-blur, none); backdrop-filter: var(--dock-blur, none); box-shadow: var(--glass-edge), var(--glass-shadow); }
+  .psm-panel [hidden] { display: none; }
+  #app-root .psm-panel .ps-searchfield { margin: 0; padding: 2px 6px; border-bottom: 1px solid var(--glass-line); }
+  #app-root .psm-panel .ps-searchfield .search-mini { height: 48px; border: 0; background: transparent; box-shadow: none; font-size: 16px; }
+  .psm-nav { display: flex; height: var(--dock-h); padding: 6px; }
+  .psm-nav button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; border-radius: calc(var(--r-dock) - 6px); font: 500 11px/1 inherit; font-family: inherit; color: var(--text-secondary); }
+  .psm-nav .ti { font-size: 22px; }
+  .psm-nav button.is-active { background: var(--accent-bg); color: var(--accent-text); font-weight: 700; }
+  .psm-nav em { position: absolute; top: 2px; right: 14px; min-width: 16px; line-height: 16px; border-radius: var(--r-pill); background: var(--kp); color: #fff; font-style: normal; font-size: 11px; }
+  .psm-nav em[hidden] { display: none; }
+  .psm-fab { flex: none; width: var(--dock-h); height: var(--dock-h); border: 0; border-radius: 50%; background: var(--kp); color: #fff; font-size: 26px; box-shadow: var(--glass-shadow); }
+  .psm-fab:disabled { opacity: .5; }
+  #app-root.psm-kb .psm-dock { bottom: calc(var(--psm-kb) + 8px); }
+  #app-root.psm-kb .psm-nav, #app-root.psm-kb .psm-fab { display: none; }
+  #app-root:has(.confirm-overlay.open) .psm-dock { display: none; }
+
+  /* sheet */
+  #app-root .psm-sheet { display: block; position: fixed; inset: 0; z-index: 70; }
+  #app-root .psm-sheet[hidden] { display: none; }
+  .psm-scrim { position: absolute; inset: 0; background: var(--overlay); }
+  .psm-box { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88dvh; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+  .psm-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 0 16px; font-size: 17px; }
+  .psm-body { overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 6px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .psm-body [hidden] { display: none !important; }
+  .psm-item { display: flex; align-items: center; gap: 14px; min-height: 52px; flex: none; padding: 0 14px; border: 0; border-radius: var(--r-card); background: var(--surface-2); color: var(--text); font: 500 15px inherit; font-family: inherit; text-align: left; }
+  .psm-item:disabled { opacity: .5; }
+  .psm-done { position: sticky; bottom: 0; flex: none; min-height: 48px; border: 0; border-radius: var(--r-pill); background: var(--kp); color: #fff; font: 600 15px inherit; font-family: inherit; }
+  #app-root .psm-body .ps-panel { position: static; max-height: none; overflow: visible; margin: 0; padding: 0; border: 0; }
+  #app-root .psm-body .pg-filters { margin: 0; border: 0; flex-direction: column; align-items: stretch; }
+  #app-root .psm-body .pg-sel { width: 100%; }
+  #app-root .psm-body .pg-multi-body { position: static; width: 100%; box-shadow: none; }
+  #app-root .psm-body .filter-btn, #app-root .psm-body .filter-select, #app-root .psm-body .search-mini, #app-root .psm-body .ps-check { min-height: 44px; height: auto; font-size: 16px; }
+  #app-root .psm-body .filter-select { width: 100%; }
+
+  /* isi halaman */
+  #app-root main { padding: 12px 12px calc(var(--dock-h) + 90px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
+  #app-root .ps-command { margin: 0 0 12px; }
+  #app-root #pg-root > .ps-command, #app-root #ps-actions, #app-root .pg-table .filter-bar, #app-root .ps-foot { display: none; }
+  #app-root .ps-command .ps-seg { align-self: stretch; display: flex; border-radius: var(--r-pill); }
+  #app-root .ps-command .ps-seg .filter-btn { min-height: 44px; border-radius: var(--r-pill); }
+  #app-root .ps-active { flex-wrap: nowrap; overflow-x: auto; }
+  #app-root .ps-chip { flex: none; min-height: 40px; border-radius: var(--r-pill); }
+  #app-root .ps-chip button { width: 36px; height: 36px; }
+  #app-root .ps-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; }
+  #app-root .ps-stats .stat-card { min-width: 0; width: auto; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: none; }
+
+  /* tabel -> kartu satu kolom */
+  #app-root main .table-scroll, #app-root main .ps-detail { overflow: visible; }
+  #app-root main .table-scroll { border: 0; }
+  #app-root main table.psm-cards { display: block; width: 100%; min-width: 0 !important; }
+  .psm-cards > thead { display: none; }
+  .psm-cards > tbody { display: block; }
+  #app-root main .psm-cards > tbody > tr { display: block; margin-bottom: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
+  #app-root main .psm-cards > tbody > tr > td { display: flex; justify-content: space-between; gap: 12px; min-width: 0; max-width: none; padding: 3px 0 !important; border: 0 !important; box-shadow: none !important; background: none; text-align: right; white-space: normal; }
+  #app-root main .psm-cards > tbody > tr > td::before { content: attr(data-label); flex: none; color: var(--text-secondary); font-size: 12px; text-align: left; }
+  #app-root main .psm-cards > tbody > tr > td:first-child, #app-root main .psm-cards > tbody > tr > td[colspan] { display: block; text-align: left; }
+  #app-root main .psm-cards > tbody > tr > td:first-child::before, #app-root main .psm-cards > tbody > tr > td[colspan]::before { content: none; }
+  #app-root main .psm-cards > tbody > tr.ps-skel-note { display: none; }
+  #app-root main .psm-cards > tbody > tr.has-cek { border-left: 3px solid var(--warning-dot); }
+  #app-root main .psm-cards > tbody > tr.open { border-color: var(--accent); }
+  #app-root main .psm-cards > tbody > tr.ps-detail-row { padding: 0; border: 0; background: none; }
+  #app-root main .ps-detail { margin: 0 0 10px; padding: 0 0 0 10px; }
+  #app-root .ps-rs-btn { min-height: 44px; align-items: center; }
+  #app-root .ps-rowact { height: 44px; margin: 0; }
+  #app-root .ps-pager, #app-root .ps-pager-nav { justify-content: center; }
+  #app-root .ps-pg { min-width: 44px; min-height: 44px; }
+
+  /* dialog bawaan -> bottom sheet */
+  #app-root .confirm-overlay { align-items: flex-end; padding: 0; }
+  #app-root .confirm-overlay .confirm-card { max-width: 100%; max-height: 92dvh; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+}

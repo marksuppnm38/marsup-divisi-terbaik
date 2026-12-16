@@ -30,6 +30,7 @@
 import { POPULASI_MARKUP } from './markup.js';
 import { buildWorkbook, xlCatalog, xlDefaultSel, xlInfo, XL_PRESETS, XL_GRUP, XL_GRUP_INTERNAL } from './export.js';
 import { createProgress } from './progress.js';
+import { installPopulasiMobile } from './mobile.js';
 
 const VENDOR_CHAIN = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
@@ -94,7 +95,7 @@ function ensureStyle() {
   return Promise.all([
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-populasi-style', new URL('./style.css', import.meta.url).href),
-  ]);
+  ]).then(() => loadLink('page-populasi-mobile', new URL('./mobile.css', import.meta.url).href)); // sesudah style.css
 }
 
 const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
@@ -157,6 +158,7 @@ const TIP_UNIT = 'Unit = alat medis, elektromedis, dan alat penunjang laboratori
 
 let mountedContainer = null;
 let handlers = null;
+let mobileCleanup = null;           // lapisan HP (mobile.js)
 let progress = null;                // pengendali mode Progress order (progress.js)
 let searchTimer = null;
 let reqId = 0;
@@ -2675,6 +2677,8 @@ export async function mount(container) {
   handlers = { click: onClick, change: onChange, input: onInput, keydown: onKeyDown, search: onSearch };
   Object.entries(handlers).forEach(([type, fn]) => container.addEventListener(type, fn));
 
+  try { mobileCleanup = installPopulasiMobile(container); } catch (err) { console.error('populasi: lapisan HP gagal dipasang', err); }
+
   // nilai awal kontrol (setelah markup terpasang)
   $('ps-provinsi').innerHTML = `<option value="">Semua provinsi</option>` +
     (state.provinsi ? `<option value="${esc(state.provinsi)}">${esc(state.provinsi)}</option>` : '');
@@ -2687,6 +2691,8 @@ export async function mount(container) {
 }
 
 export function unmount() {
+  try { mobileCleanup?.(); } catch (err) { console.error('populasi: cleanup lapisan HP gagal', err); }
+  mobileCleanup = null;
   if (handlers && mountedContainer) {
     Object.entries(handlers).forEach(([type, fn]) => mountedContainer.removeEventListener(type, fn));
   }
@@ -2706,6 +2712,7 @@ export function unmount() {
   reviewReq++;
   // pnm-universal.css TIDAK dilepas (permanent <link>, lihat dashboard/index.js unmount()).
   document.getElementById('page-populasi-style')?.remove();
+  document.getElementById('page-populasi-mobile')?.remove();
   mountedContainer = null;
   data = null; rows = []; unmapped = [];
   detailCache.clear();
