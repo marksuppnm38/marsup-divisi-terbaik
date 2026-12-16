@@ -8,7 +8,7 @@ import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-tek
 import { bandingkanLinkMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
-import { grubSetChipHtml, grubSetDariCache, muatGrubSet } from './grub-set.js';
+import { grubSetChipHtml, grubSetDariCache, muatGrubSet, itemPunyaGrubSet } from './grub-set.js';
 
 export function installClipboard(S) {
 S.gabung = buatGabungSesi(S);
@@ -1714,12 +1714,12 @@ const bacaProduk = async (path) => {
   return res.json();
 };
 function lengkapiGrubSet(item) {
-  if (!item || !item.is_set || item.grub_set !== undefined) return;
+  if (!itemPunyaGrubSet(item) || item.grub_set !== undefined) return;
   muatGrubSet([item], bacaProduk).then(n => {
     if (n && S.clipboard.includes(item)) patchClipItem(item.kode_produk, { grub_set: item.grub_set });
   });
 }
-// Dipanggil setelah seluruh Clipboard sesi dimuat (openSesi): satu query untuk semua kode SET.
+// Dipanggil setelah seluruh Clipboard sesi dimuat (openSesi): satu query untuk semua kode SET/UNIT.
 async function muatGrubSetClip(items = S.clipboard) {
   const n = await muatGrubSet(items, bacaProduk);
   if (n && items === S.clipboard) updateClipboard();
@@ -1761,7 +1761,7 @@ function renderClipItemHtml(item) {
           <span class="clip-item-code">${kodeEsc}</span>
           ${rsBadge}
           <span class="clip-item-tipe" style="${tipeColor}">${tipeEsc}</span>
-          ${isSet ? grubSetChipHtml(item.grub_set, S.escapeHtmlAttr) : ''}
+          ${itemPunyaGrubSet(item) ? grubSetChipHtml(item.grub_set, S.escapeHtmlAttr) : ''}
         </div>
       </div>
       <div class="clip-item-right">

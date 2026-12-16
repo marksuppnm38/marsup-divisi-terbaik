@@ -10,7 +10,7 @@ import { suggestKonteks } from './auto-konversi/konteks-suggest.js';
 import { deteksiHeaderTsv, parseBarisTsv, KOLOM_DEFAULT } from './tsv-pagu.js';
 import { isTyping } from '../../../shared/shortcuts.js';
 import { urutkanPicker } from './picker-relevansi.js';
-import { grubSetChipHtml } from './grub-set.js';
+import { grubSetChipHtml, itemPunyaGrubSet } from './grub-set.js';
 
 export function installPermintaanRs(S) {
 // ══════════════════════════════════════════
@@ -2323,7 +2323,7 @@ function clipboardPickerHtml(itemId, matchedItems) {
     const haystack = `${c.kode_produk} ${c.nama_produk}`.toLowerCase();
     return `<label class="kb-picker-row${link ? ' is-sel' : ''}" data-search="${S.escapeHtmlAttr(haystack)}">
       <input type="checkbox" class="kb-picker-cb" data-picker-check="${itemId}" data-kode="${S.escapeHtmlAttr(c.kode_produk)}" data-produk-id="${c.produk_id||''}"${checked}>
-      <span class="kb-picker-name">${S.escapeHtmlAttr(c.kode_produk)} — ${S.escapeHtmlAttr(c.nama_produk)}${c.is_set ? grubSetChipHtml(c.grub_set, S.escapeHtmlAttr) : ''}</span>
+      <span class="kb-picker-name">${S.escapeHtmlAttr(c.kode_produk)} — ${S.escapeHtmlAttr(c.nama_produk)}${itemPunyaGrubSet(c) ? grubSetChipHtml(c.grub_set, S.escapeHtmlAttr) : ''}</span>
       <span class="kb-picker-stok">${pickerStokBadge(c, pickerNeedQty(rsItem, qtyVal))}</span>
       <i class="ti ti-check kb-picker-tick" aria-hidden="true"></i>
       <input type="number" min="0" class="kb-picker-qty" data-picker-qty="${itemId}" data-kode="${S.escapeHtmlAttr(c.kode_produk)}"
@@ -2541,7 +2541,7 @@ function renderChecklistItemHtml(item) {
         // Estimasi aktual: stok produk ini cukup untuk qty yang diminta RS? (tanpa qty → 1)
         const clipItem = S.clipboard.find(c => c.kode_produk === l.kode_produk);
         const needLine = S.qtyButuh(effQtyAlokasi(item, l, item.matched_items) ?? item.qty_diminta);
-        return `<span class="kb-matched-row">→ ${S.escapeHtmlAttr(l.kode_produk)}${nama ? ' — ' + S.escapeHtmlAttr(nama) : ''}${S.escapeHtmlAttr(qtyLineTxt)}${clipItem && clipItem.is_set ? grubSetChipHtml(clipItem.grub_set, S.escapeHtmlAttr) : ''}${pickerStokBadge(clipItem, needLine)}</span>`;
+        return `<span class="kb-matched-row">→ ${S.escapeHtmlAttr(l.kode_produk)}${nama ? ' — ' + S.escapeHtmlAttr(nama) : ''}${S.escapeHtmlAttr(qtyLineTxt)}${itemPunyaGrubSet(clipItem) ? grubSetChipHtml(clipItem.grub_set, S.escapeHtmlAttr) : ''}${pickerStokBadge(clipItem, needLine)}</span>`;
       }).join('')}</div>`;
     }
 
