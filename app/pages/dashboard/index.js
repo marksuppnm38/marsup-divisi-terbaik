@@ -20,6 +20,7 @@
 
 import { DASHBOARD_MARKUP } from './markup.js';
 import { installDashboardMobile } from './mobile.js';
+import { loadMobileShellCss } from '../../mobile-shell.js';
 import { KONVERSIAN_SUBNAV } from '../konversian/subnav.js';
 import { CRUD_PRODUK_SUBNAV } from '../crud-produk/subnav.js';
 import { parseLinkV6 } from '../crud-produk/ui-utils.js';
@@ -90,6 +91,7 @@ function ensureStyle() {
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-dashboard-style', new URL('./style.css', import.meta.url).href),
     // Lapisan HP, wajib setelah style.css. Hanya aktif <=640px.
+    loadMobileShellCss(),
     loadLink('page-dashboard-mobile', new URL('./mobile.css', import.meta.url).href),
   ]);
 }
@@ -1137,7 +1139,7 @@ function isSafeHttpUrl(u){
   timers.poll = setInterval(refreshQuietly, POLL_MS);
   visibilityHandler = () => { if (!document.hidden && lastOkAt && Date.now() - lastOkAt > STALE_MS) refreshQuietly(); };
   document.addEventListener('visibilitychange', visibilityHandler);
-  mobileCleanup = installDashboardMobile(container); // chip lompat-bagian untuk HP (mobile.js)
+  mobileCleanup = installDashboardMobile(container); // header + dock HP (mobile.js)
   loadAll();
 }
 
