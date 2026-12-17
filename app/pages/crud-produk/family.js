@@ -1,6 +1,5 @@
 // Tab "Family": barang yang sama dari dua pabrik (KLS vs Aesculap), disandingkan. PM yang memutuskan setara atau bukan.
 import { showToast } from './ui-utils.js';
-import { pasanganLintasSumber } from './model-setara.js';
 import { esc, rp, kartu, pasangGambar, panelBanding, tsvBanding, exportExcel } from './family-kartu.js';
 
 const PER = 20;
@@ -32,7 +31,7 @@ const CSS = `
 #viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
 
 export function installFamily(S) {
-  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', sibuk: false, pilih: [], harga: new Map() };
+  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
   const el = () => document.getElementById('viewFamily');
 
   async function semua(buat) {
@@ -46,16 +45,24 @@ export function installFamily(S) {
   }
 
   async function load() {
-    el().innerHTML = '<p>Mencocokkan produk KLS dan Aesculap…</p>';
+    el().innerHTML = '<p>Memuat pasangan KLS dan Aesculap…</p>';
     try {
-      const [produk, anggota] = await Promise.all([
-        semua(() => S.sb.from('produk').select('id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set')
-          .eq('tipe', 'INSTRUMENT').eq('is_active', true).not('kode_asli', 'is', null).order('id')),
-        semua(() => S.sb.from('produk_model_anggota').select('model_id, produk_id, status, model:model_id(kunci)')
-          .eq('sumber', 'atribut').order('model_id').order('produk_id')),
-      ]);
-      st.status = new Map(anggota.map((a) => [a.model?.kunci + '#' + a.produk_id, a.status]));
-      st.pasangan = pasanganLintasSumber(produk);
+      const anggota = await semua(() => S.sb.from('produk_model_anggota')
+        .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set)')
+        .like('model.kunci', 'map:%').order('model_id').order('produk_id'));
+      const per = new Map();
+      st.status = new Map();
+      for (const a of anggota) {
+        if (!a.produk) continue;
+        const { kunci, peringkat, catatan } = a.model;
+        if (!per.has(kunci)) per.set(kunci, { kunci, peringkat, catatan, kls: [], aesculap: [] });
+        const sisiNya = String(a.produk.kode_asli).trim().toUpperCase() === kunci.slice(4) ? 'aesculap' : 'kls';
+        per.get(kunci)[sisiNya].push(a.produk);
+        st.status.set(kunci + '#' + a.produk_id, a.status);
+      }
+      st.pasangan = [...per.values()].filter((m) => m.kls.length && m.aesculap.length);
+      st.pasangan.forEach((m) => { m.nama = m.aesculap[0].nama_produk; });
+      st.pasangan.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama));
       st.pasangan.forEach((m) => {
         m.cari = [...m.kls, ...m.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
       });
@@ -97,7 +104,7 @@ export function installFamily(S) {
     return [...new Set(out)];
   }
 
-  const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()));
+  const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()) && (st.peringkat === 'semua' || m.peringkat === st.peringkat));
 
   async function ekspor(tombol) {
     const list = tersaring();
@@ -107,7 +114,7 @@ export function installFamily(S) {
       const harga = new Map();
       for (let i = 0; i < ids.length; i += 150) (await hargaUntuk(ids.slice(i, i + 150))).forEach((v, k) => harga.set(k, v));
       const baris = list.flatMap((m, i) => [['KLS', m.kls], ['Aesculap', m.aesculap]].flatMap(([sumber, ps]) =>
-        ps.map((p) => ({ no: i + 1, sumber, p, h: harga.get(p.id), status: statusModel(m) }))));
+        ps.map((p) => ({ no: i + 1, sumber, p, h: harga.get(p.id), status: statusModel(m), peringkat: m.peringkat, catatan: m.catatan }))));
       await exportExcel(baris, (n, total) => { tombol.textContent = `Menyiapkan ${n}/${total}`; });
     } catch (e) {
       showToast('Export gagal: ' + e.message, 'error');
@@ -128,6 +135,9 @@ export function installFamily(S) {
         <input id="famQ" placeholder="Cari kode atau nama, lalu Enter" value="${esc(st.q)}">
         <select id="famF">${[['belum', 'Belum diputuskan'], ['setuju', 'Setara'], ['tolak', 'Bukan barang sama'], ['semua', 'Semua']]
           .map(([v, l]) => `<option value="${v}"${v === st.filter ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <select id="famP">${[['A', 'A. Item sama'], ['B', 'B. Sangat mirip'], ['C', 'C. Perlu cek'], ['semua', 'Semua peringkat']]
+          .map(([v, l]) => `<option value="${v}"${v === st.peringkat ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        ${st.peringkat === 'A' && hal.some((m) => statusModel(m) === 'belum') ? '<button data-massal>Setarakan semua di halaman ini</button>' : ''}
         <span class="fam-info">${list.length} pasangan, halaman ${st.page + 1} dari ${maks + 1}</span>
         <button data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
         <button data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button>
@@ -135,7 +145,7 @@ export function installFamily(S) {
       </div>${gagal}
       ${hal.map((m) => {
         const s = statusModel(m), sel = selisih(m, harga);
-        return `<article><header><b>${esc(m.nama)}</b>
+        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)}<small>${esc(m.catatan)}</small></b>
           <button data-k="${esc(m.kunci)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
           <button data-k="${esc(m.kunci)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
           <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
@@ -151,6 +161,17 @@ export function installFamily(S) {
     const d = b.dataset;
     if (d.nav) { st.page += Number(d.nav); await render(); el().scrollTop = 0; return; }
     if (d.export !== undefined) return ekspor(b);
+    if (d.massal !== undefined) {
+      st.sibuk = true; b.disabled = true;
+      for (const m of tersaring().slice(st.page * PER, (st.page + 1) * PER).filter((x) => statusModel(x) === 'belum')) {
+        const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
+        const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: 'setuju' });
+        if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); break; }
+        ids.forEach((id) => st.status.set(m.kunci + '#' + id, 'setuju'));
+      }
+      st.sibuk = false;
+      return render();
+    }
     if (d.tutup !== undefined) { st.pilih = []; return render(); }
     if (d.salin !== undefined || d.tsv !== undefined) {
       try { await navigator.clipboard.writeText(d.salin ?? tsvBanding(st.pilih)); showToast('Tersalin', 'success'); }
@@ -171,7 +192,7 @@ export function installFamily(S) {
     st.sibuk = true; b.disabled = true;
     const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: b.dataset.s });
     st.sibuk = false;
-    if (error) showToast(error.code === '23505' ? 'Salah satu produk sudah disetujui di model lain.' : 'Gagal menyimpan: ' + error.message, 'error');
+    if (error) showToast('Gagal menyimpan: ' + error.message, 'error');
     else ids.forEach((id) => st.status.set(m.kunci + '#' + id, b.dataset.s));
     render();
   }
@@ -179,6 +200,7 @@ export function installFamily(S) {
   el().addEventListener('click', klik);
   el().addEventListener('change', (e) => {
     if (e.target.id === 'famF') st.filter = e.target.value;
+    else if (e.target.id === 'famP') st.peringkat = e.target.value;
     else if (e.target.id === 'famQ') st.q = e.target.value.trim();
     else return;
     st.page = 0;
