@@ -73,12 +73,12 @@ export async function exportExcel(baris, progres) {
   const wb = new window.ExcelJS.Workbook();
   const ws = wb.addWorksheet('Family', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.columns = [['Pasangan', 10], ['Sumber', 11], ['Gambar', 18], ['Kode asli', 17], ['Kode produk', 22], ['Brand', 10],
-    ['Nama', 45], ['Spesifikasi', 55], ['Harga', 16], ['Tahun', 8], ['Status', 14]].map(([header, width]) => ({ header, width }));
+    ['Nama', 45], ['Spesifikasi', 55], ['Harga', 16], ['Tahun', 8], ['Status', 14], ['Peringkat', 10], ['Perbedaan', 45]].map(([header, width]) => ({ header, width }));
   for (let i = 0; i < baris.length; i += 8) {
     const bagian = baris.slice(i, i + 8);
     const gambar = await Promise.all(bagian.map((b) => ambilGambar(b.p)));
     bagian.forEach((b, j) => {
-      const row = ws.addRow([b.no, b.sumber, '', b.p.kode_asli, b.p.kode_produk, b.p.brand, b.p.nama_produk, b.p.spesifikasi || '', b.h?.harga ?? '', b.h?.tahun ?? '', b.status]);
+      const row = ws.addRow([b.no, b.sumber, '', b.p.kode_asli, b.p.kode_produk, b.p.brand, b.p.nama_produk, b.p.spesifikasi || '', b.h?.harga ?? '', b.h?.tahun ?? '', b.status, b.peringkat, b.catatan]);
       row.height = 80;
       row.alignment = { vertical: 'middle', wrapText: true };
       const g = gambar[j];
