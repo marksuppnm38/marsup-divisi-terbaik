@@ -1,11 +1,18 @@
 // Tab "Family": barang yang sama dari dua pabrik (KLS vs Aesculap), disandingkan. PM yang memutuskan setara atau bukan.
 import { showToast } from './ui-utils.js';
 import { pasanganLintasSumber } from './model-setara.js';
+import { esc, rp, kartu, pasangGambar, panelBanding, tsvBanding, exportExcel } from './family-kartu.js';
 
 const PER = 20;
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
 const CSS = `
+#appWrap #viewFamily{overflow-y:auto;padding:16px var(--gutter)}
+#viewFamily .fam-item{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:8px;border:1px solid transparent;border-radius:var(--radius-md)}
+#viewFamily .fam-item.pilih{border-color:var(--accent);background:var(--accent-soft)}
+#viewFamily .fam-img{width:96px;height:96px;display:grid;place-items:center;background:#fff;border:1px solid var(--border);border-radius:var(--radius-md);color:#666;font-size:11px;text-align:center}
+#viewFamily .fam-img img{max-width:92px;max-height:92px}
+#viewFamily .fam-item p{margin:4px 0;font-size:12.5px;color:var(--text-secondary)}
+#viewFamily .fam-aksi{display:flex;gap:6px;margin-top:6px}
+#viewFamily .fam-banding{position:sticky;bottom:0;max-height:55vh;overflow:auto;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius-md);padding:12px}
 #viewFamily .fam-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 #viewFamily input,#viewFamily select,#viewFamily button{font:inherit;font-size:13px;height:34px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text)}
 #viewFamily input{min-width:240px}
@@ -25,7 +32,7 @@ const CSS = `
 #viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
 
 export function installFamily(S) {
-  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', sibuk: false };
+  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', sibuk: false, pilih: [], harga: new Map() };
   const el = () => document.getElementById('viewFamily');
 
   async function semua(buat) {
@@ -42,7 +49,7 @@ export function installFamily(S) {
     el().innerHTML = '<p>Mencocokkan produk KLS dan Aesculap…</p>';
     try {
       const [produk, anggota] = await Promise.all([
-        semua(() => S.sb.from('produk').select('id, kode_produk, kode_asli, brand, nama_produk, spesifikasi')
+        semua(() => S.sb.from('produk').select('id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set')
           .eq('tipe', 'INSTRUMENT').eq('is_active', true).not('kode_asli', 'is', null).order('id')),
         semua(() => S.sb.from('produk_model_anggota').select('model_id, produk_id, status, model:model_id(kunci)')
           .eq('sumber', 'atribut').order('model_id').order('produk_id')),
@@ -75,13 +82,8 @@ export function installFamily(S) {
     return m;
   }
 
-  function sisi(judul, list, harga) {
-    return `<div class="fam-sisi"><h4>${judul}</h4>${list.map((p) => {
-      const h = harga.get(p.id);
-      return `<div class="fam-item">${esc(p.nama_produk)}<small>${esc(p.kode_asli)} / ${esc(p.kode_produk)} (${esc(p.brand)})</small>
-        <span class="fam-harga">${h ? rp(h.harga) : 'Belum ada harga'}</span>${h ? ` <span>${h.tahun}</span>` : ''}</div>`;
-    }).join('')}</div>`;
-  }
+  const sisi = (judul, list, harga) => `<div class="fam-sisi"><h4>${judul}</h4>${list.map((p) =>
+    kartu(p, harga.get(p.id), st.pilih.some((x) => x.p.id === p.id))).join('')}</div>`;
 
   // selisih hanya antar brand & tahun yang sama, supaya tidak membandingkan hal yang beda
   function selisih(m, harga) {
@@ -95,9 +97,26 @@ export function installFamily(S) {
     return [...new Set(out)];
   }
 
+  const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()));
+
+  async function ekspor(tombol) {
+    const list = tersaring();
+    const ids = list.flatMap((m) => [...m.kls, ...m.aesculap].map((p) => p.id));
+    tombol.disabled = true;
+    try {
+      const harga = new Map();
+      for (let i = 0; i < ids.length; i += 150) (await hargaUntuk(ids.slice(i, i + 150))).forEach((v, k) => harga.set(k, v));
+      const baris = list.flatMap((m, i) => [['KLS', m.kls], ['Aesculap', m.aesculap]].flatMap(([sumber, ps]) =>
+        ps.map((p) => ({ no: i + 1, sumber, p, h: harga.get(p.id), status: statusModel(m) }))));
+      await exportExcel(baris, (n, total) => { tombol.textContent = `Menyiapkan ${n}/${total}`; });
+    } catch (e) {
+      showToast('Export gagal: ' + e.message, 'error');
+    }
+    render();
+  }
+
   async function render() {
-    const q = st.q.toUpperCase();
-    const list = st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(q));
+    const list = tersaring();
     const maks = Math.max(0, Math.ceil(list.length / PER) - 1);
     st.page = Math.min(st.page, maks);
     const hal = list.slice(st.page * PER, (st.page + 1) * PER);
@@ -112,6 +131,7 @@ export function installFamily(S) {
         <span class="fam-info">${list.length} pasangan, halaman ${st.page + 1} dari ${maks + 1}</span>
         <button data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
         <button data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button>
+        <button data-export${list.length ? '' : ' disabled'}>Export Excel (${list.length} pasangan)</button>
       </div>${gagal}
       ${hal.map((m) => {
         const s = statusModel(m), sel = selisih(m, harga);
@@ -120,13 +140,32 @@ export function installFamily(S) {
           <button data-k="${esc(m.kunci)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
           <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
           ${sel.length ? `<footer>${sel.map(esc).join('<br>')}</footer>` : ''}</article>`;
-      }).join('') || '<p>Tidak ada pasangan untuk filter ini.</p>'}`;
+      }).join('') || '<p>Tidak ada pasangan untuk filter ini.</p>'}${panelBanding(st.pilih)}`;
+    st.harga = harga;
+    pasangGambar(el(), hal.flatMap((m) => [...m.kls, ...m.aesculap]));
   }
 
   async function klik(e) {
     const b = e.target.closest('button');
     if (!b || st.sibuk) return;
-    if (b.dataset.nav) { st.page += Number(b.dataset.nav); return render(); }
+    const d = b.dataset;
+    if (d.nav) { st.page += Number(d.nav); await render(); el().scrollTop = 0; return; }
+    if (d.export !== undefined) return ekspor(b);
+    if (d.tutup !== undefined) { st.pilih = []; return render(); }
+    if (d.salin !== undefined || d.tsv !== undefined) {
+      try { await navigator.clipboard.writeText(d.salin ?? tsvBanding(st.pilih)); showToast('Tersalin', 'success'); }
+      catch { showToast('Gagal menyalin', 'error'); }
+      return;
+    }
+    if (d.banding) {
+      const id = Number(d.banding);
+      if (st.pilih.some((x) => x.p.id === id)) st.pilih = st.pilih.filter((x) => x.p.id !== id);
+      else {
+        const p = st.pasangan.flatMap((x) => [...x.kls, ...x.aesculap]).find((x) => x.id === id);
+        st.pilih = [...st.pilih, { p, h: st.harga.get(id) }].slice(-2);
+      }
+      return render();
+    }
     const m = st.pasangan.find((x) => x.kunci === b.dataset.k);
     const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
     st.sibuk = true; b.disabled = true;
