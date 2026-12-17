@@ -43,3 +43,24 @@ export function bedaModel(anggota) {
   }
   return [...beda];
 }
+
+/** Pabrik asal dibaca dari pola kode_asli: KLS "11-142-15-07", Aesculap "BC464R". */
+export function sumberKode(kode) {
+  const k = String(kode || '').trim().toUpperCase();
+  if (/^\d{2}-\d{3}-\d{2}-\d{2}$/.test(k)) return 'kls';
+  if (/^[A-Z]{2}\d{3}[A-Z]$/.test(k)) return 'aesculap';
+  return null;
+}
+
+/** Model yang punya anggota dari KEDUA pabrik: [{ kunci, nama, kls: [], aesculap: [] }] */
+export function pasanganLintasSumber(rows) {
+  const m = new Map();
+  for (const p of rows) {
+    const s = sumberKode(p.kode_asli);
+    const { kunci } = s ? kunciModel(p) : {};
+    if (!kunci) continue;
+    if (!m.has(kunci)) m.set(kunci, { kunci: 'atr:' + kunci, nama: p.nama_produk, kls: [], aesculap: [] });
+    m.get(kunci)[s].push(p);
+  }
+  return [...m.values()].filter((x) => x.kls.length && x.aesculap.length).sort((a, b) => a.nama.localeCompare(b.nama));
+}
