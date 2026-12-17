@@ -146,7 +146,7 @@ export function installPopulasiMobile(container) {
   };
 
   let raf = 0;
-  const mo = new MutationObserver(() => { raf = raf || requestAnimationFrame(() => { raf = 0; sync(); }); });
+  const mo = new MutationObserver(() => { raf = raf || requestAnimationFrame(() => { raf = 0; sync(); mo.takeRecords(); }); }); // buang mutasi buatan sync(), kalau tidak berputar terus
 
   topbar.prepend(menuBtn, title);
   topbar.append(moreBtn);

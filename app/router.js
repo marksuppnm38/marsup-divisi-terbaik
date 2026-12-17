@@ -178,6 +178,9 @@ let hasResolvedInitialRoute = false; // lihat LAST_ROUTE_KEY di atas -- cuma ren
 // dikembalikan SEBELUM mount() dipanggil; loadLink() halaman melihat elemennya sudah ada
 // dan langsung lanjut -- tanpa fetch, tanpa flash tanpa-gaya. Tidak ada file halaman yang
 // perlu diubah. Elemen 'shared-*' tidak pernah disentuh (memang permanen).
+// Modul yang punya cangkang HP sendiri (menu ≡). Rail desktop disembunyikan berdasarkan ROUTE, bukan berdasarkan
+// ada/tidaknya dock, supaya tidak berkedip di sela unmount modul lama dan mount modul baru. Dihitung ulang tiap render.
+const OWN_MOBILE_NAV = new Set(['dashboard', 'konversian', 'stok', 'crud-produk', 'populasi']);
 const parkedStyles = new Map(); // moduleId -> elemen <link>/<style> yang diparkir
 
 function isParkableStyle(el) {
@@ -609,6 +612,7 @@ async function render() {
   // me-logout -- bookmark lama ke modul yang belakangan disembunyikan harus berujung pesan yang jelas, bukan
   // keluar paksa. Dicek SEBELUM saveLastRoute() supaya modul terlarang tidak pernah jadi "modul terakhir".
   if (!isModuleAllowed(module, sub)) {
+    document.documentElement.classList.remove('own-mobile-nav'); // halaman "tidak boleh" tak punya menu ≡
     await renderForbidden(module, sub, mySeq);
     return;
   }
@@ -636,6 +640,8 @@ async function render() {
   // Sengaja SETELAH validasi/izin di atas: URL ngawur atau terlarang tidak pernah jadi "URL terakhir".
   lastUrl.set(module, location.pathname + location.search);
   runSweep(); // buang modul terparkir yang kedaluwarsa (selain timer berkala)
+
+  document.documentElement.classList.toggle('own-mobile-nav', OWN_MOBILE_NAV.has(module));
 
   // Nav is mounted ONCE (idempotent — navMount() no-ops on repeat calls with
   // the same container, see nav.js), not per-route like page modules — it's
