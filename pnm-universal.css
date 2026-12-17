@@ -2516,3 +2516,5 @@ table.skip-table tr:last-child td{border-bottom:none}
    scrollbar-color diwarisi dari html; scrollbar-width tidak, jadi dipasang di semua elemen. */
 html{scrollbar-color:var(--border-strong) transparent}
 *{scrollbar-width:thin}
+/* HP: modul bercangkang sendiri tidak pernah menampilkan rail desktop, termasuk saat pergantian modul (router.js). */
+@media (max-width: 640px) { html.own-mobile-nav #app-nav { display: none; } }
