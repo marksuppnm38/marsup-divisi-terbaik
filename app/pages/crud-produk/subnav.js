@@ -28,4 +28,5 @@ export const CRUD_PRODUK_SUBNAV = [
   { id: 'bulk', title: 'Bulk Edit', icon: 'ti-table' },
   { id: 'sync', title: 'Sheet Sync', icon: 'ti-refresh' },
   { id: 'orphan', title: 'Drift Check', icon: 'ti-git-compare' },
+  { id: 'family', title: 'Family', icon: 'ti-sitemap' },
 ];
