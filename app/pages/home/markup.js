@@ -61,6 +61,7 @@ export const MODULES = [
   },
   {
     id: 'kompres-pdf',
+    desktopOnly: true,
     title: 'Kompres PDF',
     desc: 'Smaller files, same content.',
     url: '/kompres-pdf',
@@ -70,6 +71,7 @@ export const MODULES = [
   },
   {
     id: 'export-gambar',
+    desktopOnly: true,
     title: 'Export Gambar Gabungan',
     desc: 'Merge template & overlay jadi satu gambar.',
     url: '/export-gambar',
@@ -79,6 +81,7 @@ export const MODULES = [
   },
   {
     id: 'uploader-wiki',
+    desktopOnly: true,
     title: 'Uploader Wiki',
     desc: 'Bangun MASTER.xlsx untuk script upload INAPROC V6, dibagi per operator.',
     url: '/uploader-wiki',
@@ -88,6 +91,7 @@ export const MODULES = [
   },
   {
     id: 'spek-maker',
+    desktopOnly: true,
     title: 'Document Maker',
     desc: 'Spesifikasi, struktur harga & surat permohonan presentasi (SPP) PDF.',
     url: '/spek-maker',
@@ -97,6 +101,7 @@ export const MODULES = [
   },
   {
     id: 'rekon-meeting',
+    desktopOnly: true,
     title: 'Rekon Meeting',
     desc: 'Recap meeting vs data sistem.',
     url: '/rekon-meeting',
