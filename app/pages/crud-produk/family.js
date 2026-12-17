@@ -1,21 +1,37 @@
-// Tab "Family": review model produk setara (produk_model / produk_model_anggota). PM yang menyetujui atau menolak.
+// Tab "Family": barang yang sama dari dua pabrik (KLS vs Aesculap), disandingkan. PM yang memutuskan setara atau bukan.
 import { showToast } from './ui-utils.js';
-import { bedaModel } from './model-setara.js';
+import { pasanganLintasSumber } from './model-setara.js';
 
 const PER = 20;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
+const CSS = `
+#viewFamily .fam-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+#viewFamily input,#viewFamily select,#viewFamily button{font:inherit;font-size:13px;height:34px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text)}
+#viewFamily input{min-width:240px}
+#viewFamily button{cursor:pointer}
+#viewFamily button:disabled{opacity:.4;cursor:default}
+#viewFamily button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+#viewFamily .fam-info{color:var(--text-muted);font-size:12.5px;margin-left:auto}
+#viewFamily article{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:12px}
+#viewFamily header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border)}
+#viewFamily header b{margin-right:auto}
+#viewFamily .fam-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--border)}
+#viewFamily .fam-sisi{background:var(--surface);padding:12px 14px}
+#viewFamily h4{margin:0 0 8px;font-size:13px;color:var(--accent-text)}
+#viewFamily .fam-item+.fam-item{margin-top:12px}
+#viewFamily small{display:block;color:var(--text-muted);font-family:var(--font-mono);font-size:11.5px}
+#viewFamily .fam-harga{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+#viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
 
 export function installFamily(S) {
-  const st = { models: [], page: 0, q: '', filter: 'usulan', sibuk: false };
+  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', sibuk: false };
   const el = () => document.getElementById('viewFamily');
 
-  async function semua(tabel, kolom, urut) {
+  async function semua(buat) {
     const out = [];
     for (let from = 0; ; from += 1000) {
-      let q = S.sb.from(tabel).select(kolom);
-      urut.forEach((k) => { q = q.order(k); });
-      const { data, error } = await q.range(from, from + 999);
+      const { data, error } = await buat().range(from, from + 999);
       if (error) throw error;
       out.push(...data);
       if (data.length < 1000) return out;
@@ -23,18 +39,18 @@ export function installFamily(S) {
   }
 
   async function load() {
-    el().innerHTML = '<p>Memuat family…</p>';
+    el().innerHTML = '<p>Mencocokkan produk KLS dan Aesculap…</p>';
     try {
-      const [models, anggota] = await Promise.all([
-        semua('produk_model', 'id, nama_baku', ['nama_baku', 'id']),
-        semua('produk_model_anggota', 'model_id, produk_id, status, produk:produk_id(kode_produk, kode_asli, brand, nama_produk, spesifikasi)', ['model_id', 'produk_id']),
+      const [produk, anggota] = await Promise.all([
+        semua(() => S.sb.from('produk').select('id, kode_produk, kode_asli, brand, nama_produk, spesifikasi')
+          .eq('tipe', 'INSTRUMENT').eq('is_active', true).not('kode_asli', 'is', null).order('id')),
+        semua(() => S.sb.from('produk_model_anggota').select('model_id, produk_id, status, model:model_id(kunci)')
+          .eq('sumber', 'atribut').order('model_id').order('produk_id')),
       ]);
-      const per = new Map(models.map((m) => [m.id, { ...m, anggota: [] }]));
-      anggota.forEach((a) => a.produk && per.get(a.model_id)?.anggota.push({ id: a.produk_id, status: a.status, ...a.produk }));
-      st.models = [...per.values()].filter((m) => m.anggota.length);
-      st.models.forEach((m) => {
-        m.beda = bedaModel(m.anggota);
-        m.cari = m.anggota.map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
+      st.status = new Map(anggota.map((a) => [a.model?.kunci + '#' + a.produk_id, a.status]));
+      st.pasangan = pasanganLintasSumber(produk);
+      st.pasangan.forEach((m) => {
+        m.cari = [...m.kls, ...m.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
       });
       render();
     } catch (e) {
@@ -42,14 +58,15 @@ export function installFamily(S) {
     }
   }
 
-  const belum = (m) => m.anggota.some((a) => a.status === 'usulan');
-  const terpilih = () => st.models.filter((m) =>
-    (st.filter === 'semua' || (belum(m) && (st.filter === 'usulan' || m.beda.length))) && m.cari.includes(st.q.toUpperCase()));
+  // status satu pasangan: 'belum' kalau masih ada anggota yang belum diputuskan
+  const statusModel = (m) => {
+    const s = [...m.kls, ...m.aesculap].map((p) => st.status.get(m.kunci + '#' + p.id));
+    if (s.some((x) => !x || x === 'usulan')) return 'belum';
+    return s.every((x) => x === 'setuju') ? 'setuju' : 'tolak';
+  };
 
-  // harga tahun terbaru per produk (EKATALOG didahulukan), hanya untuk yang tampil
   async function hargaUntuk(ids) {
-    const { data, error } = await S.sb.from('produk_harga').select('produk_id, harga, tahun, jenis').in('produk_id', ids).order('tahun', { ascending: false });
-    if (error) throw error;
+    const data = await semua(() => S.sb.from('produk_harga').select('produk_id, harga, tahun, jenis').in('produk_id', ids).order('tahun', { ascending: false }).order('id'));
     const m = new Map();
     data.forEach((h) => {
       const x = m.get(h.produk_id);
@@ -58,70 +75,65 @@ export function installFamily(S) {
     return m;
   }
 
+  function sisi(judul, list, harga) {
+    return `<div class="fam-sisi"><h4>${judul}</h4>${list.map((p) => {
+      const h = harga.get(p.id);
+      return `<div class="fam-item">${esc(p.nama_produk)}<small>${esc(p.kode_asli)} / ${esc(p.kode_produk)} (${esc(p.brand)})</small>
+        <span class="fam-harga">${h ? rp(h.harga) : 'Belum ada harga'}</span>${h ? ` <span>${h.tahun}</span>` : ''}</div>`;
+    }).join('')}</div>`;
+  }
+
+  // selisih hanya antar brand & tahun yang sama, supaya tidak membandingkan hal yang beda
+  function selisih(m, harga) {
+    const out = [];
+    for (const a of m.kls) for (const b of m.aesculap) {
+      const x = harga.get(a.id), y = harga.get(b.id);
+      if (!x || !y || a.brand !== b.brand || x.tahun !== y.tahun) continue;
+      const d = Math.abs(x.harga - y.harga);
+      out.push(d ? `${a.brand} ${x.tahun}: ${x.harga < y.harga ? 'KLS' : 'Aesculap'} lebih murah ${rp(d)}` : `${a.brand} ${x.tahun}: harga sama`);
+    }
+    return [...new Set(out)];
+  }
+
   async function render() {
-    const list = terpilih();
+    const q = st.q.toUpperCase();
+    const list = st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(q));
     const maks = Math.max(0, Math.ceil(list.length / PER) - 1);
     st.page = Math.min(st.page, maks);
     const hal = list.slice(st.page * PER, (st.page + 1) * PER);
-    let harga = new Map(), gagalHarga = '';
-    try { if (hal.length) harga = await hargaUntuk(hal.flatMap((m) => m.anggota.map((a) => a.id))); }
-    catch (e) { gagalHarga = 'Harga gagal dimuat: ' + e.message; }
-    const bersih = hal.filter((m) => belum(m) && !m.beda.length).length;
-    el().innerHTML = `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <input id="famQ" placeholder="Cari kode / nama, Enter" value="${esc(st.q)}">
-        <select id="famF">${[['usulan', 'Belum direview'], ['warn', 'Ada peringatan'], ['semua', 'Semua']]
+    let harga = new Map(), gagal = '';
+    try { if (hal.length) harga = await hargaUntuk(hal.flatMap((m) => [...m.kls, ...m.aesculap].map((p) => p.id))); }
+    catch (e) { gagal = `<p>Harga gagal dimuat: ${esc(e.message)}</p>`; }
+    el().innerHTML = `<style>${CSS}</style>
+      <div class="fam-bar">
+        <input id="famQ" placeholder="Cari kode atau nama, lalu Enter" value="${esc(st.q)}">
+        <select id="famF">${[['belum', 'Belum diputuskan'], ['setuju', 'Setara'], ['tolak', 'Bukan barang sama'], ['semua', 'Semua']]
           .map(([v, l]) => `<option value="${v}"${v === st.filter ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <button data-act="massal"${bersih ? '' : ' disabled'}>Setujui ${bersih} model tanpa peringatan di halaman ini</button>
-        <button data-act="prev"${st.page ? '' : ' disabled'}>‹</button>
-        <span>${st.page + 1}/${maks + 1} · ${list.length} model</span>
-        <button data-act="next"${st.page < maks ? '' : ' disabled'}>›</button>
-      </div>${esc(gagalHarga)}
-      ${hal.map((m) => kartu(m, harga)).join('') || '<p>Tidak ada model untuk filter ini.</p>'}`;
-  }
-
-  function kartu(m, harga) {
-    const min = Math.min(...m.anggota.filter((a) => a.status !== 'tolak' && harga.has(a.id)).map((a) => harga.get(a.id).harga));
-    const baris = m.anggota.map((a) => {
-      const h = harga.get(a.id);
-      const d = h && h.harga > min ? ` (+${rp(h.harga - min)})` : '';
-      return `<tr><td>${esc(a.brand)}</td><td>${esc(a.kode_produk)}<br><small>${esc(a.kode_asli)}</small></td>
-        <td>${esc(a.nama_produk)}<br><small>${esc(a.spesifikasi)}</small></td>
-        <td>${h ? `${rp(h.harga)} (${h.tahun})${d}` : '—'}</td><td>${a.status}</td>
-        <td><button data-act="setuju" data-m="${m.id}" data-p="${a.id}">Setuju</button>
-            <button data-act="tolak" data-m="${m.id}" data-p="${a.id}">Tolak</button></td></tr>`;
-    }).join('');
-    return `<section style="border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:12px;margin-bottom:12px;overflow-x:auto">
-      <b>${esc(m.nama_baku)}</b>${m.beda.length ? ` <span style="color:#c2410c">⚠ beda: ${esc(m.beda.join(', '))}</span>` : ''}
-      <table style="width:100%;text-align:left;border-spacing:8px 6px">${baris}</table></section>`;
-  }
-
-  async function ubah(model, ids, status) {
-    const { error } = await S.sb.rpc('set_status_model_anggota', { p_model: model.id, p_ids: ids, p_status: status });
-    if (error) throw error;
-    model.anggota.forEach((a) => { if (ids.includes(a.id)) a.status = status; });
+        <span class="fam-info">${list.length} pasangan, halaman ${st.page + 1} dari ${maks + 1}</span>
+        <button data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
+        <button data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button>
+      </div>${gagal}
+      ${hal.map((m) => {
+        const s = statusModel(m), sel = selisih(m, harga);
+        return `<article><header><b>${esc(m.nama)}</b>
+          <button data-k="${esc(m.kunci)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
+          <button data-k="${esc(m.kunci)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
+          <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
+          ${sel.length ? `<footer>${sel.map(esc).join('<br>')}</footer>` : ''}</article>`;
+      }).join('') || '<p>Tidak ada pasangan untuk filter ini.</p>'}`;
   }
 
   async function klik(e) {
-    const b = e.target.closest('button[data-act]');
+    const b = e.target.closest('button');
     if (!b || st.sibuk) return;
-    const { act, m, p } = b.dataset;
-    if (act === 'prev' || act === 'next') { st.page += act === 'next' ? 1 : -1; return render(); }
+    if (b.dataset.nav) { st.page += Number(b.dataset.nav); return render(); }
+    const m = st.pasangan.find((x) => x.kunci === b.dataset.k);
+    const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
     st.sibuk = true; b.disabled = true;
-    try {
-      if (act === 'massal') {
-        // yang sudah ditolak tidak ikut disetujui
-        for (const x of terpilih().slice(st.page * PER, (st.page + 1) * PER)) {
-          if (!belum(x) || x.beda.length) continue;
-          await ubah(x, x.anggota.filter((a) => a.status === 'usulan').map((a) => a.id), 'setuju');
-        }
-      } else {
-        await ubah(st.models.find((x) => x.id === Number(m)), [Number(p)], act);
-      }
-    } catch (err) {
-      showToast(err.code === '23505' ? 'Produk ini sudah disetujui di model lain.' : 'Gagal menyimpan: ' + err.message, 'error');
-    }
+    const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: b.dataset.s });
     st.sibuk = false;
+    if (error) showToast(error.code === '23505' ? 'Salah satu produk sudah disetujui di model lain.' : 'Gagal menyimpan: ' + error.message, 'error');
+    else ids.forEach((id) => st.status.set(m.kunci + '#' + id, b.dataset.s));
     render();
   }
 
