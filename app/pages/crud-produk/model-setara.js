@@ -67,28 +67,36 @@ export function pasanganLintasSumber(rows) {
 
 /**
  * Baris anggota model 'map:<kode Aesculap>' -> family PER BRAND; beda brand tidak pernah digabung.
- * `setara` = semua kode asli KLS <-> Aesculap yang berpasangan, per kode (lintas kartu).
- * Brand yang cuma punya satu sisi (KLS saja / Aesculap saja) tidak jadi family.
+ * Kode asli yang saling berpasangan (BC263R & BC271R <-> 11-943-18-07) adalah SATU barang, jadi satu family.
+ * Brand yang cuma punya satu kode asli di family itu tidak ditampilkan.
  */
 export function familyPerBrand(anggota) {
   const rapi = (s) => String(s || '').trim().toUpperCase();
-  const per = new Map(), setara = new Map();
-  for (const { model, produk } of anggota) {
-    if (!produk) continue;
-    const { kunci, peringkat, catatan } = model;
-    const brand = rapi(produk.brand), id = kunci + '|' + brand;
-    if (!per.has(id)) per.set(id, { id, kunci, brand, peringkat, catatan, kls: [], aesculap: [] });
-    const aes = kunci.slice(4), kode = rapi(produk.kode_asli);
-    per.get(id)[kode === aes ? 'aesculap' : 'kls'].push(produk);
-    if (kode !== aes) {
-      for (const [dari, ke] of [[aes, kode], [kode, aes]]) {
-        if (!setara.has(dari)) setara.set(dari, new Set());
-        setara.get(dari).add(ke);
-      }
-    }
+  const induk = new Map();
+  const akar = (k) => { while (induk.has(k)) k = induk.get(k); return k; };
+  const baris = anggota.filter((a) => a.produk);
+  for (const { model, produk } of baris) {
+    const x = akar(model.kunci.slice(4)), y = akar(rapi(produk.kode_asli));
+    if (x !== y) induk.set(y, x);
   }
-  return {
-    family: [...per.values()].filter((m) => m.kls.length && m.aesculap.length),
-    setara: new Map([...setara].map(([k, v]) => [k, [...v].sort()])),
-  };
+  const per = new Map();
+  for (const { model: { kunci, peringkat, catatan }, produk } of baris) {
+    const brand = rapi(produk.brand), aes = kunci.slice(4), id = akar(aes) + '|' + brand;
+    if (!per.has(id)) per.set(id, { id, brand, peringkat: 'A', catatan: new Map(), anggota: [], produk: new Map(), aes: new Set() });
+    const f = per.get(id);
+    if (String(peringkat) > f.peringkat) f.peringkat = peringkat; // family ikut peringkat terlemah
+    if (catatan) f.catatan.set(aes, catatan);
+    f.anggota.push([kunci, produk.id]);
+    f.produk.set(produk.id, produk);
+    f.aes.add(aes);
+  }
+  return [...per.values()].map(({ produk, aes, catatan, ...f }) => {
+    const semua = [...produk.values()];
+    const aesculap = semua.filter((p) => aes.has(rapi(p.kode_asli)));
+    return {
+      ...f, aesculap, kls: semua.filter((p) => !aes.has(rapi(p.kode_asli))),
+      kode: [...new Set(semua.map((p) => rapi(p.kode_asli)))].sort(),
+      catatan: [...catatan].map(([k, v]) => `${k}: ${v}`).join(' | '),
+    };
+  }).filter((f) => f.kode.length > 1);
 }

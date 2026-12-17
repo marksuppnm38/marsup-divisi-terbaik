@@ -32,7 +32,7 @@ const CSS = `
 #viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
 
 export function installFamily(S) {
-  const st = { pasangan: [], setara: new Map(), status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
+  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
   const el = () => document.getElementById('viewFamily');
 
   async function semua(buat) {
@@ -52,10 +52,8 @@ export function installFamily(S) {
         .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set)')
         .like('model.kunci', 'map:%').order('model_id').order('produk_id'));
       st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
-      const { family, setara } = familyPerBrand(anggota);
-      st.pasangan = family;
-      st.setara = setara;
-      st.pasangan.forEach((m) => { m.nama = m.aesculap[0].nama_produk; });
+      st.pasangan = familyPerBrand(anggota);
+      st.pasangan.forEach((m) => { m.nama = (m.aesculap[0] || m.kls[0]).nama_produk; });
       st.pasangan.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
       st.pasangan.forEach((m) => {
         m.cari = [...m.kls, ...m.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
@@ -68,7 +66,7 @@ export function installFamily(S) {
 
   // status satu pasangan: 'belum' kalau masih ada anggota yang belum diputuskan
   const statusModel = (m) => {
-    const s = [...m.kls, ...m.aesculap].map((p) => st.status.get(m.kunci + '#' + p.id));
+    const s = m.anggota.map(([kunci, id]) => st.status.get(kunci + '#' + id));
     if (s.some((x) => !x || x === 'usulan')) return 'belum';
     return s.every((x) => x === 'setuju') ? 'setuju' : 'tolak';
   };
@@ -98,9 +96,16 @@ export function installFamily(S) {
     return [...new Set(out)];
   }
 
-  // family tiap kode asli di kartu ini, mis. "11-640-12-07: BC064R, BC130R"
-  const daftarSetara = (m) => [...new Set([...m.aesculap, ...m.kls].map((p) => String(p.kode_asli).trim().toUpperCase()))]
-    .map((k) => `${k}: ${(st.setara.get(k) || []).join(', ')}`);
+  // satu family mencakup beberapa model 'map:', jadi keputusan disimpan ke tiap model
+  async function putuskan(m, status) {
+    for (const kunci of new Set(m.anggota.map((a) => a[0]))) {
+      const ids = m.anggota.filter((a) => a[0] === kunci).map((a) => a[1]);
+      const { error } = await S.sb.rpc('putuskan_model', { p_kunci: kunci, p_nama: m.nama, p_ids: ids, p_status: status });
+      if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
+      ids.forEach((id) => st.status.set(kunci + '#' + id, status));
+    }
+    return true;
+  }
 
   const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()) && (st.peringkat === 'semua' || m.peringkat === st.peringkat));
 
@@ -136,14 +141,14 @@ export function installFamily(S) {
         <select id="famP">${[['A', 'A. Item sama'], ['B', 'B. Sangat mirip'], ['C', 'C. Perlu cek'], ['semua', 'Semua peringkat']]
           .map(([v, l]) => `<option value="${v}"${v === st.peringkat ? ' selected' : ''}>${l}</option>`).join('')}</select>
         ${st.peringkat === 'A' && hal.some((m) => statusModel(m) === 'belum') ? '<button data-massal>Setarakan semua di halaman ini</button>' : ''}
-        <span class="fam-info">${list.length} pasangan, halaman ${st.page + 1} dari ${maks + 1}</span>
+        <span class="fam-info">${list.length} family, halaman ${st.page + 1} dari ${maks + 1}</span>
         <button data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
         <button data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button>
-        <button data-export${list.length ? '' : ' disabled'}>Export Excel (${list.length} pasangan)</button>
+        <button data-export${list.length ? '' : ' disabled'}>Export Excel (${list.length} family)</button>
       </div>${gagal}
       ${hal.map((m) => {
         const s = statusModel(m), sel = selisih(m, harga);
-        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)} (${esc(m.brand || 'tanpa brand')})<small>${esc(m.catatan)}</small><small>${daftarSetara(m).map(esc).join(' | ')}</small></b>
+        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)} (${esc(m.brand || 'tanpa brand')})<small>${esc(m.catatan)}</small><small>Family: ${m.kode.map(esc).join(', ')}</small></b>
           <button data-k="${esc(m.id)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
           <button data-k="${esc(m.id)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
           <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
@@ -162,10 +167,7 @@ export function installFamily(S) {
     if (d.massal !== undefined) {
       st.sibuk = true; b.disabled = true;
       for (const m of tersaring().slice(st.page * PER, (st.page + 1) * PER).filter((x) => statusModel(x) === 'belum')) {
-        const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
-        const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: 'setuju' });
-        if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); break; }
-        ids.forEach((id) => st.status.set(m.kunci + '#' + id, 'setuju'));
+        if (!await putuskan(m, 'setuju')) break;
       }
       st.sibuk = false;
       return render();
@@ -186,12 +188,9 @@ export function installFamily(S) {
       return render();
     }
     const m = st.pasangan.find((x) => x.id === b.dataset.k);
-    const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
     st.sibuk = true; b.disabled = true;
-    const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: b.dataset.s });
+    await putuskan(m, b.dataset.s);
     st.sibuk = false;
-    if (error) showToast('Gagal menyimpan: ' + error.message, 'error');
-    else ids.forEach((id) => st.status.set(m.kunci + '#' + id, b.dataset.s));
     render();
   }
 

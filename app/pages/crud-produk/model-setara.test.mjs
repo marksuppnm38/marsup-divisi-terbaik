@@ -41,12 +41,14 @@ test('hanya pasangan KLS vs Aesculap yang muncul', () => {
   assert.equal(hasil[0].aesculap[0].kode_asli, 'BC464R');
 });
 
-test('family tidak pernah mencampur brand', () => {
-  const model = { kunci: 'map:BC064R', peringkat: 'A', catatan: '' };
-  const p = (id, brand, kode_asli) => ({ model, produk: { id, brand, kode_asli } });
-  const { family, setara } = familyPerBrand([
-    p(1, 'X', 'BC064R'), p(2, 'x ', '11-640-12-07'), p(3, 'Y', 'BC064R'), p(4, 'Z', '11-640-12-07'),
+test('kode asli yang berpasangan jadi satu family, brand tetap dipisah', () => {
+  const p = (aes, id, brand, kode_asli, peringkat = 'A') => ({ model: { kunci: 'map:' + aes, peringkat }, produk: { id, brand, kode_asli } });
+  const hasil = familyPerBrand([
+    p('BC263R', 1, 'ROBUST', 'BC263R'), p('BC263R', 2, 'ROBUST', '11-943-18-07'),
+    p('BC271R', 3, 'robust ', 'BC271R', 'B'), p('BC271R', 2, 'ROBUST', '11-943-18-07', 'B'),
+    p('BC263R', 4, 'ADLER', '11-943-18-07'),
   ]);
-  assert.deepEqual(family.map((f) => [f.brand, f.aesculap.map((a) => a.id), f.kls.map((a) => a.id)]), [['X', [1], [2]]]);
-  assert.deepEqual(setara.get('11-640-12-07'), ['BC064R']);
+  assert.equal(hasil.length, 1);
+  assert.deepEqual(hasil[0].kode, ['11-943-18-07', 'BC263R', 'BC271R']);
+  assert.deepEqual([hasil[0].brand, hasil[0].peringkat, hasil[0].aesculap.length, hasil[0].kls.length, hasil[0].anggota.length], ['ROBUST', 'B', 2, 1, 4]);
 });
