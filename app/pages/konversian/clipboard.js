@@ -8,6 +8,7 @@ import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-tek
 import { bandingkanLinkMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
+import { urutkanClipboard } from './urutan-clipboard.js';
 import { grubSetChipHtml, grubSetDariCache, muatGrubSet, itemPunyaGrubSet } from './grub-set.js';
 
 export function installClipboard(S) {
@@ -1560,7 +1561,7 @@ async function ambilSnapshotKeluar(aksi) {
     S.showToast(`Isi Clipboard berubah saat ${label} disiapkan — dibatalkan`, 'warning', { detail: 'Ada perubahan (kolaborator / Auto-Match / hapus). Cek isinya lalu ulangi.' });
     return null;
   }
-  return potret(awal);
+  return potret(urutkanClipboard(awal, S.checklistItems, S.checklistSections)); // output (Export/Record/SPH/daftar) mengikuti urutan Permintaan RS
 }
 S.ambilSnapshotKeluar = ambilSnapshotKeluar;
 
@@ -1835,9 +1836,14 @@ function bindClipItemEvents(scopeEl) {
   });
 }
 
+// Urutan tampil & output = urutan item Permintaan RS (lihat urutan-clipboard.js). S.clipboard sendiri TIDAK diubah urutannya
+// (tetap urutan masuk: logika batal-hapus memakai indeks), hanya salinan terurut yang digambar / dipotret untuk output.
+function clipUrut() { return urutkanClipboard(S.clipboard, S.checklistItems, S.checklistSections); }
+S.clipUrut = clipUrut;
+
 function updateClipboard() {
   updateClipAggregates();
-  S.clipList.innerHTML = S.clipboard.map(renderClipItemHtml).join('');
+  S.clipList.innerHTML = clipUrut().map(renderClipItemHtml).join('');
   bindClipItemEvents(S.clipList);
 }
 S.updateClipboard = updateClipboard;
@@ -1871,7 +1877,11 @@ function insertClipItem(item) {
   temp.innerHTML = renderClipItemHtml(item);
   const newNode = temp.firstElementChild;
   newNode.classList.add('rt-fade-in');
-  S.clipList.prepend(newNode); // item baru dari kolaborator muncul paling atas, biar kelihatan
+  // Item baru dari kolaborator masuk di posisi urutannya (mengikuti Permintaan RS); animasi rt-fade-in yang menandainya.
+  const urut = clipUrut();
+  const nxt = urut[urut.findIndex(c => c.kode_produk === item.kode_produk) + 1];
+  const nxtNode = nxt ? S.clipList.querySelector(`.clip-item[data-kode="${CSS.escape(nxt.kode_produk)}"]`) : null;
+  if (nxtNode) S.clipList.insertBefore(newNode, nxtNode); else S.clipList.append(newNode);
   bindClipItemEvents(newNode);
   updateClipAggregates();
 }
