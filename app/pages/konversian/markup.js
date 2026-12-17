@@ -991,9 +991,22 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
     <div id="pr-active-wrap" style="display:none">
       <div class="pr-active-meta" id="pr-active-meta"></div>
       <div class="pr-active-list" id="pr-active-list"></div>
-      <div class="pr-active-note">Satu sesi = satu Permintaan RS. <b>Tambah item</b> menambahkan ke daftar ini tanpa mengubah yang lama. <b>Edit item</b> mengoreksi nama, qty, dan pagu yang sudah ada.</div>
-      <div class="pr-actions">
+      <div class="pr-active-note">Satu sesi = satu Permintaan RS. <b>Tambah item</b> menambahkan ke daftar ini tanpa mengubah yang lama. <b>Edit item</b> mengoreksi nama, qty, dan pagu yang sudah ada. <b>Hapus</b> membuang seluruh Permintaan RS ini (produk di Clipboard tidak ikut terhapus).</div>
+      <!-- Konfirmasi hapus di dalam modal (bukan popup kedua): merinci apa yang terbuang, fokus awal di Batal. Diisi hapusPermintaanAktif() di permintaan-rs.js. -->
+      <div class="pr-del-confirm" id="pr-del-confirm" role="alertdialog" aria-labelledby="pr-del-title" aria-describedby="pr-del-desc" hidden>
+        <div class="pr-del-head"><i class="ti ti-alert-triangle" aria-hidden="true"></i><b id="pr-del-title">Hapus Permintaan RS ini?</b></div>
+        <div class="pr-del-desc" id="pr-del-desc"></div>
+        <ul class="pr-del-list" id="pr-del-list"></ul>
+        <div class="pr-del-keep"><i class="ti ti-shield-check" aria-hidden="true"></i><span>Tidak ikut terhapus: sesi dan produk di Clipboard.</span></div>
+        <div class="pr-del-err" id="pr-del-err" role="alert"></div>
+        <div class="pr-del-actions">
+          <button class="pr-cancel" id="pr-del-cancel-btn" type="button">Batal</button>
+          <button class="pr-danger-solid" id="pr-del-ok-btn" type="button"><i class="ti ti-trash"></i> Ya, hapus</button>
+        </div>
+      </div>
+      <div class="pr-actions" id="pr-active-actions">
         <button class="pr-cancel" id="pr-active-close-btn" type="button">Tutup</button>
+        <button class="pr-cancel pr-danger" id="pr-active-delete-btn" type="button"><i class="ti ti-trash"></i> Hapus</button>
         <button class="pr-cancel" id="pr-active-edit-btn" type="button"><i class="ti ti-pencil"></i> Edit item</button>
         <button class="pr-primary" id="pr-active-add-btn" type="button"><i class="ti ti-plus"></i> Tambah item</button>
       </div>
