@@ -614,6 +614,7 @@ export const CRUD_PRODUK_MARKUP = `
          yang ada di Supabase tapi sudah hilang/beda di Google Sheets (sheet = source of truth).
          Sumber: view v_sync_* + sync_orphan_produk, diisi pushManifest (Apps Script) ->
          edge function -> reverse_check_commit. -->
+    <div class="content" id="viewFamily" style="display:none"></div>
     <div class="content" id="viewOrphan" style="display:none;">
       <div class="vwrap">
         <div class="content-head">
