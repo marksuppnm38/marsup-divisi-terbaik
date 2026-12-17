@@ -23,7 +23,7 @@ export async function pasangGambar(root, produk) {
       const url = await urlGambar(p);
       const img = new Image();
       img.alt = p.nama_produk;
-      img.onload = () => root.querySelector(`[data-img="${p.id}"]`)?.replaceChildren(img);
+      img.onload = () => root.querySelectorAll(`[data-img="${p.id}"]`).forEach((el) => el.replaceChildren(img.cloneNode()));
       img.src = url;
     } catch { /* tanpa gambar */ }
   }));

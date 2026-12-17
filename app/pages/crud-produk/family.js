@@ -1,5 +1,6 @@
 // Tab "Family": barang yang sama dari dua pabrik (KLS vs Aesculap), disandingkan. PM yang memutuskan setara atau bukan.
 import { showToast } from './ui-utils.js';
+import { familyPerBrand } from './model-setara.js';
 import { esc, rp, kartu, pasangGambar, panelBanding, tsvBanding, exportExcel } from './family-kartu.js';
 
 const PER = 20;
@@ -31,7 +32,7 @@ const CSS = `
 #viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
 
 export function installFamily(S) {
-  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
+  const st = { pasangan: [], setara: new Map(), status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
   const el = () => document.getElementById('viewFamily');
 
   async function semua(buat) {
@@ -50,19 +51,12 @@ export function installFamily(S) {
       const anggota = await semua(() => S.sb.from('produk_model_anggota')
         .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set)')
         .like('model.kunci', 'map:%').order('model_id').order('produk_id'));
-      const per = new Map();
-      st.status = new Map();
-      for (const a of anggota) {
-        if (!a.produk) continue;
-        const { kunci, peringkat, catatan } = a.model;
-        if (!per.has(kunci)) per.set(kunci, { kunci, peringkat, catatan, kls: [], aesculap: [] });
-        const sisiNya = String(a.produk.kode_asli).trim().toUpperCase() === kunci.slice(4) ? 'aesculap' : 'kls';
-        per.get(kunci)[sisiNya].push(a.produk);
-        st.status.set(kunci + '#' + a.produk_id, a.status);
-      }
-      st.pasangan = [...per.values()].filter((m) => m.kls.length && m.aesculap.length);
+      st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
+      const { family, setara } = familyPerBrand(anggota);
+      st.pasangan = family;
+      st.setara = setara;
       st.pasangan.forEach((m) => { m.nama = m.aesculap[0].nama_produk; });
-      st.pasangan.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama));
+      st.pasangan.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
       st.pasangan.forEach((m) => {
         m.cari = [...m.kls, ...m.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
       });
@@ -103,6 +97,10 @@ export function installFamily(S) {
     }
     return [...new Set(out)];
   }
+
+  // family tiap kode asli di kartu ini, mis. "11-640-12-07: BC064R, BC130R"
+  const daftarSetara = (m) => [...new Set([...m.aesculap, ...m.kls].map((p) => String(p.kode_asli).trim().toUpperCase()))]
+    .map((k) => `${k}: ${(st.setara.get(k) || []).join(', ')}`);
 
   const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()) && (st.peringkat === 'semua' || m.peringkat === st.peringkat));
 
@@ -145,9 +143,9 @@ export function installFamily(S) {
       </div>${gagal}
       ${hal.map((m) => {
         const s = statusModel(m), sel = selisih(m, harga);
-        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)}<small>${esc(m.catatan)}</small></b>
-          <button data-k="${esc(m.kunci)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
-          <button data-k="${esc(m.kunci)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
+        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)} (${esc(m.brand || 'tanpa brand')})<small>${esc(m.catatan)}</small><small>${daftarSetara(m).map(esc).join(' | ')}</small></b>
+          <button data-k="${esc(m.id)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
+          <button data-k="${esc(m.id)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
           <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
           ${sel.length ? `<footer>${sel.map(esc).join('<br>')}</footer>` : ''}</article>`;
       }).join('') || '<p>Tidak ada pasangan untuk filter ini.</p>'}${panelBanding(st.pilih)}`;
@@ -187,7 +185,7 @@ export function installFamily(S) {
       }
       return render();
     }
-    const m = st.pasangan.find((x) => x.kunci === b.dataset.k);
+    const m = st.pasangan.find((x) => x.id === b.dataset.k);
     const ids = [...m.kls, ...m.aesculap].map((p) => p.id);
     st.sibuk = true; b.disabled = true;
     const { error } = await S.sb.rpc('putuskan_model', { p_kunci: m.kunci, p_nama: m.nama, p_ids: ids, p_status: b.dataset.s });

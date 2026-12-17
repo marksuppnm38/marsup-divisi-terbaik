@@ -64,3 +64,31 @@ export function pasanganLintasSumber(rows) {
   }
   return [...m.values()].filter((x) => x.kls.length && x.aesculap.length).sort((a, b) => a.nama.localeCompare(b.nama));
 }
+
+/**
+ * Baris anggota model 'map:<kode Aesculap>' -> family PER BRAND; beda brand tidak pernah digabung.
+ * `setara` = semua kode asli KLS <-> Aesculap yang berpasangan, per kode (lintas kartu).
+ * Brand yang cuma punya satu sisi (KLS saja / Aesculap saja) tidak jadi family.
+ */
+export function familyPerBrand(anggota) {
+  const rapi = (s) => String(s || '').trim().toUpperCase();
+  const per = new Map(), setara = new Map();
+  for (const { model, produk } of anggota) {
+    if (!produk) continue;
+    const { kunci, peringkat, catatan } = model;
+    const brand = rapi(produk.brand), id = kunci + '|' + brand;
+    if (!per.has(id)) per.set(id, { id, kunci, brand, peringkat, catatan, kls: [], aesculap: [] });
+    const aes = kunci.slice(4), kode = rapi(produk.kode_asli);
+    per.get(id)[kode === aes ? 'aesculap' : 'kls'].push(produk);
+    if (kode !== aes) {
+      for (const [dari, ke] of [[aes, kode], [kode, aes]]) {
+        if (!setara.has(dari)) setara.set(dari, new Set());
+        setara.get(dari).add(ke);
+      }
+    }
+  }
+  return {
+    family: [...per.values()].filter((m) => m.kls.length && m.aesculap.length),
+    setara: new Map([...setara].map(([k, v]) => [k, [...v].sort()])),
+  };
+}

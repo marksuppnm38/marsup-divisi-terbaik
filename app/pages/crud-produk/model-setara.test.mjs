@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kunciModel, bedaModel, pasanganLintasSumber } from './model-setara.js';
+import { kunciModel, bedaModel, pasanganLintasSumber, familyPerBrand } from './model-setara.js';
 
 const k = (nama_produk, spesifikasi = null) => kunciModel({ nama_produk, spesifikasi }).kunci;
 
@@ -39,4 +39,14 @@ test('hanya pasangan KLS vs Aesculap yang muncul', () => {
   assert.equal(hasil.length, 1);
   assert.equal(hasil[0].kls[0].kode_asli, '11-142-15-07');
   assert.equal(hasil[0].aesculap[0].kode_asli, 'BC464R');
+});
+
+test('family tidak pernah mencampur brand', () => {
+  const model = { kunci: 'map:BC064R', peringkat: 'A', catatan: '' };
+  const p = (id, brand, kode_asli) => ({ model, produk: { id, brand, kode_asli } });
+  const { family, setara } = familyPerBrand([
+    p(1, 'X', 'BC064R'), p(2, 'x ', '11-640-12-07'), p(3, 'Y', 'BC064R'), p(4, 'Z', '11-640-12-07'),
+  ]);
+  assert.deepEqual(family.map((f) => [f.brand, f.aesculap.map((a) => a.id), f.kls.map((a) => a.id)]), [['X', [1], [2]]]);
+  assert.deepEqual(setara.get('11-640-12-07'), ['BC064R']);
 });
