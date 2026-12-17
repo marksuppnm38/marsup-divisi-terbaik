@@ -2690,6 +2690,10 @@ export async function mount(container) {
   if (lsGet(LS_MODE) === 'progress') setMode('progress');     // mode terakhir dipakai; data Populasi tetap dimuat di belakang
 }
 
+// Populasi tidak punya sub-route. Fungsi kosong ini tetap WAJIB: tanpanya router.js memasang ulang seluruh halaman
+// pada setiap popstate (termasuk history.back() saat sheet HP ditutup) dan perpindahan modul hilang di jalan.
+export function setSubroute() {}
+
 export function unmount() {
   try { mobileCleanup?.(); } catch (err) { console.error('populasi: cleanup lapisan HP gagal', err); }
   mobileCleanup = null;

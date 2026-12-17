@@ -442,4 +442,10 @@
     .konv-sheet-box { animation: none; }
     .kb-lens, .kd-fab, #app-root .clip-item { transition: none; }
   }
+
+  /* Permintaan RS: hapus satu item (ikon sampah + konfirmasi) dengan target sentuh 44px */
+  #app-root .pr-modal-box .pr-active-row { grid-template-columns: minmax(0, 1fr) 40px auto 44px; gap: 8px; padding: 6px 6px 6px 12px; }
+  #app-root .pr-modal-box .pr-active-del { width: 44px; height: 44px; font-size: 18px; }
+  #app-root .pr-modal-box .pr-active-row.is-confirming { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  #app-root .pr-modal-box .pr-row-del-btns button { min-height: 44px; padding: 0 18px; }
 }
