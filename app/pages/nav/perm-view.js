@@ -33,7 +33,7 @@ export const ADMIN_SUBNAV = {
 };
 
 // Pengaturan bukan bagian MODULES (daftar bersama); hanya muncul untuk admin.
-export const PENGATURAN_MODULE = { id: 'pengaturan', title: 'Pengaturan', url: '/pengaturan', migrated: true };
+export const PENGATURAN_MODULE = { id: 'pengaturan', title: 'Pengaturan', url: '/pengaturan', migrated: true, desktopOnly: true };
 
 const auth = () => (typeof window !== 'undefined' ? window.PNMAuth : undefined);
 
@@ -100,4 +100,9 @@ export function canonHidden(ids) {
     if (set.has(mod)) subs.forEach((x) => set.delete(`${mod}/${x.id}`));
   });
   return Array.from(set).sort();
+}
+
+// Modul yang tidak ditawarkan di menu HP. Tandanya `desktopOnly` di daftar modul; ini BUKAN izin akses.
+export function isDesktopOnly(moduleId) {
+  return MODULES.concat(PENGATURAN_MODULE).some((m) => m.id === moduleId && m.desktopOnly === true);
 }

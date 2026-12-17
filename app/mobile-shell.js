@@ -21,6 +21,7 @@
 //   .glass; sheet "Pindah modul" berkelompok lewat mobile-groups.js dan fillModuleList() (dipakai juga oleh konversian). — Claude
 
 import { groupModules } from './mobile-groups.js';
+import { isDesktopOnly } from './pages/nav/perm-view.js';
 
 const CSS_ID = 'shared-mobile-shell-css';
 
@@ -54,9 +55,6 @@ function h(tag, cls, attrs) {
 }
 function icon(name) { const i = document.createElement('i'); i.className = 'ti ' + name; return i; }
 
-// Alat kerja laptop: tidak ditawarkan di menu HP (rail desktop tetap lengkap). Yang sedang dibuka tetap tampil.
-const DESKTOP_ONLY = new Set(['kompres-pdf', 'export-gambar', 'uploader-wiki', 'spek-maker', 'rekon-meeting']);
-
 /**
  * Isi daftar "Pindah modul" (berkelompok) ke `host`. Dipakai cangkang msh- DAN konversian supaya hanya ada satu
  * implementasi. Sumber daftar = rail asli (#app-nav), dibaca saat sheet dibuka: tidak ada daftar modul kedua.
@@ -77,7 +75,7 @@ export function fillModuleList(host, close) {
       label: (lbEl && lbEl.textContent) || a.getAttribute('title') || '',
     };
   });
-  groupModules(items.filter((it) => it.active || !DESKTOP_ONLY.has(it.id))).forEach((g) => {
+  groupModules(items.filter((it) => it.active || !isDesktopOnly(it.id))).forEach((g) => {
     const wrap = h('div', 'msh-group', g.label ? { role: 'group', 'aria-label': g.label } : null);
     if (g.label) {
       const lb = h('div', 'msh-group-label', { 'aria-hidden': 'true' });
