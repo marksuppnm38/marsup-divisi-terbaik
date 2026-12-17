@@ -740,6 +740,7 @@ async function render() {
     clearSkeleton(skelTimer);
   } catch (err) {
     clearSkeleton(skelTimer);
+    document.documentElement.classList.remove('own-mobile-nav'); // gagal mount = tak ada menu ≡, rail harus kembali
     console.error(`mount gagal untuk modul "${module}":`, err);
     try { mod.unmount?.(); } catch (unmountErr) { console.error('unmount (setelah mount gagal) juga gagal:', unmountErr); }
     if (currentPage === mod) { currentPage = null; currentModule = null; }
