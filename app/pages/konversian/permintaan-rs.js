@@ -48,6 +48,7 @@ function prSaveLabel() {
 // sesi udah punya Permintaan RS" — baris review yang udah diketik jangan hilang).
 function prSetMode(mode, keepReview) {
   prMode = mode;
+  prTutupKonfirmasiHapus();   // panel konfirmasi hapus tidak boleh nyangkut terbuka saat modal dibuka ulang / ganti mode
   const n = S.checklistItems.length;
   prActiveWrap.style.display = mode === 'active' ? '' : 'none';
   prEditWrap.style.display = mode === 'edit' ? '' : 'none';
@@ -82,6 +83,8 @@ function prStatusChip(status) {
 
 function renderPrActiveView() {
   const items = S.checklistItems;
+  // Hapus cuma untuk sesi berjalan (server juga menolak sesi selesai: Permintaan RS-nya ikut dibaca analytics)
+  document.getElementById('pr-active-delete-btn').style.display = S.sesi.phase === 'closed' ? 'none' : '';
   const done = items.filter(i => i.status === 'TERPENUHI').length;
   let tgl = '—';
   if (S.checklistTanggal) {
@@ -155,6 +158,94 @@ function resumeRecordAfterCancel() {
 document.getElementById('pr-active-close-btn').addEventListener('click', () => { closePrModal(); resumeRecordAfterCancel(); });
 document.getElementById('pr-active-add-btn').addEventListener('click', () => openPrModal('add'));
 document.getElementById('pr-active-edit-btn').addEventListener('click', () => openPrModal('edit'));
+document.getElementById('pr-active-delete-btn').addEventListener('click', () => hapusPermintaanAktif());
+
+// Kosongkan state Permintaan RS di layar tanpa menyentuh sesi/Drive/clipboard. Dipakai setelah hapus
+// (oleh kita sendiri atau oleh rekan lewat reload realtime yang mendapati server sudah tidak punya Permintaan RS).
+function kosongkanChecklistLokal() {
+  S.checklistItems = [];
+  S.checklistSections = [];
+  S.activeSectionTab = null;
+  S.checklistPermintaanId = null;
+  S.checklistTanggal = null;
+  S.checklistNamaRs = null;
+  S.checklistSales = null;
+  S.checklistPagu = null;
+  S.checklistExpandedId = null;
+  S.checklistPickingId = null;
+  Object.keys(S.dictSuggestionCache).forEach(k => delete S.dictSuggestionCache[k]); // key-nya item.id lama
+  if (typeof S.updateKbTabState === 'function') S.updateKbTabState();
+  if (typeof S.renderChecklist === 'function') S.renderChecklist();
+  if (typeof S.updateClipSummaryStrip === 'function') S.updateClipSummaryStrip();
+  if (typeof S.updateClipboard === 'function') S.updateClipboard(); // badge "RS n" di baris clipboard bergantung ke matched_items
+  if (typeof S.switchClipTab === 'function') S.switchClipTab('list'); // tab Kebutuhan RS tidak ada isinya lagi
+}
+S.kosongkanChecklistLokal = kosongkanChecklistLokal;
+
+// Hapus seluruh Permintaan RS sesi ini (item, section, link produk-ke-item, pagu). Sesi dan produk di Clipboard
+// TIDAK ikut terhapus. Dua langkah: tombol Hapus membuka panel konfirmasi di dalam modal (merinci isi yang terbuang),
+// "Ya, hapus" memanggil RPC hapus_permintaan_rs. Layar baru dikosongkan setelah server mengonfirmasi.
+const prDelPanel = document.getElementById('pr-del-confirm');
+const prDelActions = document.getElementById('pr-active-actions');
+const prDelErr = document.getElementById('pr-del-err');
+const prDelOkBtn = document.getElementById('pr-del-ok-btn');
+const prDelCancelBtn = document.getElementById('pr-del-cancel-btn');
+let prHapusBusy = false;
+
+function prTutupKonfirmasiHapus() {
+  prDelPanel.hidden = true;
+  prDelActions.hidden = false;
+  prDelErr.textContent = '';
+}
+
+function hapusPermintaanAktif() {
+  if (prHapusBusy || !hasActivePermintaan()) return;
+  const items = S.checklistItems;
+  const n = items.length;
+  const done = items.filter(i => i.status === 'TERPENUHI').length;
+  const produk = items.reduce((a, it) => a + (Array.isArray(it.matched_items) ? it.matched_items.length : 0), 0);
+  const sec = S.checklistSections.length;
+  const chip = (angka, kata) => `<li>${angka} ${kata}</li>`;
+  document.getElementById('pr-del-desc').innerHTML =
+    `Permintaan RS <b>${S.escapeHtmlAttr(S.checklistNamaRs || '-')}</b> akan dihapus permanen dari sesi ini. Tindakan ini tidak bisa dibatalkan.`;
+  document.getElementById('pr-del-list').innerHTML =
+    chip(n, 'item') + (done ? chip(done, 'sudah terpenuhi') : '') + (produk ? chip(produk, 'pilihan produk') : '') +
+    (sec ? chip(sec, 'section') : '') + (S.checklistPagu != null ? chip('pagu', S.rupiah(S.checklistPagu)) : '');
+  prDelErr.textContent = '';
+  prDelActions.hidden = true;
+  prDelPanel.hidden = false;
+  prDelCancelBtn.focus(); // fokus awal di Batal: Enter tidak sengaja tidak menghapus
+}
+
+async function eksekusiHapusPermintaan() {
+  if (prHapusBusy || !hasActivePermintaan()) return;
+  prHapusBusy = true; prDelOkBtn.disabled = true; prDelCancelBtn.disabled = true;
+  prDelOkBtn.innerHTML = '<i class="ti ti-loader-2"></i> Menghapus…';
+  prDelErr.textContent = '';
+  try {
+    const { error } = await S.rpc('hapus_permintaan_rs', { p_permintaan_id: S.checklistPermintaanId });
+    if (error) throw new Error(error.message || error.hint || 'Gagal menghapus Permintaan RS (cek izin akun / RPC hapus_permintaan_rs)');
+    kosongkanChecklistLokal();
+    // Muat ulang dari server (sumber kebenaran): kalau data lama masih punya Permintaan RS lain di sesi ini, itu yang tampil sekarang.
+    const sisa = S.currentSesiId ? await S.loadChecklistForSesi(S.currentSesiId, { quiet: true }) : null;
+    broadcastChecklistReload();
+    prTutupKonfirmasiHapus();
+    closePrModal();
+    if (sisa != null) PNMToast.info('Permintaan RS dihapus', { detail: 'Sesi ini masih punya Permintaan RS lama; sekarang itu yang ditampilkan.' });
+    else PNMToast.success('Permintaan RS dihapus');
+    resumeRecordAfterCancel();
+  } catch (err) {
+    prDelErr.textContent = 'Gagal menghapus: ' + (err && err.message ? err.message : 'error'); // panel tetap terbuka, data tidak berubah
+  } finally {
+    prHapusBusy = false; prDelOkBtn.disabled = false; prDelCancelBtn.disabled = false;
+    prDelOkBtn.innerHTML = '<i class="ti ti-trash"></i> Ya, hapus';
+  }
+}
+prDelOkBtn.addEventListener('click', eksekusiHapusPermintaan);
+prDelCancelBtn.addEventListener('click', () => { prTutupKonfirmasiHapus(); document.getElementById('pr-active-delete-btn').focus(); });
+prDelPanel.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !prHapusBusy) { e.stopPropagation(); prTutupKonfirmasiHapus(); document.getElementById('pr-active-delete-btn').focus(); }
+});
 
 // Satu pintu masuk di header atas: klik → openPrModal() tanpa mode. Kalau sesi sudah punya Permintaan RS
 // jatuhnya ke view "active" (isi tersimpan + tombol Tambah item / Edit item); kalau belum → form Catat.

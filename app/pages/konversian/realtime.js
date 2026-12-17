@@ -741,7 +741,12 @@ async function loadChecklistForSesi(sesiId, opts) {
     });
     if (!res.ok) { S.kbRefreshStatus.textContent = 'Gagal memuat checklist.'; return null; }
     const data = await res.json();
-    if (!data) { S.kbRefreshStatus.textContent = ''; return null; } // sesi ini emang gak punya Permintaan RS
+    if (!data) {
+      S.kbRefreshStatus.textContent = '';
+      // Server bilang sesi ini sudah tidak punya Permintaan RS padahal layar masih menyimpannya = dihapus (mis. oleh rekan): kosongkan juga di sini.
+      if (S.checklistPermintaanId != null && typeof S.kosongkanChecklistLokal === 'function') S.kosongkanChecklistLokal();
+      return null; // sesi ini emang gak punya Permintaan RS
+    }
 
     // Gabung, bukan ganti total: item yang baru ditulis lokal/rekan (setelah t0) dipertahankan & objeknya tidak diganti,
     // supaya loop yang memegang referensi item (mis. "Pakai N yang cocok") tidak menulis ke objek yatim.
