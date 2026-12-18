@@ -1,9 +1,9 @@
-// Export Excel family: barang mana yang boleh saling menggantikan untuk memenuhi kebutuhan produksi.
-const STATUS = {
-  setuju: ['BOLEH SALING GANTI', 'FFD9F2E3'],
-  belum: ['BELUM DIKONFIRMASI - tanya PM dulu', 'FFFFF0C2'],
-  tolak: ['JANGAN DIGANTI - barang berbeda', 'FFFBE0DE'],
-};
+// Export Excel family untuk gudang. Pertanyaan gudang: "Barang X tidak ada. Boleh diganti pakai apa, dan stoknya berapa?"
+// Jadi isinya jawaban per pasangan (barang yang dicari -> pengganti), bukan daftar kelompok:
+//   · "Cari Pengganti"  satu baris per pasangan, hanya family berstatus SETARA. Tanpa sel gabungan, bisa di-filter/sort/Ctrl+F.
+//   · "JANGAN DITUKAR"  pasangan yang diputuskan BUKAN barang sama (kesalahan tukar paling mahal ada di sini).
+//   · "Dengan Gambar"   opsional (satu baris per produk), supaya sheet utama tetap ringan.
+// Yang belum diputuskan tidak pernah diekspor: gudang tidak boleh menerima data yang belum final.
 
 function muatExcelJS() {
   if (window.ExcelJS) return Promise.resolve();
@@ -29,71 +29,156 @@ async function ambilGambar(p) {
   } catch { return null; }
 }
 
-// Stok tercatat per KODE ASLI: produk berkode asli sama memakai stok yang sama, jadi dihitung sekali.
-const totalStok = (ps) => {
-  const per = new Map(ps.filter((p) => p.stok_qty != null).map((p) => [p.kode_asli, Number(p.stok_qty)]));
-  return per.size ? [...per.values()].reduce((a, b) => a + b, 0) : null;
-};
+const kodeAsli = (p) => (p.kode_asli || '').trim() || p.kode_produk;
+const angka = (v) => (v == null || v === '' ? null : Number(v));
 
-function kepala(ws, kolom) {
-  ws.columns = kolom.map(([header, width]) => ({ header, width }));
-  const r = ws.getRow(1);
-  r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
-  r.alignment = { vertical: 'middle', wrapText: true };
+/**
+ * Kode asli unik dalam satu family. Produk berkode asli sama memakai stok yang sama (stok tercatat per KODE ASLI),
+ * jadi mereka satu barang: nama diambil dari produk pertama, kode produk digabung.
+ * -> [{ kode, nama, stok, kodeProduk: [] }]
+ */
+export function barangUnik(produk) {
+  const per = new Map();
+  for (const p of produk) {
+    const k = kodeAsli(p);
+    if (!per.has(k)) per.set(k, { kode: k, nama: p.nama_produk || '', stok: angka(p.stok_qty), kodeProduk: [] });
+    const b = per.get(k);
+    if (p.kode_produk && !b.kodeProduk.includes(p.kode_produk)) b.kodeProduk.push(p.kode_produk);
+    if (b.stok == null) b.stok = angka(p.stok_qty);
+  }
+  return [...per.values()];
 }
 
-/** family: [{ nama, brand, status, produk: [] }] */
-export async function exportGudang(family, progres) {
+const totalStok = (barang) => {
+  const ada = barang.filter((b) => b.stok != null);
+  return ada.length ? ada.reduce((n, b) => n + b.stok, 0) : null;
+};
+
+/** Catatan beda yang menyangkut pasangan ini: dikunci ke kode asli Aesculap, jadi hanya yang menyebut salah satu kodenya. */
+const catatanPasangan = (catatan, a, b) => (catatan || [])
+  .filter(([k]) => String(k).trim().toUpperCase() === a.toUpperCase() || String(k).trim().toUpperCase() === b.toUpperCase())
+  .map(([k, t]) => `${k}: ${t}`).join(' | ');
+
+/**
+ * family: [{ nama, brand, status, catatan: [[kode, teks]], produk: [] }] -> baris untuk tiap sheet.
+ * Status 'belum' diabaikan. Urutan: brand, kode asli dicari, lalu stok pengganti terbanyak lebih dulu.
+ */
+export function susunGudang(family) {
+  const pengganti = [], jangan = [], gambar = [];
+  let kelompok = 0;
+  for (const f of family) {
+    if (f.status !== 'setuju' && f.status !== 'tolak') continue;
+    kelompok++;
+    const brand = f.brand || '';
+    const barang = barangUnik(f.produk);
+    const total = totalStok(barang);
+    for (const a of barang) {
+      for (const b of barang) {
+        if (a.kode === b.kode) continue;
+        const catatan = catatanPasangan(f.catatan, a.kode, b.kode);
+        if (f.status === 'setuju') {
+          pengganti.push({ brand, kodeDicari: a.kode, namaDicari: a.nama, stokDicari: a.stok, kodePengganti: b.kode, namaPengganti: b.nama, stokPengganti: b.stok, totalKelompok: total, catatan, kodeProdukDicari: a.kodeProduk.join(', '), kodeProdukPengganti: b.kodeProduk.join(', ') });
+        } else {
+          jangan.push({ brand, kodeDicari: a.kode, namaDicari: a.nama, kodeJangan: b.kode, namaJangan: b.nama, catatan });
+        }
+      }
+    }
+    for (const p of f.produk) {
+      gambar.push({ kelompok, status: f.status, brand, p, kodeAsli: kodeAsli(p), stok: angka(p.stok_qty), nama: f.nama });
+    }
+  }
+  const urut = (x, y) => x.brand.localeCompare(y.brand) || x.kodeDicari.localeCompare(y.kodeDicari);
+  pengganti.sort((x, y) => urut(x, y) || (y.stokPengganti ?? -1) - (x.stokPengganti ?? -1) || x.kodePengganti.localeCompare(y.kodePengganti));
+  jangan.sort((x, y) => urut(x, y) || x.kodeJangan.localeCompare(y.kodeJangan));
+  return { pengganti, jangan, gambar };
+}
+
+const HEADER_BIRU = 'FF1F3A5F', HEADER_MERAH = 'FF8F3620';
+
+function kepala(ws, nomorBaris, kolom, warna = HEADER_BIRU) {
+  ws.columns = kolom.map(([, width]) => ({ width }));
+  const r = ws.getRow(nomorBaris);
+  kolom.forEach(([header], i) => { r.getCell(i + 1).value = header; });
+  r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: warna } };
+  r.alignment = { vertical: 'middle', wrapText: true };
+  r.height = 32;
+}
+
+function petunjuk(ws, baris) {
+  baris.forEach((t, i) => { const c = ws.getCell(i + 1, 1); c.value = t; c.font = { bold: i === 0, size: i === 0 ? 12 : 10.5 }; });
+}
+
+/**
+ * @param family  lihat susunGudang
+ * @param opsi    { denganGambar: boolean }
+ * @param progres (n, total) dipanggil saat gambar diunduh
+ */
+export async function exportGudang(family, { denganGambar = false } = {}, progres = () => {}) {
+  const { pengganti, jangan, gambar } = susunGudang(family);
+  if (!pengganti.length && !jangan.length) throw new Error('Belum ada family yang diputuskan');
   await muatExcelJS();
   const wb = new window.ExcelJS.Workbook();
-  const info = wb.addWorksheet('Cara Baca');
-  info.columns = [{ width: 100 }];
-  ['Satu KELOMPOK = barang yang dipasangkan sebagai pengganti satu sama lain, dalam brand yang sama.',
-    'Hijau: boleh saling menggantikan untuk memenuhi kebutuhan produksi.',
-    'Kuning: belum dikonfirmasi. Tanya PM sebelum mengganti.',
-    'Merah: barang berbeda, jangan diganti.',
-    'Cari barang: buka sheet "Cari Kode", tekan Ctrl+F, ketik kode produk atau kode asli.',
-    `Stok per ${new Date().toLocaleDateString('id-ID')}. Cek stok terbaru sebelum mengambil barang.`]
-    .forEach((t) => info.addRow([t]).alignment = { wrapText: true });
+  const tgl = new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+  const fmtStok = (v) => (v == null ? '-' : v);
+  const warnaStok = (cell, v) => { if (v === 0) cell.font = { bold: true, color: { argb: 'FFB42318' } }; else if (v > 0) cell.font = { color: { argb: 'FF1B7F4B' } }; };
 
-  const ws = wb.addWorksheet('Kelompok Barang', { views: [{ state: 'frozen', ySplit: 1 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' } });
-  kepala(ws, [['Gambar', 18], ['Kode produk', 24], ['Kode asli', 17], ['Nama barang', 40], ['Spesifikasi', 50], ['Stok', 10]]);
-  const cari = wb.addWorksheet('Cari Kode', { views: [{ state: 'frozen', ySplit: 1 }] });
-  kepala(cari, [['Kode produk', 24], ['Kode asli', 17], ['Nama barang', 40], ['Kelompok', 10], ['Status', 36], ['Pengganti (kode produk)', 70]]);
-
-  const total = family.reduce((n, f) => n + f.produk.length, 0);
-  let selesai = 0;
-  for (let i = 0; i < family.length; i++) {
-    const f = family[i], [label, warna] = STATUS[f.status], stok = totalStok(f.produk);
-    const j = ws.addRow([`KELOMPOK ${i + 1} · ${f.nama} · ${f.brand || 'tanpa brand'} · ${label} · total stok: ${stok ?? 'belum ada data'}`]);
-    ws.mergeCells(j.number, 1, j.number, 6);
-    j.font = { bold: true };
-    j.height = 22;
-    j.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: warna } };
-    const gambar = [];
-    for (let k = 0; k < f.produk.length; k += 8) {
-      gambar.push(...await Promise.all(f.produk.slice(k, k + 8).map(ambilGambar)));
-      progres(selesai + gambar.length, total);
-    }
-    f.produk.forEach((p, k) => {
-      const row = ws.addRow(['', p.kode_produk, p.kode_asli, p.nama_produk, p.spesifikasi || '', p.stok_qty ?? '-']);
-      row.height = 72;
-      row.alignment = { vertical: 'middle', wrapText: true };
-      const g = gambar[k];
-      if (g) {
-        const skala = Math.min(120 / g.w, 90 / g.h);
-        ws.addImage(wb.addImage({ buffer: g.buffer, extension: 'png' }), { tl: { col: 0.05, row: row.number - 0.95 }, ext: { width: g.w * skala, height: g.h * skala } });
-      }
-      const lain = f.status === 'tolak' ? '-' : f.produk.filter((x) => x.id !== p.id).map((x) => x.kode_produk).join(', ');
-      cari.addRow([p.kode_produk, p.kode_asli, p.nama_produk, i + 1, label, lain]).alignment = { vertical: 'top', wrapText: true };
-    });
-    selesai += f.produk.length;
+  // ── Sheet utama: header di baris 3 (dua baris petunjuk di atasnya), tanpa sel gabungan ──
+  const ws = wb.addWorksheet('Cari Pengganti', { views: [{ state: 'frozen', ySplit: 3 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3' } });
+  petunjuk(ws, [
+    'Cari pengganti: tekan Ctrl+F, ketik KODE ASLI yang tertulis di label rak. Satu baris = satu barang pengganti yang BOLEH dipakai.',
+    `Stok per ${tgl}. Cek stok terbaru sebelum mengambil barang. Baris kuning punya catatan beda: baca dulu sebelum mengganti. Barang yang tidak ada di sini: jangan diganti sendiri, tanya PM.`,
+  ]);
+  kepala(ws, 3, [['Brand', 11], ['Kode asli dicari', 17], ['Nama barang dicari', 38], ['Stok dicari', 9], ['Boleh diganti dengan (kode asli)', 19], ['Nama pengganti', 38], ['Stok pengganti', 10], ['Total stok kelompok', 11], ['Catatan beda', 46], ['Kode produk dicari', 24], ['Kode produk pengganti', 24]]);
+  for (const r of pengganti) {
+    const row = ws.addRow([r.brand, r.kodeDicari, r.namaDicari, fmtStok(r.stokDicari), r.kodePengganti, r.namaPengganti, fmtStok(r.stokPengganti), fmtStok(r.totalKelompok), r.catatan, r.kodeProdukDicari, r.kodeProdukPengganti]);
+    row.alignment = { vertical: 'top', wrapText: true };
+    warnaStok(row.getCell(4), r.stokDicari);
+    warnaStok(row.getCell(7), r.stokPengganti);
+    if (r.catatan) row.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF0C2' } }; });
   }
-  cari.autoFilter = 'A1:F1';
+  ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 11 } };
+
+  // ── Yang TIDAK boleh ditukar ──
+  const wj = wb.addWorksheet('JANGAN DITUKAR', { views: [{ state: 'frozen', ySplit: 3 }], properties: { tabColor: { argb: 'FFB42318' } } });
+  petunjuk(wj, [
+    'JANGAN DITUKAR: pasangan di bawah sudah diputuskan BUKAN barang yang sama. Jangan dipakai sebagai pengganti.',
+    `Per ${tgl}. Tekan Ctrl+F dan ketik kode asli barang yang akan diganti.`,
+  ]);
+  kepala(wj, 3, [['Brand', 11], ['Kode asli', 17], ['Nama barang', 40], ['JANGAN diganti dengan (kode asli)', 22], ['Nama barang itu', 40], ['Catatan beda', 46]], HEADER_MERAH);
+  for (const r of jangan) {
+    const row = wj.addRow([r.brand, r.kodeDicari, r.namaDicari, r.kodeJangan, r.namaJangan, r.catatan]);
+    row.alignment = { vertical: 'top', wrapText: true };
+    row.getCell(4).font = { bold: true, color: { argb: 'FFB42318' } };
+  }
+  wj.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 6 } };
+
+  // ── Opsional: gambar, satu baris per produk (tanpa sel gabungan) ──
+  if (denganGambar && gambar.length) {
+    const wg = wb.addWorksheet('Dengan Gambar', { views: [{ state: 'frozen', ySplit: 1 }] });
+    kepala(wg, 1, [['Gambar', 18], ['Kelompok', 10], ['Status', 14], ['Brand', 11], ['Kode asli', 17], ['Kode produk', 24], ['Nama barang', 40], ['Spesifikasi', 50], ['Stok', 9]]);
+    for (let i = 0; i < gambar.length; i += 8) {
+      const bagian = gambar.slice(i, i + 8);
+      const img = await Promise.all(bagian.map((g) => ambilGambar(g.p)));
+      bagian.forEach((g, j) => {
+        const row = wg.addRow(['', g.kelompok, g.status === 'setuju' ? 'Setara' : 'JANGAN DITUKAR', g.brand, g.kodeAsli, g.p.kode_produk, g.p.nama_produk, g.p.spesifikasi || '', fmtStok(g.stok)]);
+        row.height = 72;
+        row.alignment = { vertical: 'middle', wrapText: true };
+        if (g.status === 'tolak') row.getCell(3).font = { bold: true, color: { argb: 'FFB42318' } };
+        const m = img[j];
+        if (m) {
+          const k = Math.min(120 / m.w, 90 / m.h);
+          wg.addImage(wb.addImage({ buffer: m.buffer, extension: 'png' }), { tl: { col: 0.05, row: row.number - 0.95 }, ext: { width: m.w * k, height: m.h * k } });
+        }
+      });
+      progres(Math.min(i + 8, gambar.length), gambar.length);
+    }
+    wg.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 9 } };
+  }
+
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
-  a.download = 'family-barang-setara.xlsx';
+  a.download = `family-gudang-${new Date().toISOString().slice(0, 10)}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
