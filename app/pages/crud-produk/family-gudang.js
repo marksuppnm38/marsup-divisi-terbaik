@@ -1,4 +1,4 @@
-// Excel "Panduan Gudang": barang mana yang boleh saling menggantikan untuk memenuhi kebutuhan produksi.
+// Export Excel family: barang mana yang boleh saling menggantikan untuk memenuhi kebutuhan produksi.
 const STATUS = {
   setuju: ['BOLEH SALING GANTI', 'FFD9F2E3'],
   belum: ['BELUM DIKONFIRMASI - tanya PM dulu', 'FFFFF0C2'],
@@ -93,7 +93,7 @@ export async function exportGudang(family, progres) {
   cari.autoFilter = 'A1:F1';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
-  a.download = 'panduan-gudang-barang-setara.xlsx';
+  a.download = 'family-barang-setara.xlsx';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

@@ -162,3 +162,18 @@ export function parseLinkV6(raw) {
   const catatan = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
   return { state: 'catatan', url: m[0], catatan };
 }
+
+// CSS kartu & modal Bandingkan ada di style.css/mobile.css Konversian. Dipakai halaman lain (tab Family),
+// jadi pemuatnya di sini: build hanya menulis ulang `new URL('./x.css', import.meta.url)` yang sefolder.
+function pasangCss(id, href) {
+  if (document.getElementById(id)) return Promise.resolve();
+  return new Promise((ok) => {
+    const l = Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href });
+    l.onload = l.onerror = ok;
+    document.head.appendChild(l);
+  });
+}
+export async function muatCssKartu() {
+  await pasangCss('page-konversian-style', new URL('./style.css', import.meta.url).href);
+  await pasangCss('page-konversian-mobile', new URL('./mobile.css', import.meta.url).href); // wajib setelah style.css
+}
