@@ -202,7 +202,7 @@
 #app-root{--pane-inset:20px}
 #app-root .panel-body{padding:16px var(--pane-inset)}
 #app-root .meta-row{margin-bottom:12px}
-#app-root #results{gap:8px}
+#app-root :is(#results,.rhasil){gap:8px}
 
 /* ============================================================
    3. EMPTY / HINT STATES — no card, no border. Icon + text,
@@ -1470,7 +1470,7 @@
 #app-root .kb-footer:has(.kb-record-status:empty){display:none}
 /* ══════════════════════════════════════════════════════════════════════
    2026-10-19 — POLISH: alur "cari → cocokkan" (Claude)
-   Aturan kartu (.rcard*) di bawah di-scope ke #results: kelas .rcard dipakai ulang oleh kartu
+   Aturan kartu (.rcard*) di bawah di-scope ke :is(#results,.rhasil): kelas .rcard dipakai ulang oleh kartu
    Konversi Berjalan / Riwayat / Project, yang TIDAK boleh ikut berubah.
    Blok ini sengaja PALING AKHIR dan semua selektornya #app-root-scoped —
    hapus dari banner ini sampai akhir file = balik ke tampilan sebelumnya.
@@ -1553,58 +1553,58 @@
 #app-root #meta{font-size:11.5px;color:var(--text-muted);min-width:0}
 #app-root #meta[data-nav]:not(:empty)::after{content:"  ·  ↑↓ pilih  ·  ⇧↑↓ multi  ·  Ctrl+C copy  ·  Enter tambah (semua yang dipilih)";color:var(--text-muted);opacity:.75}
 #app-root #sort-select{height:26px;font-size:11.5px;padding:0 24px 0 8px;border-radius:6px;flex:0 0 auto}
-#app-root #results{display:flex;flex-direction:column;gap:6px}
+#app-root :is(#results,.rhasil){display:flex;flex-direction:column;gap:6px}
 
 /* ── 3. Kartu hasil: 2 baris (dulu 3 baris tinggi). ── */
-#app-root #results .rcard{
+#app-root :is(#results,.rhasil) .rcard{
   display:flex;flex-direction:column;gap:5px;padding:9px 12px;border-radius:8px;
   transform:none;transition:border-color .12s,background-color .12s,box-shadow .12s;
 }
-#app-root #results .rcard:hover{transform:none;border-color:var(--border-strong);box-shadow:0 1px 0 rgba(0,0,0,.03)}
-#app-root #results .rcard.selected{border-color:var(--accent);background:var(--accent-bg)}
-#app-root #results .rcard.selected::after{content:none}            /* "Di Konversi" di tombol sudah jadi penanda */
-#app-root #results .rcard.kbd-active{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
-#app-root #results .rcard.kbd-sel{border-color:var(--accent);background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}   /* rentang Shift+↑↓ */
+#app-root :is(#results,.rhasil) .rcard:hover{transform:none;border-color:var(--border-strong);box-shadow:0 1px 0 rgba(0,0,0,.03)}
+#app-root :is(#results,.rhasil) .rcard.selected{border-color:var(--accent);background:var(--accent-bg)}
+#app-root :is(#results,.rhasil) .rcard.selected::after{content:none}            /* "Di Konversi" di tombol sudah jadi penanda */
+#app-root :is(#results,.rhasil) .rcard.kbd-active{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+#app-root :is(#results,.rhasil) .rcard.kbd-sel{border-color:var(--accent);background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}   /* rentang Shift+↑↓ */
 
-#app-root #results .rcard-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0;padding:0}
-#app-root #results .rcard-name{
+#app-root :is(#results,.rhasil) .rcard-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0;padding:0}
+#app-root :is(#results,.rhasil) .rcard-name{
   flex:1 1 200px;min-width:0;font-size:13px;font-weight:600;line-height:1.35;color:var(--text);
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
 }
-#app-root #results .rcard-top .tipe-badge{align-self:center}
-#app-root #results .rcard-price{
+#app-root :is(#results,.rhasil) .rcard-top .tipe-badge{align-self:center}
+#app-root :is(#results,.rhasil) .rcard-price{
   flex:0 0 auto;display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;
   font:600 12.5px/1.2 var(--font-mono,var(--mono,ui-monospace,monospace));
   font-variant-numeric:tabular-nums;color:var(--success);
 }
-#app-root #results .rcard-price small{font-size:10px;font-weight:500;color:var(--text-muted)}
-#app-root #results .rcard-price.is-empty{font-family:inherit;font-weight:500;font-size:11.5px;line-height:1.2;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard-price small{font-size:10px;font-weight:500;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard-price.is-empty{font-family:inherit;font-weight:500;font-size:11.5px;line-height:1.2;color:var(--text-muted)}
 
 /* Aksi utama: lebar tetap → posisi harga & tombol gak bergeser antar state (Fitts) */
-#app-root #results .rcard-top .btn-clip-toggle{
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle{
   flex:0 0 auto;min-width:96px;height:28px;min-height:28px;padding:0 12px;justify-content:center;gap:5px;
   border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap;
   transition:background-color .12s,color .12s,border-color .12s;
 }
-#app-root #results .rcard-top .btn-clip-toggle i{font-size:14px}
-#app-root #results .rcard-top .btn-clip-toggle:not(.in-clip):hover{background:var(--accent);border-color:var(--accent);color:#fff;filter:none}
-#app-root #results .rcard-top .btn-clip-toggle.in-clip:hover{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);filter:none}
-#app-root #results .rcard-top .btn-clip-toggle.in-clip:hover span{font-size:0}
-#app-root #results .rcard-top .btn-clip-toggle.in-clip:hover span::after{content:"Keluarkan";font-size:11.5px}
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle i{font-size:14px}
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle:not(.in-clip):hover{background:var(--accent);border-color:var(--accent);color:#fff;filter:none}
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle.in-clip:hover{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);filter:none}
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle.in-clip:hover span{font-size:0}
+#app-root :is(#results,.rhasil) .rcard-top .btn-clip-toggle.in-clip:hover span::after{content:"Keluarkan";font-size:11.5px}
 #app-root .btn-clip-toggle:focus-visible{outline:none;box-shadow:var(--focus-ring)}
 
-#app-root #results .rcard-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;min-height:24px}
-#app-root #results .rcard-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;min-width:0;flex:1 1 240px}
-#app-root #results .rcard-meta .mi{white-space:nowrap}
-#app-root #results .rcard-meta .mi-kode span{color:var(--text);user-select:all}   /* dobel-klik = pilih seluruh kode */
-#app-root #results .rcard-meta .mi.stok-warn{
+#app-root :is(#results,.rhasil) .rcard-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;min-height:24px}
+#app-root :is(#results,.rhasil) .rcard-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;min-width:0;flex:1 1 240px}
+#app-root :is(#results,.rhasil) .rcard-meta .mi{white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard-meta .mi-kode span{color:var(--text);user-select:all}   /* dobel-klik = pilih seluruh kode */
+#app-root :is(#results,.rhasil) .rcard-meta .mi.stok-warn{
   padding:1px 7px;border-radius:999px;background:var(--warning-bg);border:1px solid var(--warning-border);
 }
-#app-root #results .rcard-meta .mi.stok-warn i{color:var(--warning)}
-#app-root #results .rcard-meta .mi.stok-warn span{font-size:10.5px}
+#app-root :is(#results,.rhasil) .rcard-meta .mi.stok-warn i{color:var(--warning)}
+#app-root :is(#results,.rhasil) .rcard-meta .mi.stok-warn span{font-size:10.5px}
 
 /* Alat sekunder: ikon-saja, redup sampai di-hover/fokus; tetap kelihatan (bukan hover-only) */
-#app-root #results .rcard-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;min-width:0;margin-left:auto}
+#app-root :is(#results,.rhasil) .rcard-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;min-width:0;margin-left:auto}
 #app-root .rc-tool{
   flex:0 0 auto;height:24px;min-width:24px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;gap:4px;
   border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-muted);
@@ -1616,12 +1616,12 @@
 #app-root .rc-tool:focus-visible{outline:none;box-shadow:var(--focus-ring)}
 #app-root .rc-tool-text{color:var(--accent-text)}
 #app-root .rc-tool-text:hover{background:var(--accent-bg);color:var(--accent-text)}
-#app-root #results .rcard-tools .badge-katalog-yes,
-#app-root #results .rcard-tools .badge-katalog-no{
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-yes,
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-no{
   height:22px;padding:0 8px;font-size:10.5px;white-space:nowrap;max-width:260px;min-width:0;overflow:hidden;text-overflow:ellipsis;
 }
-#app-root #results .rcard-tools .badge-katalog-yes i,
-#app-root #results .rcard-tools .badge-katalog-no i{font-size:12px}
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-yes i,
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-no i{font-size:12px}
 
 /* ── 4. Panel clipboard: isi mengikuti LEBAR PANEL ── */
 #app-root .panel-clip{min-width:0}
@@ -1696,20 +1696,20 @@
    ke-3. Hemat ~50px tanpa membuang informasi: padding samping, gap meta, alat 28→24px, badge e-Kat lebih ramping. */
 #app-root #panel-body-cari{padding:0 12px 16px}
 #app-root #panel-body-cari .meta-row{margin:0 -12px 6px;padding:8px 12px}
-#app-root #results .rcard{padding:8px 10px;gap:4px}
-#app-root #results .rcard-foot{gap:2px 10px;min-height:22px}
-#app-root #results .rcard-meta{gap:2px 10px}
+#app-root :is(#results,.rhasil) .rcard{padding:8px 10px;gap:4px}
+#app-root :is(#results,.rhasil) .rcard-foot{gap:2px 10px;min-height:22px}
+#app-root :is(#results,.rhasil) .rcard-meta{gap:2px 10px}
 #app-root .rc-tool{height:22px;min-width:24px;padding:0 4px}
 #app-root .rc-tool-text{padding:0 6px}
-#app-root #results .rcard-tools{gap:2px}
-#app-root #results .rcard-tools .badge-katalog-yes,
-#app-root #results .rcard-tools .badge-katalog-no{padding:0 6px;margin-right:2px}
+#app-root :is(#results,.rhasil) .rcard-tools{gap:2px}
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-yes,
+#app-root :is(#results,.rhasil) .rcard-tools .badge-katalog-no{padding:0 6px;margin-right:2px}
 
 /* Panel pencarian sempit (clipboard dilebarkan): CTA tetap sebaris dengan nama (nama yang mengalah,
    maks 2 baris), dan chip filter turun baris — bukan terpotong di tepi. */
 /* nama minimal 150px: kalau ruang sempit, harga+tombol turun ke baris sendiri — nama tidak boleh dipeperat jadi 1 huruf */
-#app-root #results .rcard-top{flex-wrap:wrap}
-#app-root #results .rcard-name{flex:1 1 150px;min-width:150px}
+#app-root :is(#results,.rhasil) .rcard-top{flex-wrap:wrap}
+#app-root :is(#results,.rhasil) .rcard-name{flex:1 1 150px;min-width:150px}
 #app-root .filters{flex-wrap:wrap;overflow:visible}
 
 /* Toggle mode harga: label tidak boleh pecah jadi 2 baris ("e-" / "Katalog") di panel sempit */
@@ -3262,20 +3262,20 @@
 #app-root .filters .brand-btn .brand-n{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text-muted);opacity:.9}
 #app-root .filters .brand-btn.on .brand-n{color:inherit;opacity:.8}
 #app-root .filters .brand-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#app-root #results .rcard-meta .mi-brand span{font-weight:600}
+#app-root :is(#results,.rhasil) .rcard-meta .mi-brand span{font-weight:600}
 
 /* ── Identitas brand di card hasil (ROBUST / ADLER / PICMA): satu penanda saja, logo kecil di slot tetap paling kiri baris meta.
       Slot selalu ada (juga saat brand belum terbaca dari cache) → kolom kode sejajar antar card dan tidak ada yang bergeser
       saat brand menyusul. Warna logo = --lb dari data-brand di .rcard (pnm-universal.css). Tanpa garis/latar tambahan. ── */
-#app-root #results .rcard-meta .brand-slot{display:inline-flex;align-items:center;flex:none;width:76px;min-width:0}
-#app-root #results .rcard-meta .brand-slot .mi-brand span{font-family:inherit;font-weight:600;font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis}
-#app-root #results .rcard-meta .brand-chip{white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard-meta .brand-slot{display:inline-flex;align-items:center;flex:none;width:76px;min-width:0}
+#app-root :is(#results,.rhasil) .rcard-meta .brand-slot .mi-brand span{font-family:inherit;font-weight:600;font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis}
+#app-root :is(#results,.rhasil) .rcard-meta .brand-chip{white-space:nowrap}
 /* Mode gelap: logo PICMA dua warna (navy) tenggelam → dilebur jadi satu warna aksen seperti ROBUST dan ADLER, tanpa alas putih. */
-html[data-theme="dark"] #app-root #results .rcard-meta .brand-chip.is-warna>.brand-logo-mark{-webkit-mask:var(--logo) left center/contain no-repeat;mask:var(--logo) left center/contain no-repeat;background:var(--lb)}
+html[data-theme="dark"] #app-root :is(#results,.rhasil) .rcard-meta .brand-chip.is-warna>.brand-logo-mark{-webkit-mask:var(--logo) left center/contain no-repeat;mask:var(--logo) left center/contain no-repeat;background:var(--lb)}
 /* Layar sempit (breakpoint sama dengan mobile.css): slot ikut lebar logo; slot kosong tidak memakan ruang. */
 @media (max-width:640px){
-  #app-root #results .rcard-meta .brand-slot{width:auto}
-  #app-root #results .rcard-meta .brand-slot:empty{display:none}
+  #app-root :is(#results,.rhasil) .rcard-meta .brand-slot{width:auto}
+  #app-root :is(#results,.rhasil) .rcard-meta .brand-slot:empty{display:none}
 }
 /* ── Penampil daftar prosedur (prosedur-daftar.js) — modal dari tab Dictionary ── */
 #app-root .pd-box{width:min(1100px,94vw);max-height:88vh;padding:20px 22px;text-align:left;display:flex;flex-direction:column;gap:10px}
@@ -3517,129 +3517,129 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .kbd-hint i{font-size:15px}
 
 /* ── Kartu hasil ── */
-#app-root #results{container:rhasil / inline-size;gap:6px}
-#app-root #results .rcard.rc3{
+#app-root :is(#results,.rhasil){container:rhasil / inline-size;gap:6px}
+#app-root :is(#results,.rhasil) .rcard.rc3{
   display:grid;
   grid-template-columns:minmax(0,1fr) 148px 124px 136px;
   grid-template-areas:"title stok harga cta" "meta kat sub tools";
   column-gap:16px;row-gap:3px;align-items:center;
   padding:9px 12px;border-radius:8px;
 }
-#app-root #results .rcard.rc3 .rcard-status{display:contents}
-#app-root #results .rcard.rc3 .rcard-title{grid-area:title}
-#app-root #results .rcard.rc3 .rcard-stok{grid-area:stok}
-#app-root #results .rcard.rc3 .rcard-kat{grid-area:kat}
-#app-root #results .rcard.rc3 .rcard-harga{grid-area:harga}
-#app-root #results .rcard.rc3 .rcard-cta{grid-area:cta}
-#app-root #results .rcard.rc3 .rcard-meta{grid-area:meta}
-#app-root #results .rcard.rc3 .rcard-sub-wrap{grid-area:sub}
-#app-root #results .rcard.rc3 .rcard-tools{grid-area:tools}
-#app-root #results .rcard.rc3 > *{min-width:0}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-status{display:contents}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-title{grid-area:title}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok{grid-area:stok}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat{grid-area:kat}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-harga{grid-area:harga}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-cta{grid-area:cta}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta{grid-area:meta}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub-wrap{grid-area:sub}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-tools{grid-area:tools}
+#app-root :is(#results,.rhasil) .rcard.rc3 > *{min-width:0}
 
 /* Judul + penanda */
-#app-root #results .rcard.rc3 .rcard-title{display:flex;align-items:center;flex-wrap:nowrap;gap:2px 10px}
-#app-root #results .rcard.rc3 .rcard-name{
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-title{display:flex;align-items:center;flex-wrap:nowrap;gap:2px 10px}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-name{
   flex:0 1 auto;min-width:0;font-size:13.5px;font-weight:600;line-height:1.35;color:var(--text);
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
 }
-#app-root #results .rcard.rc3 .rcard-flag{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;line-height:1;white-space:nowrap;color:var(--text-muted)}
-#app-root #results .rcard.rc3 .rcard-flag i{font-size:12px}
-#app-root #results .rcard.rc3 .rcard-flag.is-dict{color:var(--accent-text)}
-#app-root #results .rcard.rc3 .rcard-flag.is-warn{color:var(--warning)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-flag{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;line-height:1;white-space:nowrap;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-flag i{font-size:12px}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-flag.is-dict{color:var(--accent-text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-flag.is-warn{color:var(--warning)}
 
 /* Status: stok = kata berwarna (tanpa titik). Maknanya dibawa katanya; warna hanya penegas. */
-#app-root #results .rcard.rc3 .rcard-stok .mi{display:inline-flex;align-items:center;max-width:100%;font-size:12px;white-space:nowrap;padding:0;border:0;background:none;color:var(--text-muted)}
-#app-root #results .rcard.rc3 .rcard-stok .mi i{display:none}
-#app-root #results .rcard.rc3 .rcard-stok .mi > span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:12px;font-weight:500;color:inherit}
-#app-root #results .rcard.rc3 .rcard-stok .mi.stok-ready{color:var(--success-text)}
-#app-root #results .rcard.rc3 .rcard-stok .mi.stok-indent{color:var(--danger)}
-#app-root #results .rcard.rc3 .rcard-stok .mi.stok-warn{color:var(--warn-text,var(--warning))}
-#app-root #results .rcard.rc3 .rcard-stok .mi.stok-unknown > span{font-weight:400}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi{display:inline-flex;align-items:center;max-width:100%;font-size:12px;white-space:nowrap;padding:0;border:0;background:none;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi i{display:none}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi > span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:12px;font-weight:500;color:inherit}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi.stok-ready{color:var(--success-text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi.stok-indent{color:var(--danger)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi.stok-warn{color:var(--warn-text,var(--warning))}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok .mi.stok-unknown > span{font-weight:400}
 
 /* Status e-Katalog: teks biasa, bukan lencana. Varian bermasalah (catatan / siap dibuatkan link) tetap berwarna lewat style inline-nya. */
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-yes,
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-no{
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-yes,
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-no{
   display:inline-flex;align-items:center;gap:4px;max-width:100%;height:auto;padding:0;margin:0;border-radius:0;
   border:0 !important;background:none !important;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-yes{color:var(--success-text)}
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-no{display:block;color:var(--text-muted)}
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-yes i:not(.ti-rosette-discount-check-filled),
-#app-root #results .rcard.rc3 .rcard-kat .badge-katalog-no i{display:none}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-yes{color:var(--success-text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-no{display:block;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-yes i:not(.ti-rosette-discount-check-filled),
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat .badge-katalog-no i{display:none}
 
 /* Harga: angka terbesar di kartu tapi bukan hijau — warna dicadangkan untuk selisih pagu */
-#app-root #results .rcard.rc3 .rcard-harga{text-align:right}
-#app-root #results .rcard.rc3 .rcard-price{display:block;font:600 14px/1.25 var(--font-body);font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
-#app-root #results .rcard.rc3 .rcard-price.is-over{color:var(--danger)}
-#app-root #results .rcard.rc3 .rcard-price.is-empty{font-size:12px;font-weight:400;color:var(--text-muted)}
-#app-root #results .rcard.rc3 .rcard-sub-wrap{text-align:right}
-#app-root #results .rcard.rc3 .rcard-sub{display:block;font-size:11px;line-height:1.3;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-#app-root #results .rcard.rc3 .rcard-sub.is-ok{color:var(--success-text)}
-#app-root #results .rcard.rc3 .rcard-sub.is-over{color:var(--danger);font-weight:600}
-#app-root #results .rcard.rc3 .rcard-sub.is-stale{color:var(--warning)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-harga{text-align:right}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price{display:block;font:600 14px/1.25 var(--font-body);font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price.is-over{color:var(--danger)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price.is-empty{font-size:12px;font-weight:400;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub-wrap{text-align:right}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub{display:block;font-size:11px;line-height:1.3;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub.is-ok{color:var(--success-text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub.is-over{color:var(--danger);font-weight:600}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub.is-stale{color:var(--warning)}
 
 /* Aksi: Tambah = tombol berbingkai tipis (diulang di tiap baris, jadi tidak diwarnai); isi penuh biru baru saat disorot */
-#app-root #results .rcard.rc3 .btn-clip-toggle{
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle{
   width:100%;min-width:0;height:28px;min-height:28px;padding:0 10px;justify-content:center;gap:5px;
   border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;
   transition:background-color .12s,color .12s,border-color .12s;
 }
-#app-root #results .rcard.rc3 .btn-clip-toggle:not(.in-clip){background:transparent;border-color:var(--border-strong);color:var(--text)}
-#app-root #results .rcard.rc3 .btn-clip-toggle.in-clip{color:var(--success-text)}
-#app-root #results .rcard.rc3 .btn-clip-toggle i{font-size:14px}
-#app-root #results .rcard.rc3 .btn-clip-toggle:not(.in-clip):hover,
-#app-root #results .rcard.rc3.kbd-active .btn-clip-toggle:not(.in-clip){background:var(--accent);border-color:var(--accent);color:#fff;filter:none}
-#app-root #results .rcard.rc3 .btn-clip-toggle.in-clip:hover{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);filter:none}
-#app-root #results .rcard.rc3 .btn-clip-toggle.in-clip:hover span{font-size:0}
-#app-root #results .rcard.rc3 .btn-clip-toggle.in-clip:hover span::after{content:"Keluarkan";font-size:12px}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle:not(.in-clip){background:transparent;border-color:var(--border-strong);color:var(--text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip{color:var(--success-text)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle i{font-size:14px}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle:not(.in-clip):hover,
+#app-root :is(#results,.rhasil) .rcard.rc3.kbd-active .btn-clip-toggle:not(.in-clip){background:var(--accent);border-color:var(--accent);color:#fff;filter:none}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip:hover{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);filter:none}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip:hover span{font-size:0}
+#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip:hover span::after{content:"Keluarkan";font-size:12px}
 
 /* Meta: lookup saja */
-#app-root #results .rcard.rc3 .rcard-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 14px}
-#app-root #results .rcard.rc3 .rcard-meta .mi{gap:5px;white-space:nowrap}
-#app-root #results .rcard.rc3 .rcard-meta .mi > span{font-family:var(--font-mono);font-size:11.5px;color:var(--text-secondary)}
-#app-root #results .rcard.rc3 .rcard-meta .mi-kode > span{color:var(--text);user-select:all}
-#app-root #results .rcard.rc3 .rcard-meta .mi-lab{font-weight:400;font-size:10.5px;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 14px}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi{gap:5px;white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi > span{font-family:var(--font-mono);font-size:11.5px;color:var(--text-secondary)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi-kode > span{color:var(--text);user-select:all}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi-lab{font-weight:400;font-size:10.5px;color:var(--text-muted)}
 
 /* Alat: jumlah item selalu terlihat (informasi); ikon gambar/copy/edit muncul saat kartu disorot.
    Layar sentuh tidak punya hover → ikon selalu tampil. Mau selalu tampil di desktop juga: hapus aturan opacity:0 di bawah. */
-#app-root #results .rcard.rc3 .rcard-tools{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:0;margin-right:-4px;white-space:nowrap}
-#app-root #results .rcard.rc3 .rc-tool{height:22px;min-width:24px;padding:0 4px;color:var(--text-muted)}
-#app-root #results .rcard.rc3 .rc-tool-aux{opacity:0;transition:opacity .12s,background-color .12s,color .12s}
-#app-root #results .rcard.rc3:hover .rc-tool-aux,
-#app-root #results .rcard.rc3:focus-within .rc-tool-aux,
-#app-root #results .rcard.rc3.kbd-active .rc-tool-aux,
-#app-root #results .rcard.rc3 .rc-tool-aux:focus-visible{opacity:1}
-#app-root #results .rcard.rc3 .rc-tool-text{padding:0 6px;color:var(--text-secondary)}
-#app-root #results .rcard.rc3 .rc-tool-text:hover{background:var(--surface-3);color:var(--accent-text)}
-@media (hover:none){#app-root #results .rcard.rc3 .rc-tool-aux{opacity:1}}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-tools{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:0;margin-right:-4px;white-space:nowrap}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool{height:22px;min-width:24px;padding:0 4px;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-aux{opacity:0;transition:opacity .12s,background-color .12s,color .12s}
+#app-root :is(#results,.rhasil) .rcard.rc3:hover .rc-tool-aux,
+#app-root :is(#results,.rhasil) .rcard.rc3:focus-within .rc-tool-aux,
+#app-root :is(#results,.rhasil) .rcard.rc3.kbd-active .rc-tool-aux,
+#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-aux:focus-visible{opacity:1}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-text{padding:0 6px;color:var(--text-secondary)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-text:hover{background:var(--surface-3);color:var(--accent-text)}
+@media (hover:none){#app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-aux{opacity:1}}
 
 /* Kosong karena filter Ready */
-#app-root #results .rcard-none{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;padding:28px 12px;font-size:12.5px;color:var(--text-muted)}
-#app-root #results .rcard-none-btn{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--accent-text);text-decoration:underline;cursor:pointer}
+#app-root :is(#results,.rhasil) .rcard-none{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;padding:28px 12px;font-size:12.5px;color:var(--text-muted)}
+#app-root :is(#results,.rhasil) .rcard-none-btn{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--accent-text);text-decoration:underline;cursor:pointer}
 
 /* ── Panel sedang (clipboard terbuka): 3 baris, kolom judul tetap lega ── */
 @container rhasil (max-width:839px){
-  #app-root #results .rcard.rc3{
+  #app-root :is(#results,.rhasil) .rcard.rc3{
     grid-template-columns:minmax(0,1fr) auto 136px;
     grid-template-areas:"title harga cta" "status sub tools" "meta meta meta";
     column-gap:12px;row-gap:4px;
   }
-  #app-root #results .rcard.rc3 .rcard-status{display:flex;grid-area:status;align-items:center;flex-wrap:wrap;gap:2px 16px;min-width:0}
-  #app-root #results .rcard.rc3 .rcard-stok,#app-root #results .rcard.rc3 .rcard-kat{grid-area:auto}
-  #app-root #results .rcard.rc3 .rcard-kat:empty{display:none}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-status{display:flex;grid-area:status;align-items:center;flex-wrap:wrap;gap:2px 16px;min-width:0}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-stok,#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat{grid-area:auto}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-kat:empty{display:none}
 }
 /* ── Panel sempit / HP ── */
 @container rhasil (max-width:440px){
-  #app-root #results .rcard.rc3{
+  #app-root :is(#results,.rhasil) .rcard.rc3{
     grid-template-columns:minmax(0,1fr) 136px;
     grid-template-areas:"title title" "harga cta" "sub tools" "status status" "meta meta";
     padding:11px 12px;
   }
-  #app-root #results .rcard.rc3 .rcard-harga,#app-root #results .rcard.rc3 .rcard-sub-wrap{text-align:left}
-  #app-root #results .rcard.rc3 .rcard-price{font-size:15px}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-harga,#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub-wrap{text-align:left}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price{font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){
-  #app-root #results .rcard.rc3 .rc-tool-aux,#app-root #results .rcard.rc3 .btn-clip-toggle{transition:none}
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool-aux,#app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle{transition:none}
 }
 /* ══════════════════════════════════════════════════════════════════════
    2026-11-24 — Keluar dari Sesi + Selesaikan Sesi: satu grup di strip header
@@ -3681,18 +3681,18 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
    Nama, kode, AKD, KFA, harga, stok = klik untuk salin. Isyarat: kursor "copy" + latar tipis saat
    hover (box-shadow, bukan padding, supaya baris tidak bergeser); sesaat hijau setelah tersalin.
    ══════════════════════════════════════════════════════════════════════ */
-#app-root #results [data-copy],
-#app-root #results .rcard-stok .mi.stok-ready,
-#app-root #results .rcard-stok .mi.stok-indent{cursor:copy;border-radius:4px;transition:background-color .12s,box-shadow .12s,color .12s}
-#app-root #results [data-copy]:hover,
-#app-root #results .rcard-stok .mi.stok-ready:hover,
-#app-root #results .rcard-stok .mi.stok-indent:hover{background:var(--surface-3);box-shadow:0 0 0 3px var(--surface-3)}
-#app-root #results [data-copy].is-copied,
-#app-root #results .rcard-stok .mi.is-copied{background:var(--success-bg);box-shadow:0 0 0 3px var(--success-bg)}
-#app-root #results .rcard.rc3 .rcard-meta .mi.is-copied > span,
-#app-root #results .rcard.rc3 .rcard-name.is-copied,
-#app-root #results .rcard.rc3 .rcard-price.is-copied{color:var(--success-text)}
-@media (prefers-reduced-motion:reduce){#app-root #results [data-copy]{transition:none}}
+#app-root :is(#results,.rhasil) [data-copy],
+#app-root :is(#results,.rhasil) .rcard-stok .mi.stok-ready,
+#app-root :is(#results,.rhasil) .rcard-stok .mi.stok-indent{cursor:copy;border-radius:4px;transition:background-color .12s,box-shadow .12s,color .12s}
+#app-root :is(#results,.rhasil) [data-copy]:hover,
+#app-root :is(#results,.rhasil) .rcard-stok .mi.stok-ready:hover,
+#app-root :is(#results,.rhasil) .rcard-stok .mi.stok-indent:hover{background:var(--surface-3);box-shadow:0 0 0 3px var(--surface-3)}
+#app-root :is(#results,.rhasil) [data-copy].is-copied,
+#app-root :is(#results,.rhasil) .rcard-stok .mi.is-copied{background:var(--success-bg);box-shadow:0 0 0 3px var(--success-bg)}
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi.is-copied > span,
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-name.is-copied,
+#app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price.is-copied{color:var(--success-text)}
+@media (prefers-reduced-motion:reduce){#app-root :is(#results,.rhasil) [data-copy]{transition:none}}
 
 /* Chip status link/AKD per baris varian & alternatif (auto-konversi/siap.js) */
 #app-root .kb-siap{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;line-height:1;padding:2px 6px;border-radius:999px;white-space:nowrap;vertical-align:baseline}
@@ -3975,10 +3975,10 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 
 /* Tombol "Bandingkan": paling kiri di deretan alat kanan (sebaris dengan gambar / copy / edit / lampiran).
    Muncul saat kartu disorot seperti ikon lain; yang sedang jadi A selalu terlihat dengan chip "A". */
-#app-root #results .rcard .btn-banding i{font-size:14px}
-#app-root #results .rcard:hover .btn-banding,#app-root #results.cmp-pinning .rcard .btn-banding{opacity:1}
-#app-root #results .rcard .btn-banding:hover{opacity:1;background:var(--surface-3);color:var(--accent-text)}
-#app-root #results .rcard .btn-banding:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+#app-root :is(#results,.rhasil) .rcard .btn-banding i{font-size:14px}
+#app-root :is(#results,.rhasil) .rcard:hover .btn-banding,#app-root :is(#results,.rhasil).cmp-pinning .rcard .btn-banding{opacity:1}
+#app-root :is(#results,.rhasil) .rcard .btn-banding:hover{opacity:1;background:var(--surface-3);color:var(--accent-text)}
+#app-root :is(#results,.rhasil) .rcard .btn-banding:focus-visible{outline:none;box-shadow:var(--focus-ring)}
 
 /* Status brand pasif di panel Clipboard (brand-sesi.js). Merah = ada lebih dari satu brand di Instrumen/Set. */
 .brand-sesi-status{font-size:12px;line-height:1.35;padding:4px 10px;margin:0 0 6px;color:var(--text-muted,#8a93a3)}
@@ -4076,8 +4076,8 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .cmp-tray.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #app-root .cmp-tray-a b{display:inline-flex;width:18px;height:18px;border-radius:4px;background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;margin-right:4px}
 #app-root .cmp-tray-hint{color:var(--text-muted)}
-#app-root #results .rcard .btn-banding.is-pin{opacity:1;color:var(--accent-text);background:var(--accent-bg);gap:3px;padding:0 5px}
-#app-root #results .rcard .btn-banding .cmp-a{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;border-radius:3px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;line-height:1}
+#app-root :is(#results,.rhasil) .rcard .btn-banding.is-pin{opacity:1;color:var(--accent-text);background:var(--accent-bg);gap:3px;padding:0 5px}
+#app-root :is(#results,.rhasil) .rcard .btn-banding .cmp-a{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;border-radius:3px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;line-height:1}
 @media (max-width:768px){
   #app-root .cmp-sides{flex-direction:column}
   #app-root .cmp-swap{transform:rotate(90deg)}
