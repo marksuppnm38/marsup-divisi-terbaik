@@ -9,7 +9,10 @@ function pasangCss(id, href) {
     document.head.appendChild(l);
   });
 }
+// Id SENGAJA beda dari 'page-konversian-style' / 'page-konversian-mobile' milik Konversian sendiri. Router memarkir <link> tiap modul
+// (media="not all") saat modul ditinggal, dan loadLink() Konversian berhenti kalau id-nya sudah ada: id yang sama = CSS Konversian
+// tertinggal terparkir (mati) setelah pengguna membuka Family. Dengan id sendiri, <link> ini jadi milik modul crud-produk.
 export async function muatCssKartu() {
-  await pasangCss('page-konversian-style', new URL('./style.css', import.meta.url).href);
-  await pasangCss('page-konversian-mobile', new URL('./mobile.css', import.meta.url).href); // wajib setelah style.css
+  await pasangCss('page-family-kartu-style', new URL('./style.css', import.meta.url).href);
+  await pasangCss('page-family-kartu-mobile', new URL('./mobile.css', import.meta.url).href); // wajib setelah style.css
 }
