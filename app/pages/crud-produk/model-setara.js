@@ -97,6 +97,7 @@ export function familyPerBrand(anggota) {
       ...f, aesculap, kls: semua.filter((p) => !aes.has(rapi(p.kode_asli))),
       kode: [...new Set(semua.map((p) => rapi(p.kode_asli)))].sort(),
       catatan: [...catatan].map(([k, v]) => `${k}: ${v}`).join(' | '),
+      catatanList: [...catatan], // [[kode Aesculap, teks]] — dipakai Excel gudang supaya catatan menempel ke pasangan yang relevan
     };
   }).filter((f) => f.kode.length > 1);
 }

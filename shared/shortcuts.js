@@ -77,9 +77,9 @@ export const SHORTCUTS = [
   { id: 'produk.cmdk', page: 'crud-produk', combo: 'Mod+K', scope: 'any', external: 'app/pages/crud-produk/index.js',
     desc: 'Cari produk dari tab mana pun', group: 'Cari & daftar' },
   { id: 'produk.nextRow', page: 'crud-produk', combo: 'j', scope: 'page', repeat: true,
-    desc: 'Baris berikutnya', group: 'Cari & daftar' },
+    desc: 'Baris berikutnya (tab Family: family berikutnya)', group: 'Cari & daftar' },
   { id: 'produk.prevRow', page: 'crud-produk', combo: 'k', scope: 'page', repeat: true,
-    desc: 'Baris sebelumnya', group: 'Cari & daftar' },
+    desc: 'Baris sebelumnya (tab Family: family sebelumnya)', group: 'Cari & daftar' },
   { id: 'produk.arrowNext', page: 'crud-produk', combo: 'ArrowDown', scope: 'page', repeat: true, allowTyping: true,
     desc: 'Baris berikutnya (↓ juga jalan dari kolom cari)', group: 'Cari & daftar' },
   { id: 'produk.arrowPrev', page: 'crud-produk', combo: 'ArrowUp', scope: 'page', repeat: true, allowTyping: true,
@@ -94,6 +94,14 @@ export const SHORTCUTS = [
     desc: 'Pilih / lepas baris (Shift untuk rentang)', group: 'Cari & daftar' },
   { id: 'produk.copy', page: 'crud-produk', combo: 'Mod+C', scope: 'page', external: 'app/pages/crud-produk/copy.js',
     desc: 'Salin baris yang dipilih', group: 'Cari & daftar' },
+
+  // Tab Family (antrean review). Dipasang sendiri di family.js (fase capture, hanya saat tab Family terbuka); j/k memakai baris produk.nextRow / produk.prevRow di atas.
+  { id: 'family.setara', page: 'crud-produk', combo: 's', scope: 'page', tab: 'family', external: 'app/pages/crud-produk/family.js',
+    desc: 'Family: tandai Setara, lalu lanjut ke family berikutnya', group: 'Aksi' },
+  { id: 'family.bukan', page: 'crud-produk', combo: 'b', scope: 'page', tab: 'family', external: 'app/pages/crud-produk/family.js',
+    desc: 'Family: tandai Bukan barang sama, lalu lanjut', group: 'Aksi' },
+  { id: 'family.urungkan', page: 'crud-produk', combo: 'z', scope: 'page', tab: 'family', external: 'app/pages/crud-produk/family.js',
+    desc: 'Family: urungkan keputusan terakhir (beberapa detik setelahnya)', group: 'Aksi' },
 
   { id: 'produk.add', page: 'crud-produk', combo: 'Alt+Shift+P', scope: 'page',
     desc: 'Tambah Produk', group: 'Aksi' },
