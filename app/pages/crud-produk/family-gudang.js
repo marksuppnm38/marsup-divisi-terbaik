@@ -2,6 +2,7 @@
 // Jadi isinya jawaban per pasangan (barang yang dicari -> pengganti), bukan daftar kelompok:
 //   · "Cari Pengganti"  satu baris per pasangan, hanya family berstatus SETARA. Tanpa sel gabungan, bisa di-filter/sort/Ctrl+F.
 //   · "JANGAN DITUKAR"  pasangan yang diputuskan BUKAN barang sama (kesalahan tukar paling mahal ada di sini).
+//   · "Cek Kebutuhan"   ketik kode asli + jumlah, rumus menjawab Cukup / Kurang.
 //   · "Dengan Gambar"   opsional (satu baris per produk), supaya sheet utama tetap ringan.
 // Yang belum diputuskan tidak pernah diekspor: gudang tidak boleh menerima data yang belum final.
 
@@ -138,6 +139,27 @@ export async function exportGudang(family, { denganGambar = false } = {}, progre
     if (r.catatan) row.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF0C2' } }; });
   }
   ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: 11 } };
+
+  // ── Cek Kebutuhan: ketik kode asli + jumlah, rumus menjawab Cukup / Kurang (tanpa makro) ──
+  if (pengganti.length) {
+    const wc = wb.addWorksheet('Cek Kebutuhan', { views: [{ state: 'frozen', ySplit: 3 }], properties: { tabColor: { argb: 'FF1B7F4B' } } });
+    petunjuk(wc, [
+      'Cek kebutuhan produksi: isi kolom A (kode asli) dan B (jumlah butuh). Kolom C sampai E terisi sendiri.',
+      `Stok per ${tgl}. "Cukup dengan pengganti" artinya stok barang itu kurang, tapi total stok kelompok setara memenuhi.`,
+    ]);
+    kepala(wc, 3, [['Kode asli dibutuhkan', 22], ['Jumlah butuh', 13], ['Stok barang itu', 14], ['Total stok kelompok', 16], ['Hasil', 34]]);
+    const CP = "'Cari Pengganti'", cari = (kol, r) => `INDEX(${CP}!$${kol}:$${kol},MATCH($A${r},${CP}!$B:$B,0))`;
+    for (let r = 4; r < 204; r++) {
+      wc.getRow(r).getCell(3).value = { formula: `IF($A${r}="","",IFERROR(${cari('D', r)},"tidak ada di daftar"))` };
+      wc.getRow(r).getCell(4).value = { formula: `IF($A${r}="","",IFERROR(${cari('H', r)},"tidak ada di daftar"))` };
+      wc.getRow(r).getCell(5).value = { formula: `IF($A${r}="","",IF(NOT(ISNUMBER(MATCH($A${r},${CP}!$B:$B,0))),"Tidak ada di daftar setara: tanya PM",IF($B${r}="","Isi jumlah",IF(N($C${r})>=$B${r},"Cukup (stok sendiri)",IF(NOT(ISNUMBER($D${r})),"Stok belum ada data",IF($D${r}>=$B${r},"Cukup dengan pengganti","Kurang "&($B${r}-$D${r})))))))` };
+      wc.getRow(r).getCell(1).fill = wc.getRow(r).getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF1FB' } };
+    }
+    wc.addConditionalFormatting({ ref: 'E4:E203', rules: [
+      { type: 'containsText', operator: 'containsText', text: 'Kurang', priority: 1, style: { font: { bold: true, color: { argb: 'FFB42318' } } } },
+      { type: 'containsText', operator: 'containsText', text: 'Cukup', priority: 2, style: { font: { bold: true, color: { argb: 'FF1B7F4B' } } } },
+    ] });
+  }
 
   // ── Yang TIDAK boleh ditukar ──
   const wj = wb.addWorksheet('JANGAN DITUKAR', { views: [{ state: 'frozen', ySplit: 3 }], properties: { tabColor: { argb: 'FFB42318' } } });

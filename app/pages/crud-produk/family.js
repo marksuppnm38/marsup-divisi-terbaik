@@ -32,7 +32,6 @@ const CSS = `
 #viewFamily .fam-btn.is-setuju.on{background:var(--success-bg,#e6f6ec);border-color:var(--success-text,#1b7f4b);color:var(--success-text,#1b7f4b)}
 #viewFamily .fam-btn.is-tolak.on{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
 #viewFamily button:disabled{opacity:.4;cursor:default}
-#viewFamily kbd{font:600 10.5px/1 var(--font-mono,ui-monospace,monospace);padding:2px 4px;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:4px;color:var(--text-muted);background:var(--surface-2,transparent)}
 #viewFamily .fam-info{margin-left:auto;font-size:12.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 #viewFamily .fam-prog{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 #viewFamily .fam-prog b{color:var(--text)}
@@ -44,7 +43,7 @@ const CSS = `
 #viewFamily .fam-more summary::-webkit-details-marker{display:none}
 #viewFamily .fam-menu{position:absolute;right:0;top:34px;z-index:8;min-width:280px;padding:6px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.14);display:flex;flex-direction:column;gap:2px}
 #viewFamily .fam-menu button{text-align:left;height:auto;min-height:32px;padding:6px 10px;white-space:normal}
-#viewFamily .fam-menu small{display:block;font-size:11px;color:var(--text-muted);padding:0 10px 4px}
+#viewFamily .fam-menu .fam-gambar{padding:6px 10px}
 #viewFamily .fam-grup{--fam-aksen:transparent;border:1px solid var(--border);border-left:4px solid var(--fam-aksen);border-radius:var(--radius-md);background:var(--surface);margin-top:14px;overflow:clip;scroll-margin-top:calc(var(--fam-bar-h,0px) + 8px)}
 #viewFamily .fam-grup.st-setuju{--fam-aksen:var(--success-text,#1b7f4b)}
 #viewFamily .fam-grup.st-tolak{--fam-aksen:var(--danger)}
@@ -254,11 +253,11 @@ export function installFamily(S) {
     return `<section class="fam-grup${s !== 'belum' ? ' st-' + s : ''}${lipat ? ' lipat' : ''}${st.fokus === f.id ? ' is-fokus' : ''}" data-f="${esc(f.id)}">
       <header class="fam-head">
         <button type="button" class="fam-lipat" data-lipat="${esc(f.id)}" aria-expanded="${!lipat}" aria-label="${lipat ? 'Buka' : 'Ciutkan'} family"><i class="ti ti-chevron-right"></i></button>
-        <div class="fam-judul"><b>${esc(f.nama)} (${esc(f.brand || 'tanpa brand')})</b><small>Peringkat ${esc(f.peringkat)} · Family: ${f.kode.map(esc).join(', ')}</small></div>
+        <div class="fam-judul"><b>${esc(f.nama)} (${esc(f.brand || 'tanpa brand')})</b><small>Peringkat ${esc(f.peringkat)}</small></div>
         ${s !== 'belum' ? `<span class="fam-tanda is-${s}">${s === 'setuju' ? 'Setara' : 'Bukan barang sama'}</span>` : ''}
         <button type="button" class="fam-btn" data-banding="${esc(f.id)}" title="Bandingkan sisi KLS dan Aesculap"><i class="ti ti-columns-2"></i> Bandingkan</button>
-        <button type="button" class="fam-btn is-setuju${s === 'setuju' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="setuju">Setara <kbd>S</kbd></button>
-        <button type="button" class="fam-btn is-tolak${s === 'tolak' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="tolak">Bukan barang sama <kbd>B</kbd></button>
+        <button type="button" class="fam-btn is-setuju${s === 'setuju' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="setuju">Setara</button>
+        <button type="button" class="fam-btn is-tolak${s === 'tolak' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="tolak">Bukan barang sama</button>
       </header>
       ${f.catatan ? `<div class="fam-catatan"><i class="ti ti-alert-triangle"></i><span>${esc(f.catatan)}</span></div>` : ''}
       <div class="fam-duo"><div class="fam-label"><span>KLS · ${f.kls.length}</span><span>Aesculap · ${f.aesculap.length}</span></div>${baris}</div>
@@ -281,16 +280,15 @@ export function installFamily(S) {
     el().innerHTML = `<style>${CSS}</style>
       <div class="fam-bar">
         <div class="fam-row"><input class="fam-cari" id="famQ" type="search" placeholder="Cari kode produk, kode asli, atau nama…" value="${esc(st.q)}">
-          <div class="fam-prog" title="Family yang sudah diputuskan Setara atau Bukan barang sama"><span><b>${putus}</b> dari ${total} sudah diputuskan</span><span class="bar"><i style="width:${persen}%"></i></span></div>
-          <button type="button" class="fam-btn" data-export${ekspSetara + ekspTolak ? '' : ' disabled'} title="Hanya family yang sudah diputuskan. Yang belum diputuskan tidak ikut."><i class="ti ti-table-export"></i> Export gudang (${ekspSetara} setara · ${ekspTolak} jangan)</button>
-          <label class="fam-gambar"><input type="checkbox" id="famGambar"${st.gambar ? ' checked' : ''}> Sertakan gambar</label>
+          <div class="fam-prog" title="Family yang sudah diputuskan Setara atau Bukan barang sama"><span><b>${putus}</b> / ${total}</span><span class="bar"><i style="width:${persen}%"></i></span></div>
+          <button type="button" class="fam-btn" data-export${ekspSetara + ekspTolak ? '' : ' disabled'} title="Yang sudah diputuskan: ${ekspSetara} setara, ${ekspTolak} bukan barang sama"><i class="ti ti-table-export"></i> Export gudang</button>
           <details class="fam-more"><summary aria-label="Aksi lainnya" title="Aksi lainnya"><i class="ti ti-dots"></i></summary>
             <div class="fam-menu">
-              <button type="button" class="fam-btn" data-massal${massalBisa ? '' : ' disabled'}>Setarakan semua yang tampil${massalBisa ? ` (${belumTampil.length})` : ''}</button>
-              <small>${st.peringkat === 'A' ? 'Hanya peringkat A. Akan diminta konfirmasi dan bisa diurungkan.' : 'Hanya tersedia di peringkat A.'}</small>
+              <label class="fam-gambar"><input type="checkbox" id="famGambar"${st.gambar ? ' checked' : ''}> Sertakan gambar di Excel</label>
+              <button type="button" class="fam-btn" data-massal${massalBisa ? '' : ' disabled'} title="${st.peringkat === 'A' ? '' : 'Hanya tersedia di peringkat A'}">Setarakan semua yang tampil${massalBisa ? ` (${belumTampil.length})` : ''}</button>
             </div></details></div>
         <div class="fam-row">${seg('filter', FILTER, st.filter, (v) => st.family.filter((f) => cocok(f, v)).length)}${seg('tingkat', TINGKAT, st.peringkat, null, TIP_TINGKAT)}
-          <span class="fam-info"><kbd>J</kbd>/<kbd>K</kbd> pindah · <kbd>S</kbd> setara · <kbd>B</kbd> bukan · <kbd>Z</kbd> urungkan · ${list.length} family</span></div>
+          <span class="fam-info">${list.length} family</span></div>
       </div>
       <div class="fam-list">${hal.map(grupHtml).join('') || '<div class="fam-kosong">Tidak ada family untuk filter ini.</div>'}</div>
       ${list.length > hal.length ? `<div class="fam-lagi" id="famLagi">${list.length - hal.length} family lagi · <button type="button" class="fam-btn" data-lagi>Tampilkan lebih banyak</button></div>` : ''}
@@ -300,7 +298,7 @@ export function installFamily(S) {
     pasangPengamat();
   }
 
-  const undoHtml = () => `<div class="fam-undo" role="status"><span>${esc(st.undo.pesan)}</span><button type="button" data-undo>Urungkan <kbd>Z</kbd></button></div>`;
+  const undoHtml = () => `<div class="fam-undo" role="status"><span>${esc(st.undo.pesan)}</span><button type="button" data-undo>Urungkan</button></div>`;
 
   // scroll tak terbatas: sentinel di dasar daftar menambah family yang digambar
   function pasangPengamat() {
