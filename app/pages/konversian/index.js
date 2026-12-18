@@ -1,3 +1,4 @@
+import { parseLinkV6 } from './kartu-produk.js';
 // konversian page module: mount(container, initialSub) / unmount() / setSubroute(sub).
 //
 // STRUKTUR: mount() adalah satu closure besar. Logic-nya dipecah ke modul-modul
@@ -468,15 +469,7 @@ export async function mount(container, initialSub) {
   //   invalid -> ada teks tapi bukan URL (mis. "-", "N/A")
   //   bersih  -> URL doang, tanpa teks tambahan apa pun
   //   catatan -> ada URL TAPI ada teks lain di sekitarnya (perlu dicek manual)
-  S.parseLinkV6 = function parseLinkV6(raw) {
-    const t = String(raw == null ? '' : raw).replace(/[\u00a0\u200b-\u200d\ufeff]/g, ' ').trim();
-    if (!t) return { state: 'kosong', url: null, catatan: '' };
-    if (/^https?:\/\/\S+$/i.test(t)) return { state: 'bersih', url: t, catatan: '' };
-    const m = t.match(/https?:\/\/\S+/i);
-    if (!m) return { state: 'invalid', url: null, catatan: t };
-    const catatan = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
-    return { state: 'catatan', url: m[0], catatan };
-  };
+  S.parseLinkV6 = parseLinkV6;
   // Shortcut: balikin URL-nya HANYA kalau bersih, selain itu null.
   // "Belum firm": link_v6 ada catatan tambahan (mis. "UPDATE HARGA ...", "SINGLE
   // USE") = produk belum final di e-Katalog -> JANGAN dipakai buat konversian.

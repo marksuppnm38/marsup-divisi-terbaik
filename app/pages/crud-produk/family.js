@@ -1,39 +1,51 @@
-// Tab "Family": barang yang sama dari dua pabrik (KLS vs Aesculap), disandingkan. PM yang memutuskan setara atau bukan.
+// Tab "Family": kode asli KLS & Aesculap yang berpasangan, per brand. PM yang memutuskan setara atau bukan.
+// Kartu dan modal Bandingkan memakai modul Konversian yang sama (kartu-produk.js, set-banding.js).
 import { showToast } from './ui-utils.js';
 import { familyPerBrand } from './model-setara.js';
-import { esc, rp, kartu, pasangGambar, panelBanding, tsvBanding, exportExcel } from './family-kartu.js';
+import { exportGudang } from './family-gudang.js';
+import { kartuProdukHtml, stokBadgeHtml, parseLinkV6 } from '../konversian/kartu-produk.js';
+import { installSetBanding } from '../konversian/set-banding.js';
 
-const PER = 20;
+const PER = 10;
+const FILTER = [['belum', 'Belum diputuskan'], ['setuju', 'Setara'], ['tolak', 'Bukan barang sama'], ['semua', 'Semua']];
+const TINGKAT = [['A', 'A · Item sama'], ['B', 'B · Sangat mirip'], ['C', 'C · Perlu cek'], ['semua', 'Semua']];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const CSS = `
-#appWrap #viewFamily{overflow-y:auto;padding:16px var(--gutter)}
-#viewFamily .fam-item{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:8px;border:1px solid transparent;border-radius:var(--radius-md)}
-#viewFamily .fam-item.pilih{border-color:var(--accent);background:var(--accent-soft)}
-#viewFamily .fam-img{width:96px;height:96px;display:grid;place-items:center;background:#fff;border:1px solid var(--border);border-radius:var(--radius-md);color:#666;font-size:11px;text-align:center}
-#viewFamily .fam-img img{max-width:92px;max-height:92px}
-#viewFamily .fam-item p{margin:4px 0;font-size:12.5px;color:var(--text-secondary)}
-#viewFamily .fam-aksi{display:flex;gap:6px;margin-top:6px}
-#viewFamily .fam-banding{position:sticky;bottom:0;max-height:55vh;overflow:auto;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius-md);padding:12px}
-#viewFamily .fam-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-#viewFamily input,#viewFamily select,#viewFamily button{font:inherit;font-size:13px;height:34px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text)}
-#viewFamily input{min-width:240px}
-#viewFamily button{cursor:pointer}
-#viewFamily button:disabled{opacity:.4;cursor:default}
+#appWrap #viewFamily{overflow-y:auto;padding:0 var(--gutter) 24px}
+#viewFamily .fam-bar{position:sticky;top:0;z-index:5;background:var(--bg,var(--surface));padding:12px 0 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+#viewFamily .fam-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#viewFamily .fam-cari{flex:1;min-width:220px;height:42px;padding:0 14px;font:inherit;font-size:14px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text)}
+#viewFamily .fam-cari:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+#viewFamily .fam-seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--border);border-radius:var(--radius-md)}
+#viewFamily .fam-seg button,#viewFamily .fam-btn{font:inherit;font-size:12.5px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--text-secondary);cursor:pointer}
+#viewFamily .fam-btn{border-color:var(--border-strong);background:var(--surface);color:var(--text)}
 #viewFamily button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
-#viewFamily .fam-info{color:var(--text-muted);font-size:12.5px;margin-left:auto}
-#viewFamily article{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:12px}
-#viewFamily header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border)}
-#viewFamily header b{margin-right:auto}
-#viewFamily .fam-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--border)}
-#viewFamily .fam-sisi{background:var(--surface);padding:12px 14px}
-#viewFamily h4{margin:0 0 8px;font-size:13px;color:var(--accent-text)}
-#viewFamily .fam-item+.fam-item{margin-top:12px}
-#viewFamily small{display:block;color:var(--text-muted);font-family:var(--font-mono);font-size:11.5px}
-#viewFamily .fam-harga{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
-#viewFamily footer{padding:8px 14px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12.5px}`;
+#viewFamily button:disabled{opacity:.4;cursor:default}
+#viewFamily .fam-info{margin-left:auto;font-size:12.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+#viewFamily .fam-grup{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);margin-top:14px;overflow:hidden}
+#viewFamily .fam-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)}
+#viewFamily .fam-judul{margin-right:auto;min-width:0}
+#viewFamily .fam-judul b{font-size:14px}
+#viewFamily .fam-judul small{display:block;font-size:11.5px;color:var(--text-muted)}
+#viewFamily .fam-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;padding:12px}
+#viewFamily h4{margin:0 0 6px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+#viewFamily h4{margin:0}
+#viewFamily .fam-kosong{padding:40px 12px;text-align:center;color:var(--text-muted)}
+@media(max-width:640px){#viewFamily .fam-duo{grid-template-columns:minmax(0,1fr)}}`;
+
+function muatCss(id, path) {
+  if (document.getElementById(id)) return Promise.resolve();
+  return new Promise((ok) => {
+    const l = Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href: new URL(path, import.meta.url).href });
+    l.onload = l.onerror = ok;
+    document.head.appendChild(l);
+  });
+}
 
 export function installFamily(S) {
-  const st = { pasangan: [], status: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false, pilih: [], harga: new Map() };
+  const st = { family: [], status: new Map(), produk: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false };
   const el = () => document.getElementById('viewFamily');
+  const perKode = (kode) => st.produk.get(kode) || null;
 
   async function semua(buat) {
     const out = [];
@@ -44,164 +56,215 @@ export function installFamily(S) {
       if (data.length < 1000) return out;
     }
   }
+  const potong = (list, n = 150) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));
 
-  async function load() {
-    el().innerHTML = '<p>Memuat pasangan KLS dan Aesculap…</p>';
-    try {
-      const anggota = await semua(() => S.sb.from('produk_model_anggota')
-        .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, nama_produk, spesifikasi, berat_gram, no_akd, grub_set)')
-        .like('model.kunci', 'map:%').order('model_id').order('produk_id'));
-      st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
-      st.pasangan = familyPerBrand(anggota);
-      st.pasangan.forEach((m) => { m.nama = (m.aesculap[0] || m.kls[0]).nama_produk; });
-      st.pasangan.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
-      st.pasangan.forEach((m) => {
-        m.cari = [...m.kls, ...m.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
+  async function stok(rows) {
+    for (const bagian of potong([...new Set(rows.map((r) => r.kode_asli).filter(Boolean))])) {
+      const { data, error } = await S.sb.from('v_stok_status').select('kode_asli,qty').in('kode_asli', bagian);
+      if (error) return; // tanpa stok, kartu tetap tampil
+      const peta = new Map(data.map((x) => [x.kode_asli, x.qty]));
+      rows.filter((r) => bagian.includes(r.kode_asli)).forEach((r) => {
+        r.stok_qty = peta.get(r.kode_asli) ?? null;
+        r.stok_status = r.stok_qty == null ? null : Number(r.stok_qty) >= 1 ? 'READY' : 'INDENT';
       });
-      render();
-    } catch (e) {
-      el().innerHTML = `<p>Gagal memuat family: ${esc(e.message)}</p>`;
     }
   }
 
-  // status satu pasangan: 'belum' kalau masih ada anggota yang belum diputuskan
-  const statusModel = (m) => {
-    const s = m.anggota.map(([kunci, id]) => st.status.get(kunci + '#' + id));
+  async function harga(rows) {
+    for (const bagian of potong(rows.map((r) => r.id))) {
+      const data = await semua(() => S.sb.from('produk_harga').select('produk_id, harga, tahun, jenis').in('produk_id', bagian).eq('jenis', 'EKATALOG').order('tahun', { ascending: false }).order('id'));
+      const peta = new Map();
+      data.forEach((h) => { if (!peta.has(h.produk_id)) peta.set(h.produk_id, h); });
+      rows.filter((r) => bagian.includes(r.id)).forEach((r) => { r.harga_ekat = peta.get(r.id)?.harga ?? null; r.tahun_harga = peta.get(r.id)?.tahun ?? null; });
+    }
+  }
+
+  // ── adaptor untuk modul Konversian ──
+  const K = {
+    modeSwasta: false, pagu: null, cmpPin: null, clipboard: [], lastResults: [], verified: new Set(),
+    escapeHtmlAttr: esc, showToast, parseLinkV6,
+    rupiah: (n) => 'Rp ' + Number(n).toLocaleString('id-ID'),
+    isVerified: (r) => K.verified.has(r.kode_produk),
+    isProdukFirm: (r) => parseLinkV6(r && r.link_v6).state !== 'catatan',
+    qtyButuh: () => 1,
+    stokStatusUntukQty: (r) => r.stok_status || null,
+    stokBadgeHtml: (r, isSet) => stokBadgeHtml(K, r, isSet),
+    cachedSetItemCount: () => null,
+    enrichResultsWithStok: stok,
+    getProduk: perKode,
+    getSetItems: async () => { throw new Error('Bandingkan isi SET lewat menu Konversian'); },
+    muatProduk: async () => {},
+    rpc: (fn, params) => S.sb.rpc(fn, params),
+    // set-banding hanya memakai fetch ini untuk satu query produk (spesifikasi & berat)
+    sesiFetch: async (path) => {
+      const q = new URLSearchParams(path.split('?')[1]);
+      const { data, error } = await S.sb.from('produk').select(q.get('select')).eq('kode_produk', q.get('kode_produk').slice(3)).limit(1);
+      return { ok: !error, json: async () => data };
+    },
+    findProdukByKodeExact: async (kode) => {
+      if (perKode(kode)) return { produk: perKode(kode) };
+      const { data } = await S.sb.rpc('search_produk_dengan_harga', { q: kode, p_tipe: null, only_akd: false, only_kfa: false });
+      return { produk: (data || []).find((r) => r.kode_produk === kode) || null };
+    },
+    thumbKeyForItem: (it) => ((it.kode_asli || '').trim() || it.kode_produk) + '.png',
+    resolveThumbUrls: (items) => window.PNM_getSignedUrls('thumbnails', items.map(K.thumbKeyForItem)),
+    renderResults: () => render(),
+  };
+  installSetBanding(K);
+
+  async function load() {
+    el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Memuat family…</div>`;
+    try {
+      const [anggota, verified] = await Promise.all([
+        semua(() => S.sb.from('produk_model_anggota')
+          .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, tipe, nama_produk, spesifikasi, berat_gram, no_akd, link_v6, status_inaproc)')
+          .like('model.kunci', 'map:%').order('model_id').order('produk_id')),
+        S.sb.rpc('get_verified_kode_produk'),
+        muatCss('page-konversian-style', '../konversian/style.css').then(() => muatCss('page-konversian-mobile', '../konversian/mobile.css')),
+      ]);
+      K.verified = new Set(verified.data || []);
+      st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
+      st.family = familyPerBrand(anggota);
+      st.produk = new Map();
+      st.family.forEach((f) => {
+        // satu objek per produk supaya harga & stok terisi di semua family yang memuatnya
+        for (const sisi of ['kls', 'aesculap']) f[sisi] = f[sisi].map((p) => st.produk.get(p.kode_produk) || (st.produk.set(p.kode_produk, p), p));
+        f.nama = (f.aesculap[0] || f.kls[0]).nama_produk;
+        f.cari = [...f.kls, ...f.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
+      });
+      st.family.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
+      render();
+    } catch (e) {
+      el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Gagal memuat family: ${esc(e.message)}</div>`;
+    }
+  }
+
+  const statusFamily = (f) => {
+    const s = f.anggota.map(([kunci, id]) => st.status.get(kunci + '#' + id));
     if (s.some((x) => !x || x === 'usulan')) return 'belum';
     return s.every((x) => x === 'setuju') ? 'setuju' : 'tolak';
   };
-
-  async function hargaUntuk(ids) {
-    const data = await semua(() => S.sb.from('produk_harga').select('produk_id, harga, tahun, jenis').in('produk_id', ids).order('tahun', { ascending: false }).order('id'));
-    const m = new Map();
-    data.forEach((h) => {
-      const x = m.get(h.produk_id);
-      if (!x || (h.tahun === x.tahun && h.jenis === 'EKATALOG')) m.set(h.produk_id, h);
-    });
-    return m;
-  }
-
-  const sisi = (judul, list, harga) => `<div class="fam-sisi"><h4>${judul}</h4>${list.map((p) =>
-    kartu(p, harga.get(p.id), st.pilih.some((x) => x.p.id === p.id))).join('')}</div>`;
-
-  // selisih hanya antar brand & tahun yang sama, supaya tidak membandingkan hal yang beda
-  function selisih(m, harga) {
-    const out = [];
-    for (const a of m.kls) for (const b of m.aesculap) {
-      const x = harga.get(a.id), y = harga.get(b.id);
-      if (!x || !y || a.brand !== b.brand || x.tahun !== y.tahun) continue;
-      const d = Math.abs(x.harga - y.harga);
-      out.push(d ? `${a.brand} ${x.tahun}: ${x.harga < y.harga ? 'KLS' : 'Aesculap'} lebih murah ${rp(d)}` : `${a.brand} ${x.tahun}: harga sama`);
-    }
-    return [...new Set(out)];
-  }
+  const cocok = (f, filter = st.filter) => (filter === 'semua' || statusFamily(f) === filter)
+    && (st.peringkat === 'semua' || f.peringkat === st.peringkat) && f.cari.includes(st.q.toUpperCase());
+  const tersaring = () => st.family.filter((f) => cocok(f));
+  const halaman = () => tersaring().slice(st.page * PER, (st.page + 1) * PER);
 
   // satu family mencakup beberapa model 'map:', jadi keputusan disimpan ke tiap model
-  async function putuskan(m, status) {
-    for (const kunci of new Set(m.anggota.map((a) => a[0]))) {
-      const ids = m.anggota.filter((a) => a[0] === kunci).map((a) => a[1]);
-      const { error } = await S.sb.rpc('putuskan_model', { p_kunci: kunci, p_nama: m.nama, p_ids: ids, p_status: status });
+  async function putuskan(f, status) {
+    for (const kunci of new Set(f.anggota.map((a) => a[0]))) {
+      const ids = f.anggota.filter((a) => a[0] === kunci).map((a) => a[1]);
+      const { error } = await S.sb.rpc('putuskan_model', { p_kunci: kunci, p_nama: f.nama, p_ids: ids, p_status: status });
       if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
       ids.forEach((id) => st.status.set(kunci + '#' + id, status));
     }
     return true;
   }
 
-  const tersaring = () => st.pasangan.filter((m) => (st.filter === 'semua' || statusModel(m) === st.filter) && m.cari.includes(st.q.toUpperCase()) && (st.peringkat === 'semua' || m.peringkat === st.peringkat));
+  const kartu = (p) => kartuProdukHtml(K, p, {
+    lampiran: false,
+    ctaHtml: `<button type="button" class="btn-clip-toggle" data-copy="${esc(p.kode_produk)}" data-copy-label="Kode"><i class="ti ti-copy"></i><span>Salin kode</span></button>`,
+  });
+  const sisi = (judul, list) => `<div class="rhasil"><h4>${judul} · ${list.length}</h4>${list.map(kartu).join('') || '<div class="fam-kosong">Tidak ada</div>'}</div>`;
+  const seg = (nama, pilihan, aktif, hitung) => `<div class="fam-seg">${pilihan.map(([v, l]) =>
+    `<button type="button" data-${nama}="${v}"${v === aktif ? ' class="on"' : ''}>${l}${hitung ? ` (${hitung(v)})` : ''}</button>`).join('')}</div>`;
+
+  function render() {
+    const list = tersaring();
+    const maks = Math.max(0, Math.ceil(list.length / PER) - 1);
+    st.page = Math.min(st.page, maks);
+    const hal = halaman();
+    const gulir = el().scrollTop;
+    el().innerHTML = `<style>${CSS}</style>
+      <div class="fam-bar">
+        <div class="fam-row"><input class="fam-cari" id="famQ" type="search" placeholder="Cari kode produk, kode asli, atau nama…" value="${esc(st.q)}">
+          <button type="button" class="fam-btn" data-export${list.length ? '' : ' disabled'}><i class="ti ti-table-export"></i> Excel Gudang (${list.length})</button></div>
+        <div class="fam-row">${seg('filter', FILTER, st.filter, (v) => st.family.filter((f) => cocok(f, v)).length)}${seg('tingkat', TINGKAT, st.peringkat)}
+          ${st.peringkat === 'A' && hal.some((f) => statusFamily(f) === 'belum') ? '<button type="button" class="fam-btn" data-massal>Setarakan semua di halaman ini</button>' : ''}
+          <span class="fam-info">${list.length} family · ${st.page + 1}/${maks + 1}</span>
+          <button type="button" class="fam-btn" data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
+          <button type="button" class="fam-btn" data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button></div>
+      </div>
+      <div class="fam-list">${hal.map((f) => {
+        const s = statusFamily(f);
+        return `<section class="fam-grup"><header class="fam-head">
+          <div class="fam-judul"><b>${esc(f.nama)} (${esc(f.brand || 'tanpa brand')})</b><small>Peringkat ${esc(f.peringkat)} · Family: ${f.kode.map(esc).join(', ')}</small><small>${esc(f.catatan)}</small></div>
+          <button type="button" class="fam-btn${s === 'setuju' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="setuju">Setara</button>
+          <button type="button" class="fam-btn${s === 'tolak' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="tolak">Bukan barang sama</button></header>
+          <div class="fam-duo">${sisi('KLS', f.kls)}${sisi('Aesculap', f.aesculap)}</div></section>`;
+      }).join('') || '<div class="fam-kosong">Tidak ada family untuk filter ini.</div>'}</div>`;
+    el().scrollTop = gulir;
+  }
+
+  // harga & stok diambil per halaman, lalu kartu digambar ulang
+  async function lengkapi() {
+    render();
+    const rows = halaman().flatMap((f) => [...f.kls, ...f.aesculap]).filter((p) => p.harga_ekat === undefined);
+    if (!rows.length) return;
+    try { await Promise.all([harga(rows), stok(rows)]); } catch (e) { showToast('Harga/stok gagal dimuat: ' + e.message, 'error'); }
+    render();
+  }
 
   async function ekspor(tombol) {
     const list = tersaring();
-    const ids = list.flatMap((m) => [...m.kls, ...m.aesculap].map((p) => p.id));
     tombol.disabled = true;
     try {
-      const harga = new Map();
-      for (let i = 0; i < ids.length; i += 150) (await hargaUntuk(ids.slice(i, i + 150))).forEach((v, k) => harga.set(k, v));
-      const baris = list.flatMap((m, i) => [['KLS', m.kls], ['Aesculap', m.aesculap]].flatMap(([sumber, ps]) =>
-        ps.map((p) => ({ no: i + 1, sumber, p, h: harga.get(p.id), status: statusModel(m), peringkat: m.peringkat, catatan: m.catatan }))));
-      await exportExcel(baris, (n, total) => { tombol.textContent = `Menyiapkan ${n}/${total}`; });
+      await stok([...new Set(list.flatMap((f) => [...f.kls, ...f.aesculap]))]);
+      await exportGudang(list.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), produk: [...f.aesculap, ...f.kls] })),
+        (n, total) => { tombol.textContent = `Menyiapkan ${n}/${total}`; });
     } catch (e) {
       showToast('Export gagal: ' + e.message, 'error');
     }
     render();
   }
 
-  async function render() {
-    const list = tersaring();
-    const maks = Math.max(0, Math.ceil(list.length / PER) - 1);
-    st.page = Math.min(st.page, maks);
-    const hal = list.slice(st.page * PER, (st.page + 1) * PER);
-    let harga = new Map(), gagal = '';
-    try { if (hal.length) harga = await hargaUntuk(hal.flatMap((m) => [...m.kls, ...m.aesculap].map((p) => p.id))); }
-    catch (e) { gagal = `<p>Harga gagal dimuat: ${esc(e.message)}</p>`; }
-    el().innerHTML = `<style>${CSS}</style>
-      <div class="fam-bar">
-        <input id="famQ" placeholder="Cari kode atau nama, lalu Enter" value="${esc(st.q)}">
-        <select id="famF">${[['belum', 'Belum diputuskan'], ['setuju', 'Setara'], ['tolak', 'Bukan barang sama'], ['semua', 'Semua']]
-          .map(([v, l]) => `<option value="${v}"${v === st.filter ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <select id="famP">${[['A', 'A. Item sama'], ['B', 'B. Sangat mirip'], ['C', 'C. Perlu cek'], ['semua', 'Semua peringkat']]
-          .map(([v, l]) => `<option value="${v}"${v === st.peringkat ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        ${st.peringkat === 'A' && hal.some((m) => statusModel(m) === 'belum') ? '<button data-massal>Setarakan semua di halaman ini</button>' : ''}
-        <span class="fam-info">${list.length} family, halaman ${st.page + 1} dari ${maks + 1}</span>
-        <button data-nav="-1"${st.page ? '' : ' disabled'} aria-label="Sebelumnya">‹</button>
-        <button data-nav="1"${st.page < maks ? '' : ' disabled'} aria-label="Berikutnya">›</button>
-        <button data-export${list.length ? '' : ' disabled'}>Export Excel (${list.length} family)</button>
-      </div>${gagal}
-      ${hal.map((m) => {
-        const s = statusModel(m), sel = selisih(m, harga);
-        return `<article><header><b>${esc(m.peringkat)}. ${esc(m.nama)} (${esc(m.brand || 'tanpa brand')})<small>${esc(m.catatan)}</small><small>Family: ${m.kode.map(esc).join(', ')}</small></b>
-          <button data-k="${esc(m.id)}" data-s="setuju"${s === 'setuju' ? ' class="on"' : ''}>Setara</button>
-          <button data-k="${esc(m.id)}" data-s="tolak"${s === 'tolak' ? ' class="on"' : ''}>Bukan barang sama</button></header>
-          <div class="fam-duo">${sisi('KLS', m.kls, harga)}${sisi('Aesculap', m.aesculap, harga)}</div>
-          ${sel.length ? `<footer>${sel.map(esc).join('<br>')}</footer>` : ''}</article>`;
-      }).join('') || '<p>Tidak ada pasangan untuk filter ini.</p>'}${panelBanding(st.pilih)}`;
-    st.harga = harga;
-    pasangGambar(el(), hal.flatMap((m) => [...m.kls, ...m.aesculap]));
+  async function lihatGambar(p) {
+    const lb = document.createElement('div');
+    lb.className = 'cmp-lb on';
+    lb.tabIndex = -1;
+    try {
+      const url = await window.PNM_getSignedUrl('thumbnails', K.thumbKeyForItem(p));
+      lb.innerHTML = `<figure class="cmp-lb-fig"><div class="cmp-lb-img"><img src="${esc(url)}" alt="${esc(p.nama_produk)}"></div><figcaption>${esc(p.nama_produk)}<span class="cmp-lb-kode">${esc(p.kode_produk)}</span></figcaption></figure>`;
+    } catch { showToast('Belum ada gambar', 'error'); return; }
+    lb.addEventListener('click', () => lb.remove());
+    lb.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); lb.remove(); } });
+    (document.getElementById('app-root') || document.body).appendChild(lb);
+    lb.focus();
+  }
+
+  async function salin(teks, label) {
+    try { await navigator.clipboard.writeText(teks); showToast(label + ' tersalin', 'success'); }
+    catch { showToast('Gagal menyalin', 'error'); }
   }
 
   async function klik(e) {
+    const salinan = e.target.closest('[data-copy]');
+    if (salinan) return salin(salinan.dataset.copy, salinan.dataset.copyLabel || 'Teks');
     const b = e.target.closest('button');
-    if (!b || st.sibuk) return;
-    const d = b.dataset;
-    if (d.nav) { st.page += Number(d.nav); await render(); el().scrollTop = 0; return; }
+    if (!b) return;
+    const d = b.dataset, p = d.kode ? perKode(d.kode) : null;
+    if (b.classList.contains('btn-banding')) return K.klikBanding(d.kode);
+    if (b.classList.contains('btn-lihat-gambar')) return lihatGambar(p);
+    if (b.classList.contains('btn-copy-produk')) return salin(`${p.nama_produk}\n${p.kode_produk}${p.harga_ekat ? '\n' + K.rupiah(p.harga_ekat) : ''}`, 'Info produk');
+    if (b.classList.contains('btn-edit-produk')) return S.openEdit(p.id);
+    if (st.sibuk) return;
+    if (d.filter) { st.filter = d.filter; st.page = 0; return lengkapi(); }
+    if (d.tingkat) { st.peringkat = d.tingkat; st.page = 0; return lengkapi(); }
+    if (d.nav) { st.page += Number(d.nav); await lengkapi(); el().scrollTop = 0; return; }
     if (d.export !== undefined) return ekspor(b);
-    if (d.massal !== undefined) {
-      st.sibuk = true; b.disabled = true;
-      for (const m of tersaring().slice(st.page * PER, (st.page + 1) * PER).filter((x) => statusModel(x) === 'belum')) {
-        if (!await putuskan(m, 'setuju')) break;
-      }
-      st.sibuk = false;
-      return render();
-    }
-    if (d.tutup !== undefined) { st.pilih = []; return render(); }
-    if (d.salin !== undefined || d.tsv !== undefined) {
-      try { await navigator.clipboard.writeText(d.salin ?? tsvBanding(st.pilih)); showToast('Tersalin', 'success'); }
-      catch { showToast('Gagal menyalin', 'error'); }
-      return;
-    }
-    if (d.banding) {
-      const id = Number(d.banding);
-      if (st.pilih.some((x) => x.p.id === id)) st.pilih = st.pilih.filter((x) => x.p.id !== id);
-      else {
-        const p = st.pasangan.flatMap((x) => [...x.kls, ...x.aesculap]).find((x) => x.id === id);
-        st.pilih = [...st.pilih, { p, h: st.harga.get(id) }].slice(-2);
-      }
-      return render();
-    }
-    const m = st.pasangan.find((x) => x.id === b.dataset.k);
+    const target = d.massal !== undefined ? halaman().filter((f) => statusFamily(f) === 'belum') : d.k ? [st.family.find((f) => f.id === d.k)] : [];
+    if (!target.length) return;
     st.sibuk = true; b.disabled = true;
-    await putuskan(m, b.dataset.s);
+    for (const f of target) if (!await putuskan(f, d.s || 'setuju')) break;
     st.sibuk = false;
-    render();
+    lengkapi();
   }
 
   el().addEventListener('click', klik);
   el().addEventListener('change', (e) => {
-    if (e.target.id === 'famF') st.filter = e.target.value;
-    else if (e.target.id === 'famP') st.peringkat = e.target.value;
-    else if (e.target.id === 'famQ') st.q = e.target.value.trim();
-    else return;
+    if (e.target.id !== 'famQ') return;
+    st.q = e.target.value.trim();
     st.page = 0;
-    render();
+    lengkapi();
   });
-  S.loadFamily = load;
+  S.loadFamily = async () => { await load(); lengkapi(); };
 }

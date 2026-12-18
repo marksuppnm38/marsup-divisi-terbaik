@@ -321,35 +321,35 @@
   #app-root[data-subtab="cari"] #panel-body-cari { overflow: visible; min-height: auto; }
   #app-root[data-subtab="cari"] #panel-body-cari > .pane-scroll { overflow: visible; flex: 0 0 auto; padding-bottom: 8px; }
   #app-root[data-subtab="cari"] #pagination { position: static; }
-  #app-root #results { gap: 10px; }
-  #app-root #results .rcard.rc3 {
+  #app-root :is(#results,.rhasil) { gap: 10px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 {
     grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "harga cta" "sub cta" "status status" "meta meta" "tools tools";
     column-gap: 12px; row-gap: 6px; padding: 14px; border-radius: var(--r-card); border: 1px solid var(--border); background: var(--surface); box-shadow: none;
   }
-  #app-root #results .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
-  #app-root #results .rcard.rc3 .rcard-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
-  #app-root #results .rcard.rc3 .rcard-harga, #app-root #results .rcard.rc3 .rcard-sub-wrap { text-align: left; }
-  #app-root #results .rcard.rc3 .rcard-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  #app-root #results .rcard.rc3 .rcard-sub { font-size: 13px; }
-  #app-root #results .rcard.rc3 .rcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-  #app-root #results .rcard.rc3 .rcard-meta { gap: 4px 12px; }
-  #app-root #results .rcard.rc3 .rcard-meta .mi > span, #app-root #results .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
-  #app-root #results .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
-  #app-root #results .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
+  #app-root :is(#results,.rhasil) .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-harga, #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub-wrap { text-align: left; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub { font-size: 13px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta { gap: 4px 12px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi > span, #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
   /* ＋ bulat (ikon saja) bila belum di Clipboard; stepper bila sudah */
-  #app-root #results .rcard.rc3 .btn-clip-toggle:not(.in-clip), #app-root #results .rcard.rc3 .btn-clip-toggle.in-clip { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 50%; background: var(--kp); border: 0; color: #fff; font-size: 0; }
-  #app-root #results .rcard.rc3 .btn-clip-toggle .ti { font-size: 22px; }
-  #app-root #results .rcard.rc3 .btn-clip-toggle span { display: none; }
-  #app-root #results .rcard.rc3 .rcard-cta.has-step .btn-clip-toggle { display: none; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle:not(.in-clip), #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 50%; background: var(--kp); border: 0; color: #fff; font-size: 0; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle .ti { font-size: 22px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle span { display: none; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-cta.has-step .btn-clip-toggle { display: none; }
   .konv-step { display: flex; align-items: center; padding: 2px; border-radius: var(--r-card); background: var(--surface-2); }
   .konv-step button { width: 44px; height: 44px; border: 0; border-radius: var(--r-ctrl); background: none; color: var(--text); font-size: 20px; cursor: pointer; }
   .konv-step button:active { background: var(--glass-line); }
   .konv-step b { min-width: 28px; text-align: center; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
-  #app-root #results .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
-  #app-root #results .rcard.rc3 .rc-tool .ti { font-size: 18px; }
-  #app-root #results .rcard.rc3 .rcard-tools { justify-self: end; margin-right: -8px; display: flex; flex-wrap: wrap; justify-content: flex-end; }
-  #app-root #results .rcard.rc3 .rcard-meta { display: flex; flex-wrap: wrap; min-width: 0; }
-  #app-root #results .rcard.rc3 .rcard-meta .mi { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool .ti { font-size: 18px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-tools { justify-self: end; margin-right: -8px; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta { display: flex; flex-wrap: wrap; min-width: 0; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 
   /* ── Input 16px (cegah zoom Android/Brave) + chip filter ── */
   #app-root input[type="text"], #app-root input[type="search"], #app-root input[type="number"], #app-root input[type="date"],

@@ -5085,6 +5085,7 @@ function animateProdukRowOut(id){
   // jumpToKfaSearch diakses balik lewat S (lihat switchView() & tombol
   // jumpToKfaLink di modal produk).
   S.openAdd = openAdd;
+  S.openEdit = openEdit;
   installKfa(S);
   installOrphan(S);
   installFamily(S);

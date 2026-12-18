@@ -1,3 +1,4 @@
+import { stokBadgeHtml as stokBadgeBersama } from './kartu-produk.js';
 // Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
@@ -1079,35 +1080,7 @@ S.stokStatusUntukQty = (r, qty) => {
 
 // `qty` = qty yang diminta (opsional, default 1). Dengan qty > 1 badge juga menampilkan
 // "butuh N" supaya jelas kenapa statusnya Ready/Indent.
-function stokBadgeHtml(r, isSet, qty) {
-  // Hasil search sudah tampil, status stok masih di-fetch di belakang (lihat runSearch).
-  if (r.stok_pending) return `<span class="mi stok-unknown"><i class="ti ti-loader-2"></i><span>Cek stok…</span></span>`;
-  const need = S.qtyButuh(qty);
-  const status = S.stokStatusUntukQty(r, need);
-  const hasStok = r.stok_qty != null && r.stok_qty !== '';
-  const detail = hasStok ? (isSet ? `bisa rakit ${r.stok_qty} set` : `${r.stok_qty} pcs`) : '';
-  const butuhTxt = need > 1 ? `butuh ${need}` : '';
-  const title = hasStok ? S.escapeHtmlAttr(`${detail}, qty diminta ${need}`) : '';
-  const join = (...parts) => parts.filter(Boolean).join(' · ');
-  if (status === 'READY') {
-    return `<span class="mi stok-ready" title="${title}"><i class="ti ti-circle-check"></i><span>${S.escapeHtmlAttr(join('Ready', detail, butuhTxt))}</span></span>`;
-  }
-  if (status === 'INDENT') {
-    // Stok 0 tanpa qty diminta > 1 cukup "Indent" (sama seperti sebelumnya); kalau ada qty diminta,
-    // angka stok tetap ditampilkan walau 0 supaya terbaca "stok 0, butuh 10".
-    const showDetail = hasStok && (Number(r.stok_qty) > 0 || need > 1);
-    return `<span class="mi stok-indent" title="${title}"><i class="ti ti-clock"></i><span>${S.escapeHtmlAttr(join('Indent', showDetail ? detail : '', butuhTxt))}</span></span>`;
-  }
-  if (isSet) {
-    // data-set-kode memicu popover rincian komponen yang kurang; popover itu butuh jumlah komponen
-    // (cuma ada di hasil search), jadi di item Clipboard (tanpa angka itu) dipasang teks biasa saja.
-    const popAttrs = r.stok_komponen_total
-      ? ` data-set-kode="${S.escapeHtmlAttr(r.kode_produk || '')}" data-terdata="${r.stok_komponen_terdata||0}" data-total="${r.stok_komponen_total}" style="cursor:help"`
-      : '';
-    return `<span class="mi stok-warn"${popAttrs}><i class="ti ti-alert-triangle"></i><span>${r.stok_komponen_total ? 'Stok ' + (r.stok_komponen_terdata||0) + '/' + r.stok_komponen_total : 'Stok blm lengkap'}</span></span>`;
-  }
-  return `<span class="mi stok-unknown"><i class="ti ti-help"></i><span>Stok: -</span></span>`;
-}
+const stokBadgeHtml = (r, isSet, qty) => stokBadgeBersama(S, r, isSet, qty);
 S.stokBadgeHtml = stokBadgeHtml;
 
 // Status stok untuk OUTPUT yang dilihat sales (Export Excel, Copy tabel Converter).
