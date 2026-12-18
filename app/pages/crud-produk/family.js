@@ -1,9 +1,10 @@
 // Tab "Family": kode asli KLS & Aesculap yang berpasangan, per brand. PM yang memutuskan setara atau bukan.
-// Kartu dan modal Bandingkan memakai modul Konversian yang sama (kartu-produk.js, set-banding.js).
+// Kartu dan modal Bandingkan memakai modul yang sama dengan Konversian (shared/kartu-produk.js, konversian/set-banding.js).
 import { showToast } from './ui-utils.js';
 import { familyPerBrand } from './model-setara.js';
 import { exportGudang } from './family-gudang.js';
-import { kartuProdukHtml, stokBadgeHtml, parseLinkV6, muatCssKartu } from '../konversian/kartu-produk.js';
+import { kartuProdukHtml, stokBadgeHtml, parseLinkV6 } from '../../../shared/kartu-produk.js';
+import { muatCssKartu } from '../konversian/css-kartu.js';
 import { installSetBanding } from '../konversian/set-banding.js';
 
 const PER = 10;
@@ -31,11 +32,19 @@ const CSS = `
 #viewFamily h4{margin:0 0 6px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
 #viewFamily h4{margin:0}
 #viewFamily .fam-kosong{padding:40px 12px;text-align:center;color:var(--text-muted)}
+#viewFamily #app-root.fam-akar{display:block;height:auto !important;min-height:0;overflow:visible}
 @media(max-width:640px){#viewFamily .fam-duo{grid-template-columns:minmax(0,1fr)}}`;
 
 export function installFamily(S) {
   const st = { family: [], status: new Map(), produk: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false };
-  const el = () => document.getElementById('viewFamily');
+  // Semua gaya kartu & modal Bandingkan di style.css Konversian diawali `#app-root` (1800+ aturan), dan modul Bandingkan
+  // menempelkan overlay/lightbox ke #app-root. Di Product Manager id itu tidak ada, jadi kartu tampil polos. Maka isi tab ini
+  // dibungkus akar bernama sama. Aman: Konversian diparkir sebagai fragmen lepas (keepalive), tidak pernah satu dokumen
+  // dengan halaman ini. Akar dipasang SEKALI dan tidak ikut digambar ulang, jadi overlay yang terbuka tidak terhapus render().
+  const host = () => document.getElementById('viewFamily');
+  host().innerHTML = '<div id="app-root" class="fam-akar"><div id="famMount"></div></div>';
+  const mount = host().querySelector('#famMount');
+  const el = () => mount;
   const perKode = (kode) => st.produk.get(kode) || null;
 
   async function semua(buat) {
@@ -164,7 +173,7 @@ export function installFamily(S) {
     const maks = Math.max(0, Math.ceil(list.length / PER) - 1);
     st.page = Math.min(st.page, maks);
     const hal = halaman();
-    const gulir = el().scrollTop;
+    const gulir = host().scrollTop;
     el().innerHTML = `<style>${CSS}</style>
       <div class="fam-bar">
         <div class="fam-row"><input class="fam-cari" id="famQ" type="search" placeholder="Cari kode produk, kode asli, atau nama…" value="${esc(st.q)}">
@@ -183,7 +192,7 @@ export function installFamily(S) {
           <button type="button" class="fam-btn${s === 'tolak' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="tolak">Bukan barang sama</button></header>
           <div class="fam-duo">${sisi('KLS', f.kls)}${sisi('Aesculap', f.aesculap)}</div></section>`;
       }).join('') || '<div class="fam-kosong">Tidak ada family untuk filter ini.</div>'}</div>`;
-    el().scrollTop = gulir;
+    host().scrollTop = gulir;
   }
 
   // harga & stok diambil per halaman, lalu kartu digambar ulang
@@ -240,7 +249,7 @@ export function installFamily(S) {
     if (st.sibuk) return;
     if (d.filter) { st.filter = d.filter; st.page = 0; return lengkapi(); }
     if (d.tingkat) { st.peringkat = d.tingkat; st.page = 0; return lengkapi(); }
-    if (d.nav) { st.page += Number(d.nav); await lengkapi(); el().scrollTop = 0; return; }
+    if (d.nav) { st.page += Number(d.nav); await lengkapi(); host().scrollTop = 0; return; }
     if (d.export !== undefined) return ekspor(b);
     const target = d.massal !== undefined ? halaman().filter((f) => statusFamily(f) === 'belum') : d.k ? [st.family.find((f) => f.id === d.k)] : [];
     if (!target.length) return;

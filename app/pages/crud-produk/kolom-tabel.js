@@ -25,7 +25,7 @@
 import { parseLinkV6, sembunyikanAkdPlaceholder } from './ui-utils.js';
 import { fetchKeluargaMap, pesanKeluarga } from './keluarga.js';
 import { muatKlasIds, klasOf, pesanKlasifikasi, katNama, spesTeks, spesNama, sumberLabel, perluCek } from './klasifikasi.js';
-import { grubSetChipHtml, punyaGrubSet, normGrubSet } from '../konversian/grub-set.js';
+import { grubSetChipHtml, punyaGrubSet, normGrubSet } from '../../../shared/grub-set.js';
 import { lengkapiGrub } from './grub.js';
 
 const LS_KEY = 'pnm_crud_produk_tbl_cols_v1';

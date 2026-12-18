@@ -1,3 +1,4 @@
+import { totalQty } from '../../../shared/kartu-produk.js';
 // CARI-DISET — jawaban untuk "di SET mana saja sih produk ini ada?" (operator `diset:` di Cari Produk).
 //
 // Fungsi di sini tidak menyentuh DOM / window; semua akses data lewat dua fungsi yang dioper dari search.js:
@@ -160,6 +161,4 @@ export async function cariSetMemuat(op, { rpc, rest }) {
   }
 }
 
-export function totalQty(row) {
-  return (row._diset || []).reduce((n, x) => n + (x.qty || 0), 0);
-}
+export { totalQty };

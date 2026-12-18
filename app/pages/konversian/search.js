@@ -8,10 +8,10 @@
 // hal-hal yang masih tinggal di clipboard.js diganti jadi S.nama (S.rpc, S.rupiah, S.showToast,
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
-import { kartuProdukHtml, lampiranCardLabel } from './kartu-produk.js';
-import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from './grub-set.js';
+import { kartuProdukHtml, lampiranCardLabel, totalQty } from '../../../shared/kartu-produk.js';
+import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from '../../../shared/grub-set.js';
 import { bacaKetikan } from './search-operator.js';
-import { cariSetMemuat, totalQty } from './cari-diset.js';
+import { cariSetMemuat } from './cari-diset.js';
 import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
 
 export function installSearch(S) {

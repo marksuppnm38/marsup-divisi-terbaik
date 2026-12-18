@@ -1,4 +1,4 @@
-import { stokBadgeHtml as stokBadgeBersama } from './kartu-produk.js';
+import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.js';
 // Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
@@ -10,7 +10,7 @@ import { bandingkanLinkMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 import { urutkanClipboard } from './urutan-clipboard.js';
-import { grubSetChipHtml, grubSetDariCache, muatGrubSet, itemPunyaGrubSet } from './grub-set.js';
+import { grubSetChipHtml, grubSetDariCache, muatGrubSet, itemPunyaGrubSet } from '../../../shared/grub-set.js';
 
 export function installClipboard(S) {
 S.gabung = buatGabungSesi(S);

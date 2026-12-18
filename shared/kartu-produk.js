@@ -1,7 +1,13 @@
-// Kartu produk: SATU sumber untuk Cari Produk (Konversian) dan tab Family (Product Manager).
-import { kunciBrand, brandChipHtml } from '../../../shared/brand-identitas.js';
+// Kartu produk + helper badge (stok, e-Katalog, link V6): SATU sumber untuk Cari Produk (Konversian) dan tab Family (Product Manager).
+// Murni string HTML: dependensi data masuk lewat objek `S` (escapeHtmlAttr, parseLinkV6, isVerified, isProdukFirm, stokBadgeHtml,
+// rupiah, modeSwasta, pagu, cmpPin). Gaya (.rcard, .rc3, ...) ada di style.css Konversian; pemuatnya konversian/css-kartu.js.
+import { kunciBrand, brandChipHtml } from './brand-identitas.js';
 import { grubSetChipHtml, punyaGrubSet } from './grub-set.js';
-import { totalQty } from './cari-diset.js';
+
+// Total qty "memuat" dari hasil cariSetMemuat (row._diset).
+export function totalQty(row) {
+  return (row._diset || []).reduce((n, x) => n + (x.qty || 0), 0);
+}
 
 function rupiahRingkas(n) {
   n = Math.abs(Math.round(n));
@@ -161,19 +167,4 @@ export function parseLinkV6(raw) {
   if (!m) return { state: 'invalid', url: null, catatan: t };
   const catatan = t.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
   return { state: 'catatan', url: m[0], catatan };
-}
-
-// CSS kartu & modal Bandingkan ada di style.css/mobile.css Konversian. Dipakai halaman lain (tab Family),
-// jadi pemuatnya di sini: build hanya menulis ulang `new URL('./x.css', import.meta.url)` yang sefolder.
-function pasangCss(id, href) {
-  if (document.getElementById(id)) return Promise.resolve();
-  return new Promise((ok) => {
-    const l = Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href });
-    l.onload = l.onerror = ok;
-    document.head.appendChild(l);
-  });
-}
-export async function muatCssKartu() {
-  await pasangCss('page-konversian-style', new URL('./style.css', import.meta.url).href);
-  await pasangCss('page-konversian-mobile', new URL('./mobile.css', import.meta.url).href); // wajib setelah style.css
 }

@@ -1,6 +1,6 @@
-// Grub set di Product Manager: filter + pelengkap baris. Kode & nama resmi tetap satu sumber di konversian/grub-set.js.
+// Grub set di Product Manager: filter + pelengkap baris. Kode & nama resmi tetap satu sumber di shared/grub-set.js.
 // Beda dengan Konversi: di sini kosong TIDAK dianggap REG, supaya data yang belum dilabeli bisa dicari.
-import { GRUB_SET, normGrubSet, punyaGrubSet } from '../konversian/grub-set.js';
+import { GRUB_SET, normGrubSet, punyaGrubSet } from '../../../shared/grub-set.js';
 
 export const GRUB_KOSONG = '__NONE__';
 export const OPSI_GRUB = [
