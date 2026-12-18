@@ -1,4 +1,4 @@
-import { parseLinkV6 } from './kartu-produk.js';
+import { parseLinkV6 } from '../../../shared/kartu-produk.js';
 // konversian page module: mount(container, initialSub) / unmount() / setSubroute(sub).
 //
 // STRUKTUR: mount() adalah satu closure besar. Logic-nya dipecah ke modul-modul

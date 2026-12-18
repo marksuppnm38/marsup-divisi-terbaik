@@ -10,7 +10,7 @@ import { suggestKonteks } from './auto-konversi/konteks-suggest.js';
 import { deteksiHeaderTsv, parseBarisTsv, KOLOM_DEFAULT } from './tsv-pagu.js';
 import { isTyping } from '../../../shared/shortcuts.js';
 import { urutkanPicker } from './picker-relevansi.js';
-import { grubSetChipHtml, itemPunyaGrubSet } from './grub-set.js';
+import { grubSetChipHtml, itemPunyaGrubSet } from '../../../shared/grub-set.js';
 
 export function installPermintaanRs(S) {
 // ══════════════════════════════════════════
