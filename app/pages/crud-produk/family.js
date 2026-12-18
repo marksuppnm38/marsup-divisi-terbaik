@@ -3,7 +3,7 @@
 import { showToast } from './ui-utils.js';
 import { familyPerBrand } from './model-setara.js';
 import { exportGudang } from './family-gudang.js';
-import { kartuProdukHtml, stokBadgeHtml, parseLinkV6 } from '../konversian/kartu-produk.js';
+import { kartuProdukHtml, stokBadgeHtml, parseLinkV6, muatCssKartu } from '../konversian/kartu-produk.js';
 import { installSetBanding } from '../konversian/set-banding.js';
 
 const PER = 10;
@@ -32,15 +32,6 @@ const CSS = `
 #viewFamily h4{margin:0}
 #viewFamily .fam-kosong{padding:40px 12px;text-align:center;color:var(--text-muted)}
 @media(max-width:640px){#viewFamily .fam-duo{grid-template-columns:minmax(0,1fr)}}`;
-
-function muatCss(id, path) {
-  if (document.getElementById(id)) return Promise.resolve();
-  return new Promise((ok) => {
-    const l = Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href: new URL(path, import.meta.url).href });
-    l.onload = l.onerror = ok;
-    document.head.appendChild(l);
-  });
-}
 
 export function installFamily(S) {
   const st = { family: [], status: new Map(), produk: new Map(), page: 0, q: '', filter: 'belum', peringkat: 'A', sibuk: false };
@@ -120,7 +111,7 @@ export function installFamily(S) {
           .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, tipe, nama_produk, spesifikasi, berat_gram, no_akd, link_v6, status_inaproc)')
           .like('model.kunci', 'map:%').order('model_id').order('produk_id')),
         S.sb.rpc('get_verified_kode_produk'),
-        muatCss('page-konversian-style', '../konversian/style.css').then(() => muatCss('page-konversian-mobile', '../konversian/mobile.css')),
+        muatCssKartu(),
       ]);
       K.verified = new Set(verified.data || []);
       st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
@@ -177,7 +168,7 @@ export function installFamily(S) {
     el().innerHTML = `<style>${CSS}</style>
       <div class="fam-bar">
         <div class="fam-row"><input class="fam-cari" id="famQ" type="search" placeholder="Cari kode produk, kode asli, atau nama…" value="${esc(st.q)}">
-          <button type="button" class="fam-btn" data-export${list.length ? '' : ' disabled'}><i class="ti ti-table-export"></i> Excel Gudang (${list.length})</button></div>
+          <button type="button" class="fam-btn" data-export${list.length ? '' : ' disabled'}><i class="ti ti-table-export"></i> Export (${list.length})</button></div>
         <div class="fam-row">${seg('filter', FILTER, st.filter, (v) => st.family.filter((f) => cocok(f, v)).length)}${seg('tingkat', TINGKAT, st.peringkat)}
           ${st.peringkat === 'A' && hal.some((f) => statusFamily(f) === 'belum') ? '<button type="button" class="fam-btn" data-massal>Setarakan semua di halaman ini</button>' : ''}
           <span class="fam-info">${list.length} family · ${st.page + 1}/${maks + 1}</span>
