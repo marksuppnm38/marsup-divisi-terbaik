@@ -228,7 +228,8 @@ export function buatGabungSesi(S) {
       if (!milikSesiIni() || !sumber.length) return { items: utama, sumber: [], bagian: bagian(utama), summary: punyaku().summary };
       const kosong = sumber.find((s) => !s.items.length);
       if (kosong) { S.showToast(`Sesi "${kosong.nama}" sudah kosong atau terhapus. Lepas dulu di tab Buat SPH.`, 'error'); return null; }
-      if (!S.modeSwastaOutput) await S.segarkanLinkDariMaster(sumber.flatMap((s) => s.items));
+      // Item sesi LAIN: deskripsi hanya dibenahi di memori untuk output ini (simpanNama:false), tidak menulis ke baris sesi sumber.
+      await S.segarkanDariMaster(sumber.flatMap((s) => s.items), { link: !S.modeSwastaOutput, nama: true, simpanNama: false });
       if (gen !== generasi) return null;
     } catch (_) { S.showToast(`Sesi gabungan gagal dibaca, ${label} tidak dibuat`, 'error'); return null; }
     const { items } = hitung(utama);

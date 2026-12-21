@@ -6,7 +6,7 @@ import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
 import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
-import { bandingkanLinkMaster } from './link-master.js';
+import { bandingkanLinkMaster, bandingkanNamaMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 import { urutkanClipboard } from './urutan-clipboard.js';
@@ -1393,35 +1393,45 @@ function jadwalPeriksaBrand() {
   }, 0);
 }
 
-// ── SEGARKAN LINK DARI MASTER ──
-// link_v6 item Clipboard adalah SNAPSHOT (disalin saat produk ditambahkan, lalu disimpan di sesi_konversi_item).
-// Link yang baru diisi / diubah di Product Manager sesudahnya TIDAK ikut berubah -- refresh & Export cuma membaca
-// snapshot itu, jadi link baru tidak muncul sampai item dihapus & ditambahkan lagi. Fungsi ini membaca link_v6
-// terbaru dari tabel `produk`, memperbarui item di memori, lalu menyimpannya ke baris sesi supaya refresh,
-// Konversi Berjalan, dan kolaborator memakai nilai yang sama. HANYA link_v6: harga & kolom lain sengaja tetap
-// snapshot (harga yang sudah ditawarkan tidak boleh berubah diam-diam di tengah konversi).
-// Tidak pernah throw. Return { diubah:[{kode,dari,ke}], jadiCatatan:[kode], gagal:boolean }.
+// ── SEGARKAN DARI MASTER (link_v6 + nama_produk) ──
+// link_v6 & nama_produk item Clipboard adalah SNAPSHOT (disalin saat produk ditambahkan, lalu disimpan di sesi_konversi_item).
+// Link yang baru diisi / nama yang baru diperbaiki di Product Manager sesudahnya TIDAK ikut berubah -- refresh & Export cuma
+// membaca snapshot itu, jadi yang muncul masih versi lama sampai item dihapus & ditambahkan lagi. Fungsi ini membaca nilai
+// terbaru dari tabel `produk`, memperbarui item di memori, lalu menyimpannya ke baris sesi supaya refresh, Konversi
+// Berjalan, dan kolaborator memakai nilai yang sama.
+// HANYA link_v6 dan nama_produk (identitas produk). Harga, tahun harga, qty & kolom lain sengaja tetap snapshot: harga yang
+// sudah ditawarkan tidak boleh berubah diam-diam di tengah konversi. Riwayat / konversi_record tidak pernah disentuh.
+// opts: { link = true, nama = true, simpanNama = !sesi sudah selesai }
+//  - link: mode Swasta tidak memakai kolom link, jadi pemanggil mengirim link:false di sana; nama tetap dicek di semua mode.
+//  - simpanNama: sesi berstatus 'selesai' (dibuka dari Riwayat / habis Record) hanya diperbarui di memori & layar, TIDAK ditulis
+//    ulang ke DB. Link mempertahankan perilaku lama (tetap disimpan).
+// Tidak pernah throw. Return { diubah:[{kode,dari,ke}] (link), namaDiubah:[{kode,dari,ke}], jadiCatatan:[kode], gagal:boolean }.
 const LINK_MASTER_BATCH = 80;
-async function segarkanLinkDariMaster(items) {
-  const hasil = { diubah: [], jadiCatatan: [], gagal: false };
+async function segarkanDariMaster(items, opts) {
+  const o = opts || {};
+  const pakaiLink = o.link !== false;
+  const pakaiNama = o.nama !== false;
+  const simpanNama = o.simpanNama != null ? !!o.simpanNama : !(S.sesi && S.sesi.isClosed);
+  const hasil = { diubah: [], namaDiubah: [], jadiCatatan: [], gagal: false };
   const daftar = (items || []).filter(i => i && i.kode_produk);
-  if (!daftar.length) return hasil;
+  if (!daftar.length || (!pakaiLink && !pakaiNama)) return hasil;
   const sesiId = S.currentSesiId || null;
   const kodes = [...new Set(daftar.map(i => i.kode_produk))];
   const master = new Map(); // kode_produk -> link_v6
+  const masterNama = new Map(); // kode_produk -> nama_produk
   for (let n = 0; n < kodes.length; n += LINK_MASTER_BATCH) {
     const chunk = kodes.slice(n, n + LINK_MASTER_BATCH);
     const inList = chunk.map(k => '"' + String(k).replace(/["\\]/g, '') + '"').join(',');
     try {
-      const res = await sesiFetch(`produk?kode_produk=in.(${encodeURIComponent(inList)})&select=kode_produk,link_v6&limit=${chunk.length}`);
+      const res = await sesiFetch(`produk?kode_produk=in.(${encodeURIComponent(inList)})&select=kode_produk,link_v6,nama_produk&limit=${chunk.length}`);
       if (!res.ok) { hasil.gagal = true; continue; }
-      (await res.json()).forEach(r => master.set(r.kode_produk, r.link_v6));
+      (await res.json()).forEach(r => { master.set(r.kode_produk, r.link_v6); masterNama.set(r.kode_produk, r.nama_produk); });
     } catch (_) { hasil.gagal = true; }
   }
   // Selama await di atas, user bisa pindah sesi / Clipboard dikosongkan: jangan menulis ke sesi yang sudah bukan ini.
   if ((S.currentSesiId || null) !== sesiId) return hasil;
 
-  const beda = bandingkanLinkMaster(daftar, master);
+  const beda = pakaiLink ? bandingkanLinkMaster(daftar, master) : [];
   beda.forEach(({ item, kode, dari, ke }) => {
     item.link_v6 = ke;
     if (S.linkCache) S.linkCache.delete(kode); // cache link Copy-ke-Sheet / Riwayat ikut usang
@@ -1429,22 +1439,37 @@ async function segarkanLinkDariMaster(items) {
     if (ke && S.parseLinkV6(ke).state === 'catatan') hasil.jadiCatatan.push(kode);
     hasil.diubah.push({ kode, dari, ke });
   });
+  const bedaNama = pakaiNama ? bandingkanNamaMaster(daftar, masterNama) : [];
+  bedaNama.forEach(({ item, kode, dari, ke }) => {
+    item.nama_produk = ke;
+    if (S.kodeExactCache) S.kodeExactCache.delete(String(kode).toLowerCase()); // cache Converter menyimpan nama lama juga
+    hasil.namaDiubah.push({ kode, dari, ke });
+  });
 
-  // Simpan ke baris sesi (kalau ada) supaya tidak balik ke link lama setelah refresh. Gagal simpan tidak
+  // Simpan ke baris sesi (kalau ada) supaya tidak balik ke nilai lama setelah refresh. Gagal simpan tidak
   // membatalkan apa pun: nilai di memori sudah benar untuk output saat ini, dan akan disegarkan lagi nanti.
-  if (sesiId && beda.length) {
-    const tersimpan = beda.filter(b => b.item._sesiItemId != null);
-    const ok = await Promise.all(tersimpan.map(async ({ item, ke }) => {
-      try {
-        const r = await sesiFetch(`${SESI_ITEM_TABLE}?id=eq.${item._sesiItemId}`, { method: 'PATCH', body: JSON.stringify({ link_v6: ke }) });
-        return r.ok;
-      } catch (_) { return false; }
-    }));
-    if (ok.some(Boolean) && S.sesiPeekCache) S.sesiPeekCache.delete(String(sesiId)); // isi "Lihat isi" sesi ini sudah usang
-    if (ok.some(v => !v)) console.warn('[clipboard] sebagian link terbaru gagal disimpan ke sesi', tersimpan.filter((_, i) => !ok[i]).map(b => b.kode));
+  // Satu PATCH per item (link & nama digabung), hanya berisi kolom yang memang berubah.
+  if (sesiId) {
+    const patch = new Map(); // item -> body
+    beda.forEach(({ item, ke }) => { patch.set(item, { ...(patch.get(item) || {}), link_v6: ke }); });
+    if (simpanNama) bedaNama.forEach(({ item, ke }) => { patch.set(item, { ...(patch.get(item) || {}), nama_produk: ke }); });
+    const tersimpan = [...patch.entries()].filter(([item]) => item._sesiItemId != null);
+    if (tersimpan.length) {
+      const ok = await Promise.all(tersimpan.map(async ([item, body]) => {
+        try {
+          const r = await sesiFetch(`${SESI_ITEM_TABLE}?id=eq.${item._sesiItemId}`, { method: 'PATCH', body: JSON.stringify(body) });
+          return r.ok;
+        } catch (_) { return false; }
+      }));
+      if (ok.some(Boolean) && S.sesiPeekCache) S.sesiPeekCache.delete(String(sesiId)); // isi "Lihat isi" sesi ini sudah usang
+      if (ok.some(v => !v)) console.warn('[clipboard] sebagian data terbaru gagal disimpan ke sesi', tersimpan.filter((_, i) => !ok[i]).map(([item]) => item.kode_produk));
+    }
   }
   return hasil;
 }
+S.segarkanDariMaster = segarkanDariMaster;
+// Nama lama dipertahankan untuk pemanggil yang hanya peduli link (perilaku persis seperti sebelumnya).
+const segarkanLinkDariMaster = (items) => segarkanDariMaster(items, { link: true, nama: false });
 S.segarkanLinkDariMaster = segarkanLinkDariMaster;
 
 // GERBANG KELUAR. Dipanggil di AWAL Export / Record / SPH (aksi = label untuk pesan). Mengembalikan POTRET imutabel isi Clipboard
@@ -1471,20 +1496,24 @@ async function ambilSnapshotKeluar(aksi) {
       { detail: `Cek lagi isinya, lalu ulangi ${label}. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
     return null;
   }
-  // Link e-Katalog: ambil yang terbaru dari data produk SEBELUM potret dibuat (potret = imutabel, jadi harus sekarang).
-  // Mode Swasta tidak memakai kolom link, jadi dilewati. Link bukan soal keamanan seperti brand -> gagal baca tidak memblokir.
-  if (!S.modeSwastaOutput) {
-    const lk = await segarkanLinkDariMaster(awal);
+  // Link e-Katalog & deskripsi (nama_produk): ambil yang terbaru dari data produk SEBELUM potret dibuat (potret = imutabel, jadi harus sekarang).
+  // Mode Swasta tidak memakai kolom link, jadi link dilewati; deskripsi tetap dicek di semua mode. Bukan soal keamanan seperti brand -> gagal baca tidak memblokir.
+  {
+    const lk = await segarkanDariMaster(awal, { link: !S.modeSwastaOutput, nama: true });
+    if (lk.diubah.length || lk.namaDiubah.length) updateClipboard();
     if (lk.diubah.length) {
-      updateClipboard();
       S.showToast(`Link e-Katalog diperbarui dari data produk (${lk.diubah.length} item)`, 'success',
         { detail: lk.diubah.slice(0, 5).map(d => d.kode).join(', ') + (lk.diubah.length > 5 ? ' …' : '') });
+    }
+    if (lk.namaDiubah.length) {
+      S.showToast(`Deskripsi produk diperbarui dari data produk (${lk.namaDiubah.length} item)`, 'success',
+        { detail: lk.namaDiubah.slice(0, 5).map(d => d.kode).join(', ') + (lk.namaDiubah.length > 5 ? ' …' : '') });
     }
     if (lk.jadiCatatan.length) {
       S.showToast(`${lk.jadiCatatan.length} item kini belum firm (link ada catatan) — link-nya tidak dicantumkan di ${label}`, 'warning',
         { detail: lk.jadiCatatan.slice(0, 5).join(', ') + (lk.jadiCatatan.length > 5 ? ' …' : '') });
     }
-    if (lk.gagal) S.showToast('Link terbaru tidak bisa dicek ke server — dipakai link yang tersimpan di Clipboard', 'warning');
+    if (lk.gagal) S.showToast('Data produk terbaru tidak bisa dicek ke server — dipakai nama & link yang tersimpan di Clipboard', 'warning');
   }
   try { await S.segarkanBrand(awal.filter(kenaDikotomi).map(i => i.kode_produk)); } catch (_) { /* brand tetap undefined -> diblokir di bawah */ }
   const a = analisisBrand({ items: awal, brandOf: (k) => S.brandTahu(k) });

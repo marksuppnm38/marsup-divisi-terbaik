@@ -5348,15 +5348,16 @@ async function deleteSesi(id, nama, btn) {
 //    segar), dan gagal apa pun juga diam. Auto-resume itu bonus yang tidak diminta user, jadi tidak boleh
 //    bikin error muncul atau layar loncat.
 //  - stay: jangan pindahkan user ke sub 'cari' / tab clipboard HP; cuma pasang sesi ke panel kanan.
-// Segarkan link_v6 item Clipboard dari data produk di latar belakang (tanpa menahan UI, tanpa toast: kalau ada yang
-// berubah, daftar digambar ulang diam-diam). Dipanggil saat sesi dibuka / di-refresh dan saat kembali ke Konversian
-// dari modul lain (mis. habis mengisi link di Product Manager). Export punya penyegaran sendiri di gerbang keluarnya
-// (ambilSnapshotKeluar), jadi ini cuma supaya layar tidak menampilkan "tanpa link" yang sudah basi.
+// Segarkan link_v6 + deskripsi (nama_produk) item Clipboard dari data produk di latar belakang (tanpa menahan UI, tanpa toast: kalau
+// ada yang berubah, daftar digambar ulang diam-diam). Dipanggil saat sesi dibuka / di-refresh dan saat kembali ke Konversian
+// dari modul lain (mis. habis mengisi link / memperbaiki nama di Product Manager). Export punya penyegaran sendiri di gerbang
+// keluarnya (ambilSnapshotKeluar, dengan toast), jadi ini cuma supaya layar tidak menampilkan data yang sudah basi.
+// Mode Swasta: link dilewati (tidak dipakai di output), deskripsi tetap dicek.
 function segarkanLinkClipboardDiam() {
-  if (S.modeSwastaOutput || !S.clipboard || !S.clipboard.length || typeof S.segarkanLinkDariMaster !== 'function') return;
+  if (!S.clipboard || !S.clipboard.length || typeof S.segarkanDariMaster !== 'function') return;
   const sesiId = S.currentSesiId || null;
-  S.segarkanLinkDariMaster(S.clipboard).then((h) => {
-    if (h.diubah.length && (S.currentSesiId || null) === sesiId && typeof S.updateClipboard === 'function') S.updateClipboard();
+  S.segarkanDariMaster(S.clipboard, { link: !S.modeSwastaOutput, nama: true }).then((h) => {
+    if ((h.diubah.length || h.namaDiubah.length) && (S.currentSesiId || null) === sesiId && typeof S.updateClipboard === 'function') S.updateClipboard();
   }).catch(() => { /* latar belakang: gagal = dicoba lagi di gerbang Export */ });
 }
 S.segarkanLinkClipboardDiam = segarkanLinkClipboardDiam;
