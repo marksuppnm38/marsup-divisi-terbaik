@@ -2,6 +2,9 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+import { brandTarget, pisahBrand, gabungUnik, ringkasBrandLain, labelBrandTombol, brandTagHtml } from './saran-brand.js';
+import { kunciBrand } from '../../../shared/brand-identitas.js';
+
 export function installDictionary(S) {
 // ══════════════════════════════════════════
 // SARAN DICTIONARY INLINE — "organizational memory" muncul pas lagi ngerjain
@@ -38,6 +41,36 @@ S.dictSuggestionCache = dictSuggestionCache;
       background: var(--surface,#fff); color: var(--text,#222); cursor:pointer; }
     .kb-dict-sugg-chip:hover { border-color: var(--accent,#2563eb); }
     .kb-dict-sugg-chip:disabled { opacity:.6; cursor:default; }
+
+    /* Penanda brand (saran Dictionary + kandidat Auto-Match). Warna = token brand yang sama dengan lampiran / CRUD Produk.
+       Brand target (default ROBUST) tampil tenang; brand lain (is-lain) tampil tebal karena itu penyimpangan dari default. */
+    .kb-brand-tag, .kb-dict-sugg-row { --lb: var(--text-muted,#888); }
+    .kb-brand-tag[data-brand="robust"], .kb-dict-sugg-row[data-brand="robust"] { --lb:#00476d; }
+    .kb-brand-tag[data-brand="adler"],  .kb-dict-sugg-row[data-brand="adler"]  { --lb:#cc0000; }
+    .kb-brand-tag[data-brand="picma"],  .kb-dict-sugg-row[data-brand="picma"]  { --lb:#1f2c5c; }
+    html[data-theme="dark"] .kb-brand-tag[data-brand="robust"], html[data-theme="dark"] .kb-dict-sugg-row[data-brand="robust"] { --lb:#5db4ee; }
+    html[data-theme="dark"] .kb-brand-tag[data-brand="adler"],  html[data-theme="dark"] .kb-dict-sugg-row[data-brand="adler"]  { --lb:#ff6259; }
+    html[data-theme="dark"] .kb-brand-tag[data-brand="picma"],  html[data-theme="dark"] .kb-dict-sugg-row[data-brand="picma"]  { --lb:#8fa3ee; }
+    .kb-brand-tag { display:inline-flex; align-items:center; margin-right:6px; padding:1px 5px; border-radius:4px;
+      font-size:9.5px; font-weight:700; letter-spacing:.05em; line-height:1.3; text-transform:uppercase; white-space:nowrap;
+      color: var(--lb); background: transparent; vertical-align:1px; }
+    .kb-brand-tag.is-lain { background: rgba(128,128,128,.16); background: color-mix(in srgb, var(--lb) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lb) 35%, transparent); }
+    .kb-am-prod .kb-brand-tag { margin:0 0 0 6px; }
+    .kb-brand-tag.is-unknown { --lb: var(--warning,#b26a00); background: #fff4e0; }
+    html[data-theme="dark"] .kb-brand-tag.is-unknown { background: rgba(255,170,60,.14); }
+
+    /* Bagian "Brand lain": terpisah, dilipat, tombolnya menyebut brand (keputusan manual, bukan saran otomatis). */
+    .kb-dict-sugg-lb { margin-top:8px; padding-top:6px; border-top:1px dashed var(--border,#ddd); }
+    .kb-dict-sugg-lb-toggle { display:flex; align-items:center; gap:6px; width:100%; padding:2px 0; border:0; background:none;
+      font:inherit; font-size:11px; color: var(--text-muted,#888); text-align:left; cursor:pointer; }
+    .kb-dict-sugg-lb-toggle:hover { color: var(--text,#222); }
+    .kb-dict-sugg-lb-toggle i { font-size:12px; transition: transform .15s ease; }
+    .kb-dict-sugg-lb-toggle[aria-expanded="true"] i { transform: rotate(90deg); }
+    .kb-dict-sugg-lb-note { font-size:11px; color: var(--text-muted,#888); margin:2px 0 4px; }
+    .kb-dict-sugg-row.lain-brand .kb-dict-sugg-use,
+    .kb-dict-sugg-row.lain-brand .kb-dict-sugg-attach { background:transparent; color: var(--lb); border:1px dashed var(--lb); }
+    .kb-dict-sugg-row.lain-brand .kb-dict-sugg-use:hover,
+    .kb-dict-sugg-row.lain-brand .kb-dict-sugg-attach:hover { background: color-mix(in srgb, var(--lb) 12%, transparent); }
   `;
   document.head.appendChild(st);
 })();
@@ -101,23 +134,41 @@ async function fetchLegacySuggestion(item) {
   }] };
 }
 
+// RPC suggest_dictionary TIDAK mengembalikan brand (dan tidak menerima brand), jadi brand tiap baris saran dibaca terpisah
+// (1 query kecil per item, di-cache per kode di search.js). Dipanggil SEBELUM hasil masuk cache supaya render pertama sudah
+// tahu brand-nya. Gagal baca = brand tetap "belum terbaca" -> baris itu masuk bagian Brand lain (fail-closed), bukan saran utama.
+async function bacaBrandSaran(hasil) {
+  if (!hasil || !hasil.groups) return;
+  const kodes = [...new Set(hasil.groups.flatMap(g => g.utama.concat(g.lain)).map(r => r.kode_produk).filter(Boolean))];
+  if (!kodes.length) return;
+  try { await S.enrichBrand(kodes.map(k => ({ kode_produk: k }))); } catch (_) { /* tetap "belum terbaca" */ }
+}
+
+// Buka/tutup bagian "Brand lain" per item, bertahan walau baris dirender ulang (pola sama dengan amAltPref di Auto-Match).
+// Tanpa pilihan eksplisit: terbuka HANYA kalau tidak ada satu pun saran brand utama (jangan menyembunyikan satu-satunya jawaban).
+const dictBrandLainPref = new Map(); // item.id -> boolean
+S.setBrandLainSaran = (itemId, buka) => { dictBrandLainPref.set(itemId, !!buka); };
+
 async function fetchDictSuggestionFor(item) {
   if (dictSuggestionCache[item.id] !== undefined) return; // udah pernah dicek (ada hasil ATAU emang null)
   dictSuggestionCache[item.id] = { loading: true };
+  let hasil = null;
   try {
     const { data, error } = await S.rpc('suggest_dictionary', { p_text: item.raw_text, p_limit: 3 });
     if (error) throw new Error(error.message || error.hint || 'suggest_dictionary gagal');
     const groups = groupSuggestionRows(data);
-    dictSuggestionCache[item.id] = groups.length ? { loading: false, groups } : null;
+    hasil = groups.length ? { loading: false, groups } : null;
   } catch (err) {
     console.warn('suggest_dictionary gagal, pakai jalur lama buat "' + item.raw_text + '":', err);
     try {
-      dictSuggestionCache[item.id] = await fetchLegacySuggestion(item);
+      hasil = await fetchLegacySuggestion(item);
     } catch (err2) {
       console.error('Gagal ambil saran Dictionary buat "' + item.raw_text + '":', err2);
-      dictSuggestionCache[item.id] = null; // jangan block UI checklist-nya
+      hasil = null; // jangan block UI checklist-nya
     }
   }
+  await bacaBrandSaran(hasil);
+  dictSuggestionCache[item.id] = hasil;
   // Item ini mungkin masih expanded pas fetch selesai — patch biar sarannya muncul.
   // Kalau user udah pindah ke item lain, patchChecklistItem no-op aman aja.
   if (S.checklistExpandedId === item.id) S.patchChecklistItem(item.id, {});
@@ -147,30 +198,53 @@ function renderDictSuggestionHtml(item, sugg) {
   const esc = S.escapeHtmlAttr;
   const inClip = kode => S.clipboard.some(c => c.kode_produk === kode);
 
-  const groupsHtml = groups.map(g => {
-    const ui = DICT_TIER_UI[g.tier] || DICT_TIER_UI.fuzzy;
-    const rows = g.utama.slice(0, 5).map(p => {
-      const uk = DICT_UKURAN_LABEL[p.ukuran];
-      const ukBadge = uk ? `<span class="kb-dict-sugg-uk ${uk[0]}" title="${p.ukuran === 'dekat' ? 'Selisih ≤ 0,5 cm dari ukuran yang diminta (pembulatan umum, mis. 14 cm vs 14,5 cm)' : p.ukuran === 'beda' ? 'Ukuran produk ini beda dari yang diminta' : ''}">${uk[1]}</span>` : '';
-      const freqTxt = p.src === 'katalog' ? 'SKU ukuran yang diminta (dari katalog)' : `${p.freq.toLocaleString('id-ID')}× dipakai`;
-      const btn = inClip(p.kode_produk)
-        ? `<button class="kb-dict-sugg-use" data-action="use-suggestion" data-id="${item.id}" data-kode="${esc(p.kode_produk)}">Pakai</button>`
-        : `<button class="kb-dict-sugg-attach" data-action="attach-suggestion" data-id="${item.id}" data-kode="${esc(p.kode_produk)}" title="Belum ada di Clipboard sesi ini — tambahin dulu">+ Tambah & Pakai</button>`;
-      return `<div class="kb-dict-sugg-row">
+  // BRAND (aturan di saran-brand.js): target = pill Cari Produk kalau dipilih, kalau tidak ROBUST. Produk brand lain TIDAK jadi
+  // saran utama; ia dikumpulkan di satu bagian "Brand lain" (dilipat) yang tombolnya menyebut brand — keputusan manual user.
+  const target = brandTarget(S.selectedBrand);
+  const brandOf = (kode) => S.brandTahu(kode); // undefined = belum terbaca -> diperlakukan sebagai brand lain (fail-closed)
+  const tag = (brand) => brandTagHtml(brand, esc, { target });
+  const views = groups.map(g => {
+    const pu = pisahBrand(g.utama, { target, brandOf });
+    const pl = pisahBrand(g.lain, { target, brandOf });
+    return { g, utama: pu.utama, lain: pl.utama, lainBrand: gabungUnik(pu.lain, pl.lain) };
+  });
+  const lainSemua = gabungUnik(...views.map(v => v.lainBrand)); // satu daftar per ITEM, bukan per grup: satu tombol, satu keputusan
+  const adaUtama = views.some(v => v.utama.length || v.lain.length);
+  const lbBuka = dictBrandLainPref.has(item.id) ? dictBrandLainPref.get(item.id) : !adaUtama;
+
+  // Satu baris saran. lainBrand=true: tombol menyebut brand ("Pakai ADLER") dan bergaya putus-putus (bukan tombol utama).
+  const rowHtml = (p, lainBrand) => {
+    const uk = DICT_UKURAN_LABEL[p.ukuran];
+    const ukBadge = uk ? `<span class="kb-dict-sugg-uk ${uk[0]}" title="${p.ukuran === 'dekat' ? 'Selisih ≤ 0,5 cm dari ukuran yang diminta (pembulatan umum, mis. 14 cm vs 14,5 cm)' : p.ukuran === 'beda' ? 'Ukuran produk ini beda dari yang diminta' : ''}">${uk[1]}</span>` : '';
+    const freqTxt = p.src === 'katalog' ? 'SKU ukuran yang diminta (dari katalog)' : `${p.freq.toLocaleString('id-ID')}× dipakai`;
+    const lb = lainBrand ? ` ${esc(labelBrandTombol(p.brand))}` : '';
+    const judulLb = lainBrand ? ` Brand ${esc(labelBrandTombol(p.brand))}: keputusan manual, harga bisa beda dari ${esc(target)}.` : '';
+    const btn = inClip(p.kode_produk)
+      ? `<button class="kb-dict-sugg-use" data-action="use-suggestion" data-id="${item.id}" data-kode="${esc(p.kode_produk)}"${lainBrand ? ` title="${judulLb.trim()}"` : ''}>Pakai${lb}</button>`
+      : `<button class="kb-dict-sugg-attach" data-action="attach-suggestion" data-id="${item.id}" data-kode="${esc(p.kode_produk)}" title="Belum ada di Clipboard sesi ini — tambahin dulu.${judulLb}">${lainBrand ? `+ Pakai${lb}` : '+ Tambah & Pakai'}</button>`;
+    const tema = p.brand ? kunciBrand(p.brand) : '';
+    return `<div class="kb-dict-sugg-row${lainBrand ? ' lain-brand' : ''}"${tema ? ` data-brand="${tema}"` : ''}>
         <div class="kb-dict-sugg-info">
           <span class="kb-dict-sugg-nama">${esc(p.nama_produk || p.kode_produk)}${ukBadge}</span>
-          <span class="kb-dict-sugg-freq">${freqTxt}</span>
+          <span class="kb-dict-sugg-freq">${tag(p.brand)}${freqTxt}</span>
         </div>
         ${btn}
       </div>`;
-    }).join('');
+  };
+
+  const groupsHtml = views.filter(v => v.utama.length || v.lain.length).map(v => {
+    const g = v.g;
+    const ui = DICT_TIER_UI[g.tier] || DICT_TIER_UI.fuzzy;
+    const rows = v.utama.slice(0, 5).map(p => rowHtml(p, false)).join('');
 
     // Istilah kuat yang punya >1 produk berbeda = ambigu (bukan bug): jangan pura-pura yakin.
-    const ambigu = (g.tier === 'exact' || g.tier === 'urutan') && g.utama.filter(p => p.src === 'riwayat').length > 1
-      ? `<div class="kb-dict-sugg-hint">Istilah ini pernah dipenuhi ${g.utama.filter(p => p.src === 'riwayat').length} produk berbeda — pilih yang sesuai.</div>` : '';
+    // Dihitung dari brand target saja: ROBUST vs ADLER untuk nama yang sama bukan ambiguitas, itu pilihan brand.
+    const nRiwayat = v.utama.filter(p => p.src === 'riwayat').length;
+    const ambigu = (g.tier === 'exact' || g.tier === 'urutan') && nRiwayat > 1
+      ? `<div class="kb-dict-sugg-hint">Istilah ini pernah dipenuhi ${nRiwayat} produk berbeda — pilih yang sesuai.</div>` : '';
     const hint = ui.hint ? `<div class="kb-dict-sugg-hint">${ui.hint}</div>` : '';
 
-    const chips = g.lain.length ? `<div class="kb-dict-sugg-chips"><span>Ukuran lain:</span>${g.lain.slice(0, 12).map(p => {
+    const chips = v.lain.length ? `<div class="kb-dict-sugg-chips"><span>Ukuran lain:</span>${v.lain.slice(0, 12).map(p => {
       const lbl = dictSizeLabel(p.nama_produk) || (p.nama_produk || p.kode_produk).slice(0, 24);
       const act = inClip(p.kode_produk) ? 'use-suggestion' : 'attach-suggestion';
       return `<button class="kb-dict-sugg-chip" type="button" data-action="${act}" data-id="${item.id}" data-kode="${esc(p.kode_produk)}" title="${esc(p.nama_produk || p.kode_produk)}">${esc(lbl)}</button>`;
@@ -181,7 +255,21 @@ function renderDictSuggestionHtml(item, sugg) {
       ${hint}${ambigu}${rows}${chips}
     </div>`;
   }).join('');
-  return `<div class="kb-dict-suggestion">${groupsHtml}</div>`;
+
+  // Tidak ada satu pun saran brand target: katakan terus terang (jangan diam-diam menampilkan brand lain seolah itu jawabannya).
+  const kosongTarget = !adaUtama && lainSemua.length
+    ? `<div class="kb-dict-sugg-hint">Tidak ada produk ${esc(target)} yang cocok untuk permintaan ini.</div>` : '';
+
+  const MAKS_LB = 8;
+  const lbHtml = lainSemua.length ? `<div class="kb-dict-sugg-lb">
+      <button type="button" class="kb-dict-sugg-lb-toggle" data-action="toggle-brand-lain" data-id="${item.id}" aria-expanded="${lbBuka}"><i class="ti ti-chevron-right" aria-hidden="true"></i>Brand lain · ${esc(ringkasBrandLain(lainSemua))}</button>
+      ${lbBuka ? `<div class="kb-dict-sugg-lb-note">Tidak dipasang otomatis — harga brand lain bisa beda dari ${esc(target)}, jadi pilih sendiri.</div>
+      ${lainSemua.slice(0, MAKS_LB).map(p => rowHtml(p, true)).join('')}
+      ${lainSemua.length > MAKS_LB ? `<div class="kb-dict-sugg-lb-note">…dan ${lainSemua.length - MAKS_LB} lainnya (cari lewat Cari Produk).</div>` : ''}` : ''}
+    </div>` : '';
+
+  if (!groupsHtml && !kosongTarget && !lbHtml) return '';
+  return `<div class="kb-dict-suggestion">${groupsHtml}${kosongTarget}${lbHtml}</div>`;
 }
 S.renderDictSuggestionHtml = renderDictSuggestionHtml; // dipakai renderChecklistItemHtml (checklist Kebutuhan RS, permintaan-rs.js)
 // <<DICT-SUGG-V2 END>>

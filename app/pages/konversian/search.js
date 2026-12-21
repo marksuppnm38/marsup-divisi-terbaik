@@ -141,6 +141,8 @@ function renderBrandPills() {
     const b = btn.dataset.brand;
     S.selectedBrand = (S.selectedBrand === b) ? null : b;
     renderBrandPills();
+    // Pill = pilihan brand yang sadar: saran Dictionary pada item yang sedang terbuka langsung mengikuti (brand target berubah).
+    if (S.checklistExpandedId && typeof S.patchChecklistItem === 'function') S.patchChecklistItem(S.checklistExpandedId, {});
     S.currentPage = 1;
     if (S.searchInput.value.trim()) runSearch({ reuse: true }); // pakai hasil RPC yang sama, brand dari cache
   });
