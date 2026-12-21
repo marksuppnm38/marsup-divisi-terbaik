@@ -60,7 +60,7 @@ import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
 import { installMobileNav } from './mobile.js';
 import { installGabungPilih } from './gabung-pilih.js';
-import { rapikanLabel, namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
+import { namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
 import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN } from './cari-permintaan.js';
 // installSph di-lazy-load (dynamic import) -- lihat loadSphLazy() di bawah.
 
@@ -4003,7 +4003,7 @@ function renderRiwayatCard(s, matches, tokens, diminta) {
   return `<div class="rcard riwayat-card" data-id="${s.id}" tabindex="0" role="article" aria-label="Sesi ${S.escapeHtmlAttr(s.nama_rs || '')} — Enter untuk buka">
     <div class="rc-head">
       <div class="rc-title">
-        <div class="rc-name">${namaSafe} <button type="button" class="rc-act riwayat-label-btn" data-id="${s.id}" data-label="${S.escapeHtmlAttr(s.label || '')}" title="Label internal, tidak tampil di SPH"><i class="ti ti-tag"></i><span>${s.label ? riwayatHl(s.label, tokens) : 'Beri label'}</span></button></div>
+        <div class="rc-name">${namaSafe}${s.label ? ' · ' + riwayatHl(s.label, tokens) : ''}</div>
         <div class="rc-sub"><span><i class="ti ti-user"></i>${picSafe}</span><span><i class="ti ti-users"></i>${salesSafe}</span></div>
       </div>
       ${roStatusHtml(s.id, s.hasil_order)}
@@ -4209,37 +4209,6 @@ async function fetchPermintaanMatches(tokens) {
   if (!res.ok) throw new Error('Gagal mencari di Permintaan RS.');
   const rows = await res.json();
   return { map: kelompokkanPermintaan(rows), capped: rows.length >= BATAS_PERMINTAAN };
-}
-
-// Edit label langsung di kartu Riwayat: Enter/blur simpan, Esc batal.
-function editLabelKartu(btn) {
-  const lama = btn.dataset.label || '';
-  const inp = document.createElement('input');
-  inp.type = 'text'; inp.maxLength = 60; inp.value = lama; inp.placeholder = 'Label internal';
-  inp.setAttribute('aria-label', 'Label internal sesi');
-  ['click', 'keydown'].forEach(ev => inp.addEventListener(ev, (e) => e.stopPropagation()));
-  let selesai = false;
-  const tutup = async (simpan) => {
-    if (selesai) return;
-    selesai = true;
-    const baru = rapikanLabel(inp.value);
-    inp.replaceWith(btn);
-    if (!simpan || baru === lama) return;
-    try {
-      const res = await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(btn.dataset.id)}`, { method: 'PATCH', body: JSON.stringify({ label: baru || null }) });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      btn.dataset.label = baru;
-      btn.querySelector('span').textContent = baru || 'Beri label';
-      if (String(S.currentSesiId) === String(btn.dataset.id)) S.inpLabel.value = baru;
-    } catch (err) { S.showToast('Label gagal disimpan: ' + err.message, 'error'); }
-  };
-  inp.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') tutup(true);
-    if (e.key === 'Escape') tutup(false);
-  });
-  inp.addEventListener('blur', () => tutup(true));
-  btn.replaceWith(inp);
-  inp.focus();
 }
 
 // Isi konversi satu sesi, dimuat lazy pas "Lihat isi konversi" diklik.
@@ -4841,9 +4810,6 @@ async function loadRiwayatList(keepPage) {
     S.riwayatList.innerHTML = data.map(sx => renderRiwayatCard(sx, itemMatches.get(String(sx.id)), tokens, mintaMatches.get(String(sx.id)))).join('');
     renderRiwayatSummary(data);
     renderRiwayatPager(S.riwayatSummaryAll ? S.riwayatSummaryAll.filter(riwayatStatusMatch).length : null, data.length);
-    S.riwayatList.querySelectorAll('.riwayat-label-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => { e.stopPropagation(); editLabelKartu(btn); });
-    });
     S.riwayatList.querySelectorAll('.riwayat-peek-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5270,7 +5236,7 @@ S.riwayatScope.addEventListener('click', (e) => {
   S.riwayatScope.querySelectorAll('.riwayat-scope-btn').forEach(x => x.classList.toggle('active', x === b));
   S.riwayatSearchInput.placeholder = S.riwayatScopeVal === 'barang' ? 'Cari kode / nama barang…'
     : S.riwayatScopeVal === 'permintaan' ? 'Cari kata di Permintaan RS…'
-    : S.riwayatScopeVal === 'transaksi' ? 'Cari nama RS, label, PIC, atau sales…' : 'Cari barang, permintaan, RS, label…';
+    : S.riwayatScopeVal === 'transaksi' ? 'Cari nama RS, keyword, PIC, atau sales…' : 'Cari barang, permintaan, RS, keyword…';
   if (S.riwayatSearchInput.value.trim()) loadRiwayatList();
 });
 S.riwayatSalesFilter.addEventListener('change', () => loadRiwayatList());

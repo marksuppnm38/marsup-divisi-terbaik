@@ -17,3 +17,9 @@ export function ringkasIsi(contoh, total) {
   const sisa = Math.max(0, (Number(total) || 0) - nama.length);
   return nama.join(', ') + (sisa ? `, +${sisa}` : '');
 }
+
+// Potongan nama file export: "-keyword", atau '' kalau kosong / tidak ada karakter yang aman.
+export function keywordNamaFile(v) {
+  const k = rapikanLabel(v).replace(/[^a-zA-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return k ? `-${k}` : '';
+}

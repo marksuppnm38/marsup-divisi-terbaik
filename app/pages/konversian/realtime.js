@@ -284,7 +284,7 @@ function seedKnownState() {
   };
 }
 const normNum = (v) => (v == null || v === '' ? null : Number(v));
-const SESI_FIELD_LABELS = { nama_rs: 'Nama RS', nama_sales: 'Nama Sales', pic_marsup: 'PIC Marsup', label: 'Label' };
+const SESI_FIELD_LABELS = { nama_rs: 'Nama RS', nama_sales: 'Nama Sales', pic_marsup: 'PIC Marsup', label: 'Keyword' };
 
 // ---- Handler: baris sesi_konversi berubah (header/pagu/status/butuh_bantuan) ----
 function handleSesiRowChange(payload) {
@@ -884,7 +884,7 @@ function updateClipHeaderCompact() {
   const parts = [];
   if (!rsRaw) parts.push(`<b class="clip-id-warn">${S.escapeHtmlAttr(rs)}</b>`);
   const label = S.inpLabel ? S.inpLabel.value.trim() : '';
-  if (label) parts.push(`Label: <b>${S.escapeHtmlAttr(label)}</b>`);
+  if (label) parts.push(`Keyword: <b>${S.escapeHtmlAttr(label)}</b>`);
   if (sales) parts.push(`Sales: <b>${S.escapeHtmlAttr(sales)}</b>`);
   if (marsup) parts.push(`PIC: <b>${S.escapeHtmlAttr(marsup)}</b>`);
   if (!sales && !marsup && rsRaw) parts.push('<span class="clip-id-empty">Sales &amp; PIC belum diisi</span>');
