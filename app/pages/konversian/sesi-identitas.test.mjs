@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LABEL_MAKS, rapikanLabel, namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
+import { LABEL_MAKS, rapikanLabel, namaSesiInternal, ringkasIsi, keywordNamaFile } from './sesi-identitas.js';
 import { queryPermintaan, kelompokkanPermintaan } from './cari-permintaan.js';
 
 test('label dirapikan dan dibatasi', () => {
@@ -28,4 +28,9 @@ test('kelompokkan per sesi, buang duplikat dan yang tanpa sesi', () => {
   ]);
   assert.equal(m.size, 1);
   assert.equal(m.get('a').length, 1);
+});
+test('keyword untuk nama file', () => {
+  assert.equal(keywordNamaFile(' ICU/tambahan '), '-ICU tambahan');
+  assert.equal(keywordNamaFile('//'), '');
+  assert.equal(keywordNamaFile(null), '');
 });

@@ -8,6 +8,7 @@ import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, p
 import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
 import { bandingkanFieldMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
+import { keywordNamaFile } from './sesi-identitas.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 import { urutkanClipboard } from './urutan-clipboard.js';
 import { grubSetChipHtml, grubSetDariCache, muatGrubSet, itemPunyaGrubSet } from '../../../shared/grub-set.js';
@@ -2391,7 +2392,7 @@ async function runExportExcel() {
     } catch { /* gagal cek revisi → export tetap jalan tanpa suffix, bukan blocking */ }
   }
 
-  const filename = `CONVERTED${S.modeSwastaOutput?'-SWASTA':''}-${namaSales.replace(/[^a-zA-Z0-9 ]/g,'').trim()}-${namaRs.replace(/[^a-zA-Z0-9 ]/g,'').trim()}-${tanggal}${revSuffix}.xlsx`;
+  const filename = `CONVERTED${S.modeSwastaOutput?'-SWASTA':''}-${namaSales.replace(/[^a-zA-Z0-9 ]/g,'').trim()}-${namaRs.replace(/[^a-zA-Z0-9 ]/g,'').trim()}${keywordNamaFile(S.inpLabel.value)}-${tanggal}${revSuffix}.xlsx`;
 
   S.exportModal.classList.add('show');
   setProgress(0, 1, 'Menyiapkan data…');

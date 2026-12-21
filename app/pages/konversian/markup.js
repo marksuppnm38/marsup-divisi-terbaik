@@ -509,7 +509,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
               <input id="inp-rs" type="text" placeholder="contoh: RSUD Dr. Soetomo"/>
             </div>
             <div class="form-group">
-              <label>Label internal (tidak tampil di SPH) <span class="editing-badge" id="editing-badge-label"></span></label>
+              <label>Keyword (masuk nama file konversian) <span class="editing-badge" id="editing-badge-label"></span></label>
               <input id="inp-label" type="text" maxlength="60" placeholder="contoh: ICU tambahan"/>
             </div>
             <div class="form-group">
