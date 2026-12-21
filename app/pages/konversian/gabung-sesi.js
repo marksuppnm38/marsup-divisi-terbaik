@@ -234,13 +234,14 @@ export function buatGabungSesi(S) {
         ringkas();
       };
       return el('label', { className: 'gs-opsi' }, cek, el('span', {},
-        el('strong', { textContent: namaSesi(r) }),
+        // label hanya untuk memilih; s.nama (jadi judul kelompok di SPH) tetap tanpa label
+        el('strong', { textContent: r.label ? `${namaSesi(r)} (${r.label})` : namaSesi(r) }),
         el('small', { textContent: `${r[S.SESI_ITEM_TABLE][0].count} produk, ${r.status}, diubah ${new Date(r.updated_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })}` })));
     }
 
     async function ambilDaftar(q) {
-      const res = await S.sesiFetch(`${S.SESI_TABLE}?select=id,nama_rs,nama_sales,status,updated_at,${S.SESI_ITEM_TABLE}(count)`
-        + (q ? `&nama_rs=ilike.${encodeURIComponent('*' + q + '*')}` : '') + '&order=updated_at.desc&limit=30');
+      const res = await S.sesiFetch(`${S.SESI_TABLE}?select=id,nama_rs,label,nama_sales,status,updated_at,${S.SESI_ITEM_TABLE}(count)`
+        + (q ? `&or=${encodeURIComponent(`(nama_rs.ilike.*${q}*,label.ilike.*${q}*)`)}` : '') + '&order=updated_at.desc&limit=30');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
     }

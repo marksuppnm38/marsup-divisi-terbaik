@@ -1,3 +1,4 @@
+import { namaSesiInternal } from './sesi-identitas.js';
 // Tab "Project" di Konversian — BARU 2026-10-12.
 //
 // MASALAH: satu instansi (mis. RSUD PANDEGA PANGANDARAN) bisa punya beberapa
@@ -393,7 +394,7 @@ export function installProject(S) {
     const ide = encodeURIComponent(id);
     const [prj, sesi, trx, klik] = await Promise.all([
       api(`${PRJ}?id=eq.${ide}&select=*`),
-      api(`${S.SESI_TABLE}?project_id=eq.${ide}&select=id,nama_rs,pic_marsup,nama_sales,status,hasil_order,updated_at,klik_ekat_items,klik_ekat_qty&order=updated_at.asc`),
+      api(`${S.SESI_TABLE}?project_id=eq.${ide}&select=id,nama_rs,label,pic_marsup,nama_sales,status,hasil_order,updated_at,klik_ekat_items,klik_ekat_qty&order=updated_at.asc`),
       api(`${TRX}?project_id=eq.${ide}&select=*&order=created_at.asc`),
       api(`${KLIK}?project_id=eq.${ide}&select=*&order=created_at.asc`)
     ]);
@@ -548,7 +549,7 @@ export function installProject(S) {
       return `<div class="prj-sesi">
         <span class="prj-chip prj-c${i % 6}">K${i + 1}</span>
         <div class="prj-sesi-main">
-          <div class="prj-sesi-name">${esc(s.nama_rs || '(Nama RS belum diisi)')}</div>
+          <div class="prj-sesi-name">${esc(namaSesiInternal(s))}</div>
           <div class="prj-sesi-sub">${esc(s.nama_sales || '-')} · ${esc(s.status === 'berjalan' ? 'Berjalan' : 'Selesai')} · ${esc(HASIL[s.hasil_order || ''] || s.hasil_order)} · ${esc(S.sesiTimeAgo(s.updated_at))}</div>
         </div>
         <div class="prj-sesi-cov" title="Item konversi ini yang tercatat di-klik, dan nilai yang terealisasi dari nilai itemnya">
@@ -993,7 +994,7 @@ export function installProject(S) {
       }
       let f = '';
       if (toks.length) {
-        const hdr = '(' + toks.map(t => `or(nama_rs.ilike.*${t}*,nama_sales.ilike.*${t}*,pic_marsup.ilike.*${t}*)`).join(',') + ')';
+        const hdr = '(' + toks.map(t => `or(nama_rs.ilike.*${t}*,label.ilike.*${t}*,nama_sales.ilike.*${t}*,pic_marsup.ilike.*${t}*)`).join(',') + ')';
         if (scope === 'header') f = '&and=' + encodeURIComponent(hdr);
         else if (scope === 'barang') {
           if (!st.pickIds.length) { st.pickRows = []; st.pickMore = false; renderPickRows(); return; }
@@ -1003,7 +1004,7 @@ export function installProject(S) {
         }
       }
       const [rows, prjs] = await Promise.all([
-        api(`${S.SESI_TABLE}?status=in.(selesai,berjalan)${f}&select=id,nama_rs,pic_marsup,nama_sales,status,hasil_order,updated_at,project_id&order=updated_at.desc&limit=${PICK_PAGE + 1}&offset=${(st.pickRows || []).length}`),
+        api(`${S.SESI_TABLE}?status=in.(selesai,berjalan)${f}&select=id,nama_rs,label,pic_marsup,nama_sales,status,hasil_order,updated_at,project_id&order=updated_at.desc&limit=${PICK_PAGE + 1}&offset=${(st.pickRows || []).length}`),
         st.prjNames ? Promise.resolve(null) : api(`${PRJ}?select=id,nama&limit=500`).catch(() => [])
       ]);
       if (my !== st.pickSeq) return;
@@ -1031,7 +1032,7 @@ export function installProject(S) {
       const ms = st.pickMatches.get(String(r.id)) || [];
       const strip = ms.length ? `<div class="prj-matches">${ms.slice(0, 3).map(m => `<div class="prj-match"><span class="prj-match-kode">${hl(m.kode)}</span><span class="prj-match-nama">${hl(m.nama)}</span>${m.qty != null ? `<span class="prj-hint">×${esc(m.qty)}</span>` : ''}</div>`).join('')}${ms.length > 3 ? `<div class="prj-hint">+${ms.length - 3} barang lain cocok</div>` : ''}</div>` : '';
       return `<div class="prj-pick-row">
-        <div class="prj-sesi-main"><div class="prj-sesi-name">${esc(r.nama_rs || '(Nama RS belum diisi)')}</div>
+        <div class="prj-sesi-main"><div class="prj-sesi-name">${esc(namaSesiInternal(r))}</div>
         <div class="prj-sesi-sub">${esc(r.nama_sales || '-')}${r.pic_marsup ? ' · PIC ' + esc(r.pic_marsup) : ''} · ${esc(r.status === 'berjalan' ? 'Berjalan' : 'Selesai')} · ${esc(S.sesiTimeAgo(r.updated_at))}${other ? ` · <span class="prj-moved">sekarang di "${esc(from)}"</span>` : ''}</div>${strip}</div>
         <button class="rc-act" type="button" data-act="pick-add" data-id="${esc(r.id)}" ${other ? `data-from="${esc(from)}"` : ''}><i class="ti ${other ? 'ti-arrows-exchange' : 'ti-plus'}"></i><span>${other ? 'Pindahkan ke sini' : 'Tambah'}</span></button>
       </div>`;

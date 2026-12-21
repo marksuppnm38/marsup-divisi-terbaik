@@ -274,6 +274,7 @@ function seedKnownState() {
   (S.clipboard || []).forEach(c => { if (c._sesiItemId != null) qtyKnown.set(c._sesiItemId, Number(c.qty)); });
   sesiKnown = {
     nama_rs: S.inpRs ? S.inpRs.value : '',
+    label: S.inpLabel ? S.inpLabel.value : '',
     nama_sales: S.inpSales ? S.inpSales.value : '',
     pic_marsup: S.inpMarsup ? S.inpMarsup.value : '',
     pagu: S.checklistPagu != null ? S.checklistPagu : null,
@@ -283,7 +284,7 @@ function seedKnownState() {
   };
 }
 const normNum = (v) => (v == null || v === '' ? null : Number(v));
-const SESI_FIELD_LABELS = { nama_rs: 'Nama RS', nama_sales: 'Nama Sales', pic_marsup: 'PIC Marsup' };
+const SESI_FIELD_LABELS = { nama_rs: 'Nama RS', nama_sales: 'Nama Sales', pic_marsup: 'PIC Marsup', label: 'Label' };
 
 // ---- Handler: baris sesi_konversi berubah (header/pagu/status/butuh_bantuan) ----
 function handleSesiRowChange(payload) {
@@ -302,7 +303,7 @@ function applySesiRow(row, opts) {
   let headerTouched = false;
 
   Object.keys(SESI_FIELD_LABELS).forEach(field => {
-    const el = field === 'nama_rs' ? S.inpRs : field === 'nama_sales' ? S.inpSales : S.inpMarsup;
+    const el = field === 'nama_rs' ? S.inpRs : field === 'nama_sales' ? S.inpSales : field === 'label' ? S.inpLabel : S.inpMarsup;
     // Baris sesi tanpa PIC: kolom tetap atas nama akun login, jangan dikosongkan (lihat applyPicLogin di index.js).
     const newVal = row[field] || (field === 'pic_marsup' ? (S.picLogin || '') : '');
     // Jangan timpa field yang LAGI DIFOKUS user lokal (lagi diketik).
@@ -882,6 +883,8 @@ function updateClipHeaderCompact() {
   // nampilin yang gak ada di chip: Sales & PIC. Kalau nama RS belum diisi, tetap diingatkan di sini.
   const parts = [];
   if (!rsRaw) parts.push(`<b class="clip-id-warn">${S.escapeHtmlAttr(rs)}</b>`);
+  const label = S.inpLabel ? S.inpLabel.value.trim() : '';
+  if (label) parts.push(`Label: <b>${S.escapeHtmlAttr(label)}</b>`);
   if (sales) parts.push(`Sales: <b>${S.escapeHtmlAttr(sales)}</b>`);
   if (marsup) parts.push(`PIC: <b>${S.escapeHtmlAttr(marsup)}</b>`);
   if (!sales && !marsup && rsRaw) parts.push('<span class="clip-id-empty">Sales &amp; PIC belum diisi</span>');
@@ -930,7 +933,7 @@ S.clipHeaderToggle.addEventListener('click', () => {
 // Section tetap ciutan/terbuka selama masih di tab yang sama (sessionStorage),
 // jadi gak perlu diulang tiap kali klik antar produk.
 setClipHeaderCollapsed(sessionStorage.getItem(CLIP_HEADER_COLLAPSE_KEY) === '1', false);
-[S.inpRs, S.inpSales, S.inpMarsup].forEach(inp => {
+[S.inpRs, S.inpSales, S.inpMarsup, S.inpLabel].forEach(inp => {
   inp.addEventListener('input', updateClipHeaderCompact);
 });
 const recordModal = document.getElementById('record-modal');

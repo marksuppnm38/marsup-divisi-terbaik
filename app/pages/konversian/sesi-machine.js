@@ -118,6 +118,7 @@ export function installSesiMachine(S) {
       if (S.produkLookup) S.produkLookup.clear(); // snapshot harga/stok produk sesi lama jangan kebawa ke sesi berikutnya
       S.inpRs.value = o.rs || '';
       S.inpSales.value = o.sales || '';
+      if (S.inpLabel) S.inpLabel.value = '';
       if (o.marsup) S.inpMarsup.value = o.marsup;
       else if (S.picLogin) S.inpMarsup.value = S.picLogin; // PIC = akun login (dikunci); jangan bawa PIC sesi lama/milik rekan ke sesi berikutnya
       S.updateClipboard();

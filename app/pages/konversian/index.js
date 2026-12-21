@@ -59,6 +59,8 @@ import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
 import { installMobileNav } from './mobile.js';
+import { rapikanLabel, namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
+import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN } from './cari-permintaan.js';
 // installSph di-lazy-load (dynamic import) -- lihat loadSphLazy() di bawah.
 
 // Independent vendor libs — gak saling bergantung satu sama lain, aman
@@ -2979,6 +2981,8 @@ const btnClearAll = document.getElementById('btn-clear-all');
 S.btnClearAll = btnClearAll;
 const inpRs = document.getElementById('inp-rs');
 S.inpRs = inpRs;
+const inpLabel = document.getElementById('inp-label');
+S.inpLabel = inpLabel;
 const inpSales = document.getElementById('inp-sales');
 S.inpSales = inpSales;
 const inpMarsup = document.getElementById('inp-marsup');
@@ -3765,9 +3769,11 @@ function renderSesiCard(s) {
   const namaSafe = S.escapeHtmlAttr(s.nama_rs || '(Nama RS belum diisi)');
   const picSafe = S.escapeHtmlAttr(s.pic_marsup || '-');
   const salesSafe = S.escapeHtmlAttr(s.nama_sales || '-');
+  const internalSafe = S.escapeHtmlAttr(namaSesiInternal(s));
+  const isi = ringkasIsi(s.contoh, itemCount);
   const bantuanBadge = s.butuh_bantuan
     ? `<span class="tipe-badge" style="background:var(--danger-bg);color:var(--danger)">🙋 Butuh bantuan</span>
-       <button class="sesi-wa-btn" data-id="${s.id}" data-nama="${namaSafe}" title="Kirim link sesi ini ke WhatsApp" type="button" style="position:absolute;top:8px;right:38px;width:24px;height:24px;border:1px solid var(--success-border);border-radius:6px;background:var(--success-bg);color:var(--success);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-brand-whatsapp"></i></button>`
+       <button class="sesi-wa-btn" data-id="${s.id}" data-nama="${internalSafe}" title="Kirim link sesi ini ke WhatsApp" type="button" style="position:absolute;top:8px;right:38px;width:24px;height:24px;border:1px solid var(--success-border);border-radius:6px;background:var(--success-bg);color:var(--success);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-brand-whatsapp"></i></button>`
     : '';
   // Ringkasan Permintaan RS (kalau ada) — biar temen yang lagi liat daftar
   // "Konversi Berjalan" langsung tau ada permintaan apa gak di sesi ini,
@@ -3786,16 +3792,16 @@ function renderSesiCard(s) {
       <div class="riwayat-peek sesi-peek" data-id="${s.id}" data-loaded="0" data-stamp="${peekStamp}" style="display:${peekOpen ? 'block' : 'none'}"></div>`
     : '';
   return `<div class="rcard sesi-card" data-id="${s.id}" tabindex="0" role="article" aria-label="Sesi ${namaSafe} — Enter untuk buka" style="position:relative">
-    <button class="sesi-delete-btn" data-id="${s.id}" data-nama="${namaSafe}" title="Hapus sesi ini" type="button"><i class="ti ti-trash"></i></button>
+    <button class="sesi-delete-btn" data-id="${s.id}" data-nama="${internalSafe}" title="Hapus sesi ini" type="button"><i class="ti ti-trash"></i></button>
     <div class="rcard-top" style="padding-right:66px">
-      <div class="rcard-name">${namaSafe}</div>
+      <div class="rcard-name">${internalSafe}</div>
       ${bantuanBadge}
       ${isSesiStale(s) ? `<span class="tipe-badge" style="background:var(--warning-bg,#fff7e6);color:var(--warning,#b45309)" title="Tidak ada aktivitas ${sesiIdleDays(s)} hari">${itemCount > 0 ? '⏳ Mandek — auto-tutup' : '⏳ Mandek (kosong)'}</span>` : ''}
     </div>
     <div class="rcard-meta">
       <span class="mi"><i class="ti ti-user"></i><span>PIC: ${picSafe}</span></span>
       <span class="mi"><i class="ti ti-users"></i><span>Sales: ${salesSafe}</span></span>
-      <span class="mi"><i class="ti ti-package"></i><span>${itemCount} produk</span></span>
+      <span class="mi"><i class="ti ti-package"></i><span>${itemCount} produk${isi ? ': ' + S.escapeHtmlAttr(isi) : ''}</span></span>
       ${permintaanChip}
       <span class="mi"><i class="ti ti-clock"></i><span>${sesiTimeAgo(s.updated_at)}</span></span>
     </div>
@@ -3945,7 +3951,7 @@ function roStatusHtml(id, value) {
     </div>`;
 }
 
-function renderRiwayatCard(s, matches, tokens) {
+function renderRiwayatCard(s, matches, tokens, diminta) {
   const itemCount = (s.sesi_konversi_item && s.sesi_konversi_item[0] && s.sesi_konversi_item[0].count) || 0;
   // SECURITY FIX 2026-08-14: escape free-text sebelum masuk innerHTML (stored XSS).
   const namaSafe = S.escapeHtmlAttr(s.nama_rs || '(Nama RS belum diisi)');
@@ -3967,7 +3973,7 @@ function renderRiwayatCard(s, matches, tokens) {
   const sumberGabung = peta.asSumber.get(String(s.id)) || null;   // sesi ini sudah dilebur ke SPH sesi lain
   const utamaGabung = peta.asUtama.get(String(s.id)) || null;     // sesi ini pemilik SPH hasil gabungan
   const stats = [
-    `<span class="rc-stat"><i class="ti ti-package"></i>${itemCount} produk</span>`,
+    `<span class="rc-stat"><i class="ti ti-package"></i>${itemCount} produk${ringkasIsi(s.contoh, itemCount) ? ': ' + S.escapeHtmlAttr(ringkasIsi(s.contoh, itemCount)) : ''}</span>`,
     perluRecord ? `<span class="rc-stat" style="background:var(--warning-bg,#fff7e6);color:var(--warning,#b45309);border-radius:6px;padding:1px 6px" title="Ditutup otomatis karena mandek, belum pernah di-Record"><i class="ti ti-alert-triangle"></i>Belum di-Record</span>` : '',
     latest ? `<span class="rc-stat"><i class="ti ti-file-text"></i>${latest.revisi > 0 ? 'REV' + latest.revisi : 'Ada record'}</span>` : '',
     (latest && String(latest.sumber || '').startsWith('auto')) ? `<span class="rc-stat" title="Record dibuat otomatis (Export / SPH / sesi mandek)"><i class="ti ti-wand"></i>Record otomatis</span>` : '',
@@ -3987,19 +3993,20 @@ function renderRiwayatCard(s, matches, tokens) {
     records.length > 1 ? `<button type="button" class="rc-act konversi-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-versions"></i><span>${records.length} versi</span></button>` : '',
     sphCount > 0 ? `<button type="button" class="rc-act sph-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-file-invoice"></i><span>${sphCount} SPH${utamaGabung ? ` · gabungan ${utamaGabung.n + 1} sesi` : ''}</span></button>` : '',
     (latest && latest.link && S.isSafeHttpUrl(latest.link)) ? `<a class="rc-act record-link-chip" href="${S.escapeHtmlAttr(latest.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i><span>Buka file</span></a>` : '',
-    `<button type="button" class="rc-act riwayat-del-btn" data-id="${s.id}" data-nama="${namaSafe}" title="Hapus riwayat ini (beserta Record/SPH-nya)" style="color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg)"><i class="ti ti-trash"></i><span>Hapus</span></button>`
+    `<button type="button" class="rc-act riwayat-del-btn" data-id="${s.id}" data-nama="${S.escapeHtmlAttr(namaSesiInternal(s))}" title="Hapus riwayat ini (beserta Record/SPH-nya)" style="color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg)"><i class="ti ti-trash"></i><span>Hapus</span></button>`
   ].join('');
 
   return `<div class="rcard riwayat-card" data-id="${s.id}" tabindex="0" role="article" aria-label="Sesi ${S.escapeHtmlAttr(s.nama_rs || '')} — Enter untuk buka">
     <div class="rc-head">
       <div class="rc-title">
-        <div class="rc-name">${namaSafe}</div>
+        <div class="rc-name">${namaSafe} <button type="button" class="rc-act riwayat-label-btn" data-id="${s.id}" data-label="${S.escapeHtmlAttr(s.label || '')}" title="Label internal, tidak tampil di SPH"><i class="ti ti-tag"></i><span>${s.label ? riwayatHl(s.label, tokens) : 'Beri label'}</span></button></div>
         <div class="rc-sub"><span><i class="ti ti-user"></i>${picSafe}</span><span><i class="ti ti-users"></i>${salesSafe}</span></div>
       </div>
       ${roStatusHtml(s.id, s.hasil_order)}
     </div>
     <div class="rc-stats">${stats}</div>
     ${renderRiwayatMatchStrip(matches, tokens, klikSet)}
+    ${renderPermintaanStrip(diminta, tokens)}
     <div class="rc-actions">${actions}</div>
     <div class="riwayat-peek${isEkat ? ' ek-on' : ''}" data-id="${s.id}" data-loaded="0" style="display:none"></div>
   </div>`;
@@ -4179,6 +4186,56 @@ function renderRiwayatMatchStrip(matches, tokens, klikSet) {
     </div>`).join('');
   const more = matches.length > 3 ? `<div class="riwayat-match-more">+${matches.length - 3} barang lain cocok</div>` : '';
   return `<div class="riwayat-match-strip">${rows}${more}</div>`;
+}
+
+function renderPermintaanStrip(rows, tokens) {
+  if (!rows || !rows.length) return '';
+  const html = rows.slice(0, 3).map(m => `<div class="riwayat-match">
+      <span class="rm-kode">Diminta</span>
+      <span class="rm-nama" title="${S.escapeHtmlAttr(m.teks || '')}">${riwayatHl(m.teks, tokens)}</span>
+      <span class="rm-meta">${m.qty != null ? '×' + S.escapeHtmlAttr(m.qty) : ''}</span>
+    </div>`).join('');
+  const more = rows.length > 3 ? `<div class="riwayat-match-more">+${rows.length - 3} permintaan lain cocok</div>` : '';
+  return `<div class="riwayat-match-strip">${html}${more}</div>`;
+}
+
+async function fetchPermintaanMatches(tokens) {
+  if (!tokens.length) return { map: new Map(), capped: false };
+  const res = await S.sesiFetch(queryPermintaan(tokens));
+  if (!res.ok) throw new Error('Gagal mencari di Permintaan RS.');
+  const rows = await res.json();
+  return { map: kelompokkanPermintaan(rows), capped: rows.length >= BATAS_PERMINTAAN };
+}
+
+// Edit label langsung di kartu Riwayat: Enter/blur simpan, Esc batal.
+function editLabelKartu(btn) {
+  const lama = btn.dataset.label || '';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.maxLength = 60; inp.value = lama; inp.placeholder = 'Label internal';
+  inp.setAttribute('aria-label', 'Label internal sesi');
+  ['click', 'keydown'].forEach(ev => inp.addEventListener(ev, (e) => e.stopPropagation()));
+  let selesai = false;
+  const tutup = async (simpan) => {
+    if (selesai) return;
+    selesai = true;
+    const baru = rapikanLabel(inp.value);
+    inp.replaceWith(btn);
+    if (!simpan || baru === lama) return;
+    try {
+      const res = await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(btn.dataset.id)}`, { method: 'PATCH', body: JSON.stringify({ label: baru || null }) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      btn.dataset.label = baru;
+      btn.querySelector('span').textContent = baru || 'Beri label';
+      if (String(S.currentSesiId) === String(btn.dataset.id)) S.inpLabel.value = baru;
+    } catch (err) { S.showToast('Label gagal disimpan: ' + err.message, 'error'); }
+  };
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') tutup(true);
+    if (e.key === 'Escape') tutup(false);
+  });
+  inp.addEventListener('blur', () => tutup(true));
+  btn.replaceWith(inp);
+  inp.focus();
 }
 
 // Isi konversi satu sesi, dimuat lazy pas "Lihat isi konversi" diklik.
@@ -4679,19 +4736,33 @@ async function loadRiwayatList(keepPage) {
     const tokens = riwayatTokens(term);
     let searchFilter = '';
     let itemMatches = new Map(), itemCapped = false;
+    let mintaMatches = new Map(), mintaCapped = false;
     if (term) {
       const orParts = [];
-      if (scope !== 'barang') {
+      if (scope === 'semua' || scope === 'transaksi') {
         const esc = term.replace(/[,()]/g, ' ').trim();
         const e = encodeURIComponent(esc);
-        orParts.push(`nama_rs.ilike.*${e}*`, `pic_marsup.ilike.*${e}*`, `nama_sales.ilike.*${e}*`);
+        orParts.push(`nama_rs.ilike.*${e}*`, `pic_marsup.ilike.*${e}*`, `nama_sales.ilike.*${e}*`, `label.ilike.*${e}*`);
       }
-      if (scope !== 'transaksi') {
+      const ids = new Set();
+      if (scope === 'semua' || scope === 'permintaan') {
+        try {
+          const r = await fetchPermintaanMatches(tokens);
+          mintaMatches = r.map; mintaCapped = r.capped;
+          mintaMatches.forEach((_, k) => ids.add(k));
+        } catch (e) {
+          if (scope === 'permintaan') throw e;
+          console.warn(e); // scope Semua: sumber lain tetap jalan
+        }
+      }
+      if (scope === 'semua' || scope === 'barang') {
         const r = await fetchRiwayatItemMatches(tokens);
         itemMatches = r.map; itemCapped = r.capped;
-        const ids = [...itemMatches.keys()].filter(k => /^[\w-]+$/.test(k)).slice(0, 150);
-        if (ids.length) orParts.push(`id.in.(${ids.join(',')})`);
+        itemMatches.forEach((_, k) => ids.add(k));
       }
+      const idAman = [...ids].filter(k => /^[\w-]+$/.test(k));
+      if (idAman.length > 150) mintaCapped = true;
+      if (idAman.length) orParts.push(`id.in.(${idAman.slice(0, 150).join(',')})`);
       // Scope "barang" tanpa hasil → paksa kosong (jangan jatuh ke semua sesi).
       searchFilter = orParts.length ? `&or=(${orParts.join(',')})` : '&id=eq.-1';
     }
@@ -4713,7 +4784,7 @@ async function loadRiwayatList(keepPage) {
     const anyFilterActive = !!(term || salesVal || range || sf);
     // Kolom konversi_record.sumber (migration-auto-record.sql) belum tentu sudah ada: kalau belum, muat ulang tanpa itu
     // supaya Riwayat TIDAK ikut rusak gara-gara fitur Record otomatis.
-    const riwayatQ = (recCols) => `${S.SESI_TABLE}?status=eq.selesai${searchFilter}${salesFilter}${dateFilter}${statusFilter}&select=*,${S.SESI_ITEM_TABLE}(count),konversi_record(${recCols}),sph_records(count)&order=updated_at.desc&limit=${RIWAYAT_PAGE_SIZE}&offset=${S.riwayatPage * RIWAYAT_PAGE_SIZE}`;
+    const riwayatQ = (recCols) => `${S.SESI_TABLE}?status=eq.selesai${searchFilter}${salesFilter}${dateFilter}${statusFilter}&select=*,${S.SESI_ITEM_TABLE}(count),contoh:${S.SESI_ITEM_TABLE}(nama_produk),konversi_record(${recCols}),sph_records(count)&contoh.limit=3&order=updated_at.desc&limit=${RIWAYAT_PAGE_SIZE}&offset=${S.riwayatPage * RIWAYAT_PAGE_SIZE}`;
     let res = await S.sesiFetch(riwayatQ('id,grand_total,kategori,revisi,link,synced_to_sheet,sumber,tanggal'));
     if (!res.ok) {
       const probe = await res.clone().json().catch(() => ({}));
@@ -4751,16 +4822,24 @@ async function loadRiwayatList(keepPage) {
     }
     S.riwayatDataCache = data;
     S.riwayatBarangNote = '';
+    if (mintaMatches.size) {
+      const semua = new Set((S.riwayatSummaryAll || data).map(sx => String(sx.id)));
+      const n = [...mintaMatches.keys()].filter(k => semua.has(k)).length;
+      S.riwayatBarangNote = `<div class="rsum-note"><i class="ti ti-clipboard-text"></i>Kata itu diminta RS di <b>${n}</b> sesi${mintaCapped ? ' · mungkin belum lengkap, persempit kata kunci' : ''}</div>`;
+    }
     if (itemMatches.size) {
       const allIds = new Set((S.riwayatSummaryAll || data).map(sx => String(sx.id)));
       const shown = [...itemMatches.keys()].filter(k => allIds.has(String(k)));
       const totalQty = shown.reduce((a, k) => a + itemMatches.get(String(k)).reduce((b, m) => b + (Number(m.qty) || 0), 0), 0);
-      S.riwayatBarangNote = `<div class="rsum-note"><i class="ti ti-package"></i>Barang cocok muncul di <b>${shown.length}</b> sesi · total qty <b>${totalQty}</b>${itemCapped ? ' <span title="Hasil pencarian barang dibatasi 800 baris per sumber">· mungkin belum lengkap, persempit kata kunci</span>' : ''}</div>`;
+      S.riwayatBarangNote += `<div class="rsum-note"><i class="ti ti-package"></i>Barang cocok muncul di <b>${shown.length}</b> sesi · total qty <b>${totalQty}</b>${itemCapped ? ' <span title="Hasil pencarian barang dibatasi 800 baris per sumber">· mungkin belum lengkap, persempit kata kunci</span>' : ''}</div>`;
     }
     await muatPetaGabungan();
-    S.riwayatList.innerHTML = data.map(sx => renderRiwayatCard(sx, itemMatches.get(String(sx.id)), tokens)).join('');
+    S.riwayatList.innerHTML = data.map(sx => renderRiwayatCard(sx, itemMatches.get(String(sx.id)), tokens, mintaMatches.get(String(sx.id)))).join('');
     renderRiwayatSummary(data);
     renderRiwayatPager(S.riwayatSummaryAll ? S.riwayatSummaryAll.filter(riwayatStatusMatch).length : null, data.length);
+    S.riwayatList.querySelectorAll('.riwayat-label-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => { e.stopPropagation(); editLabelKartu(btn); });
+    });
     S.riwayatList.querySelectorAll('.riwayat-peek-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5186,7 +5265,8 @@ S.riwayatScope.addEventListener('click', (e) => {
   S.riwayatScopeVal = b.dataset.scope;
   S.riwayatScope.querySelectorAll('.riwayat-scope-btn').forEach(x => x.classList.toggle('active', x === b));
   S.riwayatSearchInput.placeholder = S.riwayatScopeVal === 'barang' ? 'Cari kode / nama barang…'
-    : S.riwayatScopeVal === 'transaksi' ? 'Cari nama RS, PIC, atau sales…' : 'Cari barang, RS, PIC, atau sales…';
+    : S.riwayatScopeVal === 'permintaan' ? 'Cari kata di Permintaan RS…'
+    : S.riwayatScopeVal === 'transaksi' ? 'Cari nama RS, label, PIC, atau sales…' : 'Cari barang, permintaan, RS, label…';
   if (S.riwayatSearchInput.value.trim()) loadRiwayatList();
 });
 S.riwayatSalesFilter.addEventListener('change', () => loadRiwayatList());
@@ -5222,7 +5302,7 @@ async function loadSesiList() {
   S.sesiListEmpty.style.display = 'none';
   S.sesiList.innerHTML = '';
   try {
-    const res = await S.sesiFetch(`${S.SESI_TABLE}?status=eq.berjalan&select=*,${S.SESI_ITEM_TABLE}(count)&order=updated_at.desc`);
+    const res = await S.sesiFetch(`${S.SESI_TABLE}?status=eq.berjalan&select=*,${S.SESI_ITEM_TABLE}(count),contoh:${S.SESI_ITEM_TABLE}(nama_produk)&contoh.limit=3&order=updated_at.desc`);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.message || errData.hint || 'Tabel sesi_konversi belum tersedia di Supabase — jalankan dulu SQL setup-nya.');
@@ -5458,6 +5538,7 @@ async function openSesi(id, opts) {
     S.sesi.attach(sesi); // fase active/closed ngikut sesi.status
     S.currentButuhBantuan = !!sesi.butuh_bantuan;
     inpRs.value = sesi.nama_rs || '';
+    inpLabel.value = sesi.label || '';
     inpSales.value = sesi.nama_sales || '';
     inpMarsup.value = sesi.pic_marsup || S.picLogin || inpMarsup.value; // sesi tanpa PIC → akun login; sesi yang sudah punya PIC tetap PIC-nya
     S.checklistPagu = (sesi.pagu != null) ? sesi.pagu : null;
