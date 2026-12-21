@@ -65,7 +65,9 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
     const li = el('li', { className: `se-baris${r.sembunyi ? ' se-sembunyi' : ''}` },
       pegang,
       input({ type: 'checkbox', checked: !r.sembunyi, title: 'Cetak baris ini', onchange: (e) => { atur(r.key, { sembunyi: !e.target.checked }); li.classList.toggle('se-sembunyi', !e.target.checked); angkaUlang(); } }, `Cetak ${r.kode}`),
-      el('div', { className: 'se-nama' }, el('small', { textContent: r.kode }),
+      el('div', { className: 'se-nama' }, el('small', { title: model.asal[r.sid] ? `Sumber: ${model.asal[r.sid]}` : '' }, r.kode,
+        // Baris yang sudah dipindah ke kelompok lain tetap menyebut sumber asalnya.
+        String(r.sid) !== String(k.id) && model.asal[r.sid] ? el('span', { className: 'se-dari', textContent: `dari ${model.asal[r.sid]}` }) : null),
         input({ type: 'text', value: r.nama, onchange: (e) => atur(r.key, { nama: e.target.value }) }, `Deskripsi ${r.kode}`)),
       input({ type: 'number', min: 1, value: r.qty, className: 'se-qty', title: `Qty asal ${r.asli.qty}`, oninput: ubahAngka('qty') }, `Qty ${r.kode}`),
       input({ type: 'number', min: 0, value: r.harga, className: 'se-harga', title: `Harga asal ${rupiah(r.asli.harga)}`, oninput: ubahAngka('harga') }, `Harga satuan ${r.kode}`),
@@ -91,16 +93,20 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
   }
 
   function kelompok(k, i) {
-    const judul = input({ type: 'text', value: k.judul, placeholder: `${k.judulAwal} (isi nama ruang atau kebutuhan)`, maxLength: 60, className: 'se-judul',
+    const judul = input({ type: 'text', value: k.judul, placeholder: k.judulAwal, title: 'Kosongkan untuk memakai nama sumber (tercetak di SPH)', maxLength: 60, className: 'se-judul',
       onchange: (e) => { bekukan(); draf.kelompok[i].judul = e.target.value.trim(); kotor = true; render(); } }, 'Judul kelompok');
     judul.setAttribute('list', 'se-ruang');
     const sub = el('strong', { textContent: rupiah(k.subtotal) });
     sub.dataset.sub = k.id;
+    // Kepala kelompok menempel di atas saat daftar di-scroll, jadi selalu jelas baris yang sedang dilihat milik ruang mana.
+    const ket = k.sumber ? `Sumber: ${k.sumber} · ${k.rows.length} produk` : (k.rows.length ? `Kelompok buatan sendiri · ${k.rows.length} produk` : '');
     const sec = el('section', { className: 'se-kel' },
-      el('header', {}, judul, sub,
-        tombol('↑', 'Naikkan kelompok', () => geser(i, -1), i === 0),
-        tombol('↓', 'Turunkan kelompok', () => geser(i, 1), i === model.kelompok.length - 1),
-        k.rows.length ? null : tombol('✕', 'Hapus kelompok kosong', () => { bekukan(); draf.kelompok.splice(i, 1); kotor = true; render(); })),
+      el('div', { className: 'se-kel-kepala' },
+        el('header', {}, judul, sub,
+          tombol('↑', 'Naikkan kelompok', () => geser(i, -1), i === 0),
+          tombol('↓', 'Turunkan kelompok', () => geser(i, 1), i === model.kelompok.length - 1),
+          k.rows.length ? null : tombol('✕', 'Hapus kelompok kosong', () => { bekukan(); draf.kelompok.splice(i, 1); kotor = true; render(); })),
+        ket ? el('small', { className: 'se-sumber', textContent: ket }) : null),
       el('ul', {}, ...k.rows.map((r, n) => baris(k, r, n))),
       k.rows.length ? null : el('p', { textContent: 'Kosong, tidak dicetak. Seret produk ke sini atau pilih kelompok ini di baris produk.' }));
     sec.ondragover = (e) => { if (seret) e.preventDefault(); };

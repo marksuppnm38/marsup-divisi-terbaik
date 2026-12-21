@@ -4281,7 +4281,10 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 .se-opsi label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .se-isi{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px}
 .se-kel{flex:none;border-top:3px solid #12744a}
-.se-kel header{display:flex;align-items:center;gap:8px;padding:8px 0}
+.se-kel-kepala{position:sticky;top:0;z-index:2;background:var(--surface,Canvas);padding-bottom:6px;border-bottom:1px solid var(--border,#8884)}
+.se-kel header{display:flex;align-items:center;gap:8px;padding:8px 0 2px}
+.se-sumber{display:block;font-size:12px;color:var(--text-muted,#8a8a8a);overflow-wrap:anywhere}
+.se-dari{display:inline-block;margin-left:8px;padding:0 6px;border-radius:6px;font-size:11px;background:var(--surface-2,rgba(127,127,127,.18));color:var(--text-muted,inherit)}
 .se-kel header strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .se-kel ul{list-style:none;margin:0;padding:0}
 .se-kel p{margin:0;padding:12px;border:1px dashed var(--border,#8886);border-radius:6px;font-size:13px;opacity:.75}

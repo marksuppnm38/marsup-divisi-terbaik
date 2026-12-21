@@ -39,3 +39,26 @@ test('satu sumber tanpa judul -> tanpa judul cetak, default tidak aktif', () => 
   assert.equal(summaryAktif({}, 1), false);
   assert.equal(summaryAktif({}, 3), true);
 });
+
+test('judul bawaan = nama sumber; nama kembar dibedakan; keterangan sumber & asal baris tersedia', () => {
+  const b = [
+    { sid: 'utama', judulAwal: 'RS X - IBS', nama: 'RS X - IBS (sesi ini)', items: [it('A', 1, 10)] },
+    { sid: '7', judulAwal: 'RS X - ICU', nama: 'RS X - ICU · Bidang', items: [it('B', 1, 10)] },
+    { sid: '8', judulAwal: 'RS X - ICU', nama: 'RS X - ICU · Rizky', items: [it('C', 1, 10)] },
+    { sid: '9', items: [it('D', 1, 10)] },
+  ];
+  const m = susunSummary(b);
+  assert.deepEqual(m.kelompok.map((k) => k.judulAwal), ['RS X - IBS', 'RS X - ICU', 'RS X - ICU (2)', 'Kebutuhan 4']);
+  assert.equal(m.kelompok[1].sumber, 'RS X - ICU · Bidang');
+  assert.equal(m.kelompok[3].sumber, '');
+  assert.equal(m.asal['8'], 'RS X - ICU (2)');
+  // baris dipindah ke kelompok lain: sid asalnya tetap ada di baris, jadi editor bisa menulis "dari ..."
+  const m2 = susunSummary(b, { baris: { '7|B': { kel: 'utama' } } });
+  const r = m2.kelompok[0].rows.find((x) => x.kode === 'B');
+  assert.equal(r.sid, '7');
+  assert.equal(m2.asal[r.sid], 'RS X - ICU');
+});
+test('judul bawaan nama sumber ikut tercetak bila judul kustom kosong dan sumber > 1', () => {
+  const b = [{ sid: 'utama', judulAwal: 'RS X - IBS', items: [it('A', 1, 10)] }, { sid: '7', judulAwal: 'RS X - ICU', items: [it('B', 1, 10)] }];
+  assert.deepEqual(untukCetak(susunSummary(b)).map((k) => k.judulCetak), ['RS X - IBS', 'RS X - ICU']);
+});

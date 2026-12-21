@@ -6,13 +6,32 @@ const angka = (v, cadangan) => (v === '' || v == null || !Number.isFinite(Number
 
 export const summaryAktif = (state, jumlahSumber) => state?.aktif ?? jumlahSumber > 1;
 
-// bagian: [{ sid, judulAwal, items }]. Urutan = urutan default kelompok.
+// Judul bawaan tiap sumber: judulAwal (nama RS / ruang yang sudah diberi nama user) atau "Kebutuhan N".
+// Dua sumber bernama sama dibedakan " (2)", " (3)" supaya tidak tertukar di editor maupun di cetakan.
+function judulBawaan(bagian) {
+  const dasar = bagian.map((b, n) => String(b.judulAwal || '').trim() || `Kebutuhan ${n + 1}`);
+  const hitung = new Map();
+  dasar.forEach((d) => hitung.set(d.toLowerCase(), (hitung.get(d.toLowerCase()) || 0) + 1));
+  const urut = new Map();
+  return dasar.map((d) => {
+    const k = d.toLowerCase();
+    if (hitung.get(k) < 2) return d;
+    const n = (urut.get(k) || 0) + 1;
+    urut.set(k, n);
+    return n === 1 ? d : `${d} (${n})`;
+  });
+}
+
+// bagian: [{ sid, judulAwal, nama?, items }]. Urutan = urutan default kelompok.
+// nama = keterangan sumber lengkap (mis. "RS X - IBS · Bidang") yang hanya DITAMPILKAN di editor, tidak dicetak.
 export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
   const ubah = state.baris || {};
-  const awal = new Map(bagian.map((b, n) => [String(b.sid), b.judulAwal || `Kebutuhan ${n + 1}`]));
+  const bawaan = judulBawaan(bagian);
+  const awal = new Map(bagian.map((b, n) => [String(b.sid), bawaan[n]]));
+  const namaSumber = new Map(bagian.map((b) => [String(b.sid), String(b.nama || '').trim()]));
   const peta = new Map();
   const tambah = (id, judul) => {
-    if (!peta.has(id)) peta.set(id, { id, judul: judul || '', judulAwal: awal.get(id) || 'Kebutuhan lain', rows: [] });
+    if (!peta.has(id)) peta.set(id, { id, judul: judul || '', judulAwal: awal.get(id) || 'Kebutuhan lain', sumber: namaSumber.get(id) || '', rows: [] });
   };
   for (const k of state.kelompok || []) tambah(String(k.id), k.judul);
 
@@ -48,7 +67,8 @@ export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
     k.rows.sort((a, b) => a.urut - b.urut);
     k.subtotal = k.rows.reduce((t, r) => t + (r.sembunyi ? 0 : r.total), 0);
   }
-  return { kelompok, total: kelompok.reduce((t, k) => t + k.subtotal, 0) };
+  // asal: sid -> judul bawaan sumbernya, untuk label "dari ..." pada baris yang sudah dipindah ke kelompok lain.
+  return { kelompok, total: kelompok.reduce((t, k) => t + k.subtotal, 0), asal: Object.fromEntries(awal) };
 }
 
 // Yang benar-benar dicetak: baris tampil, kelompok kosong dibuang.
