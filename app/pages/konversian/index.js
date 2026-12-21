@@ -1880,11 +1880,27 @@ async function getSavedBrosurUrl(produk_id) {
   // pakai token sesi user yang login, konsisten sama fungsi lain di file ini.
   const token = await getFreshToken();
   if (!token) return null; // belum/nggak login — anggap saja belum ada brosur tersimpan
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/produk_media?produk_id=eq.${produk_id}&jenis=eq.brosur&select=url&limit=1`, {
+  const rows = await getBrosurRows(produk_id, token);
+  return rows.length ? rows[0].url : null;
+}
+
+// Semua baris brosur produk ini, URUTAN PASTI: yang paling baru disimpan di atas (id desc). Dulu `limit=1` tanpa order -> kalau
+// produk punya >1 baris brosur (mis. satu basi/rusak dari dulu + satu yang baru dipilih), baris mana yang terbaca tidak menentu,
+// dan sering yang basi: export bilang "lampiran belum ada / gagal dimuat" padahal file yang benar sudah dipilih & disimpan.
+async function getBrosurRows(produk_id, tokenIn) {
+  const token = tokenIn || await getFreshToken();
+  if (!token) return [];
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/produk_media?produk_id=eq.${produk_id}&jenis=eq.brosur&select=id,url&order=id.desc&limit=20`, {
     headers: {'apikey':ANON_KEY,'Authorization':'Bearer '+token}
   });
+  if (!r.ok) return [];
   const data = await r.json();
-  return (data && data.length) ? data[0].url : null;
+  if (!Array.isArray(data)) return [];
+  // Baris yang menunjuk file di bucket lampiran-unit didahulukan; link eksternal (mis. Google Drive yang diisi manual di Product
+  // Manager) ditaruh di belakang. Link eksternal TIDAK PERNAH bisa dimuat di sini (CSP connect-src hanya mengizinkan Supabase),
+  // jadi tidak boleh menutupi file bucket yang valid. Urutan di dalam tiap kelompok tetap id desc (stabil).
+  const bucket = (x) => lampiranPath(x.url) !== null;
+  return [...data.filter(bucket), ...data.filter(x => !bucket(x))];
 }
 
 async function listLampiranBucket() {
@@ -1951,7 +1967,11 @@ async function selectLampiranFile(filename) {
   } catch (e) {
     lampiranStatus.style.display = 'block';
     lampiranStatus.textContent = 'Gagal buka file itu: ' + (e.message||e);
+    return;
   }
+  // Memilih / mengunggah file = memasangnya ke produk ini. Dulu masih perlu klik "Simpan" terpisah; kalau modal ditutup tanpa itu,
+  // Export & SPH tidak tahu file-nya (mereka hanya membaca brosur TERSIMPAN) dan melaporkan "lampiran belum ada".
+  await simpanBrosurTerpilih({ otomatis: true });
 }
 
 lampiranSearchInput.addEventListener('input', () => renderSuggestList(lampiranSearchInput.value));
@@ -2011,15 +2031,22 @@ async function getLampiranPagesForKode(kode_produk) {
       return decodeURIComponent(last).replace(/\.pdf$/i, '');
     } catch (e) { return kode_produk; }
   }
+  // alasan (dipakai peringatan Export): 'tersimpan-gagal' = ada brosur tersimpan tapi tidak satu pun bisa dimuat;
+  // 'tersimpan-eksternal' = brosur tersimpan hanya berupa link luar (mis. Google Drive) yang tidak bisa dimuat aplikasi;
+  // 'tidak-ada' = tidak ada brosur tersimpan dan kode.pdf tidak ketemu di bucket.
+  let tersimpanGagal = [];
+  const tersimpanEksternal = [];
   try {
     const produk_id = await getProdukId(kode_produk);
     if (produk_id) {
-      const savedUrl = await getSavedBrosurUrl(produk_id);
-      if (savedUrl) {
+      // Coba SEMUA baris brosur, terbaru dulu: satu baris basi tidak boleh menutupi baris yang benar.
+      for (const row of await getBrosurRows(produk_id)) {
+        if (lampiranPath(row.url) === null) { tersimpanEksternal.push(row.url); continue; } // link Drive dll: diblokir CSP, jangan dicoba
         try {
-          const pages = await getPdfPagesBase64(await lampiranSignedUrl(savedUrl));
-          return { filename: filenameFromUrl(savedUrl), pages };
-        } catch (e) { /* lanjut coba auto */ }
+          const pages = await getPdfPagesBase64(await lampiranSignedUrl(row.url));
+          if (pages.length) return { filename: filenameFromUrl(row.url), pages };
+          tersimpanGagal.push(row.url);
+        } catch (e) { tersimpanGagal.push(row.url); /* lanjut baris berikutnya / auto */ }
       }
     }
   } catch (e) { /* sengaja diam: lookup lampiran tersimpan gagal → jatuh ke pencarian otomatis di bawah */ }
@@ -2027,7 +2054,8 @@ async function getLampiranPagesForKode(kode_produk) {
     const pages = await getPdfPagesBase64(await lampiranSignedUrl(kode_produk + '.pdf'));
     return { filename: kode_produk, pages };
   } catch (e) {
-    return { filename: kode_produk, pages: [] };
+    if (tersimpanGagal.length || tersimpanEksternal.length) console.warn('[lampiran] brosur tersimpan tidak bisa dimuat', kode_produk, { gagal: tersimpanGagal, eksternal: tersimpanEksternal });
+    return { filename: kode_produk, pages: [], alasan: tersimpanGagal.length ? 'tersimpan-gagal' : (tersimpanEksternal.length ? 'tersimpan-eksternal' : 'tidak-ada') };
   }
 }
 S.getLampiranPagesForKode = getLampiranPagesForKode;
@@ -2820,41 +2848,69 @@ async function handleLampiranFileDropped(file) {
   }
 }
 
-lampiranSaveBtn.addEventListener('click', async () => {
-  if (!lampiranCurrentProdukId || !lampiranCurrentFilename) return;
-  lampiranSaveBtn.disabled = true;
-  lampiranSaveBtn.textContent = 'Menyimpan…';
-  try {
-    // SECURITY FIX: dulu pakai ANON_KEY (public, ada di bundle JS) buat Authorization
-    // di POST ini — artinya SIAPAPUN tanpa login bisa nembak endpoint ini langsung
-    // (bypass auth-gate total) dan set produk_media.url bebas ke domain manapun kalau
-    // RLS tabel ini kebetulan mengizinkan role anon nulis. Sekarang wajib pakai token
-    // sesi user yang beneran login, sejalan sama uploadToSupabaseStorage() di atas.
-    const writeToken = await getFreshToken();
-    if (!writeToken || writeToken === ANON_KEY) throw new Error('Sesi login sudah habis / belum login — silakan login ulang dulu.');
-    // Format URL lama dipertahankan (lihat komentar LAMPIRAN_BASE) -- dibaca balik
-    // lewat lampiranPath(), BUKAN dibuka langsung.
-    const url = LAMPIRAN_BASE + encodeURIComponent(lampiranCurrentFilename);
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/produk_media`, {
-      method: 'POST',
-      headers: {'apikey':ANON_KEY,'Authorization':'Bearer '+writeToken,'Content-Type':'application/json','Prefer':'return=minimal'},
-      body: JSON.stringify({
-        produk_id: lampiranCurrentProdukId,
-        jenis: 'brosur',
-        judul: lampiranCurrentFilename,
-        url: url,
-        is_primary: true,
-        urutan: 1
-      })
-    });
-    if (!r.ok) throw new Error(await r.text());
-    lampiranSaveBtn.textContent = 'Tersimpan ✓';
-  } catch (e) {
-    lampiranSaveBtn.disabled = false;
-    lampiranSaveBtn.textContent = 'Simpan';
-    S.showToast('Gagal simpan lampiran: ' + (e.message||e), 'error');
-  }
-});
+// Simpan file lampiran terpilih sebagai brosur produk ini (produk_media, jenis 'brosur').
+// Kalau produk sudah punya baris brosur -> GANTI isinya (PATCH baris terbaru, yang juga dibaca getBrosurRows); kalau belum / tidak
+// bisa diganti -> tambah baris baru (id lebih besar = menang). Jadi hasil pilihan terakhir selalu yang dipakai Export / SPH.
+let simpanBrosurJalan = null;
+async function simpanBrosurTerpilih({ otomatis = false } = {}) {
+  if (simpanBrosurJalan) return simpanBrosurJalan;
+  const kode = lampiranCurrentKode;
+  const filename = lampiranCurrentFilename;
+  if (!filename) return false;
+  simpanBrosurJalan = (async () => {
+    lampiranSaveBtn.disabled = true;
+    lampiranSaveBtn.textContent = 'Menyimpan…';
+    try {
+      // id produk bisa belum terisi (lookup masih jalan / gagal sebelumnya): coba ambil lagi, jangan diam-diam batal.
+      if (!lampiranCurrentProdukId && kode) lampiranCurrentProdukId = await getProdukId(kode);
+      const produkId = lampiranCurrentProdukId;
+      if (!produkId) throw new Error('ID produk belum terbaca. Tutup modal lalu buka lagi.');
+      // SECURITY FIX: dulu pakai ANON_KEY (public, ada di bundle JS) buat Authorization
+      // di POST ini — artinya SIAPAPUN tanpa login bisa nembak endpoint ini langsung
+      // (bypass auth-gate total) dan set produk_media.url bebas ke domain manapun kalau
+      // RLS tabel ini kebetulan mengizinkan role anon nulis. Sekarang wajib pakai token
+      // sesi user yang beneran login, sejalan sama uploadToSupabaseStorage() di atas.
+      const writeToken = await getFreshToken();
+      if (!writeToken || writeToken === ANON_KEY) throw new Error('Sesi login sudah habis / belum login — silakan login ulang dulu.');
+      // Format URL lama dipertahankan (lihat komentar LAMPIRAN_BASE) -- dibaca balik
+      // lewat lampiranPath(), BUKAN dibuka langsung.
+      const url = LAMPIRAN_BASE + encodeURIComponent(filename);
+      const headers = {'apikey':ANON_KEY,'Authorization':'Bearer '+writeToken,'Content-Type':'application/json'};
+      let tersimpan = false;
+      const ada = await getBrosurRows(produkId, writeToken);
+      // Hanya baris yang sudah menunjuk file bucket yang DIGANTI. Link eksternal (Drive) yang diisi manual tidak ditimpa: baris baru
+      // ditambahkan, dan getBrosurRows mendahulukan baris bucket.
+      if (ada.length && lampiranPath(ada[0].url) !== null) {
+        // return=representation: PATCH yang ditolak RLS membalas 200 + [] (bukan error), jadi harus dicek isinya.
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/produk_media?id=eq.${ada[0].id}`, {
+          method: 'PATCH', headers: { ...headers, 'Prefer': 'return=representation' },
+          body: JSON.stringify({ url, judul: filename, is_primary: true, urutan: 1 })
+        });
+        if (r.ok) { const d = await r.json().catch(() => []); tersimpan = Array.isArray(d) && d.length > 0; }
+      }
+      if (!tersimpan) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/produk_media`, {
+          method: 'POST', headers: { ...headers, 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ produk_id: produkId, jenis: 'brosur', judul: filename, url, is_primary: true, urutan: 1 })
+        });
+        if (!r.ok) throw new Error(await r.text());
+      }
+      // Pastikan yang TERBACA sekarang memang file ini (bukan baris lain yang menutupinya).
+      const cek = await getBrosurRows(produkId, writeToken);
+      if (!cek.length || lampiranPath(cek[0].url) !== filename) throw new Error('Tersimpan, tapi baris brosur lain masih terbaca lebih dulu. Hapus brosur lama produk ini di Product Manager.');
+      lampiranSaveBtn.textContent = 'Tersimpan ✓';
+      if (otomatis) S.showToast('Lampiran tersimpan untuk ' + (kode || 'produk ini'), 'success', { detail: filename });
+      return true;
+    } catch (e) {
+      lampiranSaveBtn.disabled = false;
+      lampiranSaveBtn.textContent = 'Simpan';
+      S.showToast('Gagal simpan lampiran: ' + (e.message||e), 'error', { detail: 'Lampiran ini BELUM terpasang ke produk, jadi Export belum membacanya. Klik Simpan untuk mencoba lagi.' });
+      return false;
+    } finally { simpanBrosurJalan = null; }
+  })();
+  return simpanBrosurJalan;
+}
+lampiranSaveBtn.addEventListener('click', () => { simpanBrosurTerpilih({ otomatis: false }); });
 
 // STATE
 S.clipboard = [];

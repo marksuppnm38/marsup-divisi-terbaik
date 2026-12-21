@@ -1189,7 +1189,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
       <div id="lampiran-upload-status" class="dropzone-status" style="display:none"></div>
     </div>
     <div id="lampiran-save-row" style="display:none;margin-bottom:14px;padding:10px;background:var(--surface-2);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px">
-      <span style="font-size:12px;color:var(--text-muted)">Simpan pilihan ini supaya otomatis kebuka lain kali?</span>
+      <span style="font-size:12px;color:var(--text-muted)">File yang dipilih otomatis dipasang ke produk ini (dipakai Export &amp; SPH). Klik Simpan hanya kalau gagal.</span>
       <button id="lampiran-save-btn" style="font-size:12px;padding:6px 12px;border-radius:8px;border:none;background:var(--success);color:#fff;cursor:pointer;white-space:nowrap">Simpan</button>
     </div>
     <div id="lampiran-pages" style="display:flex;flex-direction:column;gap:14px"></div>

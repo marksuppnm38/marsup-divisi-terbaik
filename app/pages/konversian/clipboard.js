@@ -2409,7 +2409,11 @@ async function runExportExcel() {
       Object.values(setItemsMap).forEach(arr => (arr || []).forEach(si => namaByKode.set(si.kode_produk, si.nama_produk)));
       const tanpaGambar = kodesArr.filter(k => !imgMap[k]).map(k => ({ kode_produk: k, nama_produk: namaByKode.get(k) || '' }));
       const tanpaHarga = clip.filter(S.itemTanpaHarga);
-      const tanpaLampiran = units.filter(it => !lampiranUnit.get(it.kode_produk).pages.length);
+      const tanpaLampiran = units.filter(it => !lampiranUnit.get(it.kode_produk).pages.length).map(it => (
+        ({ 'tersimpan-gagal': 'brosur tersimpan tapi PDF-nya gagal dimuat',
+           'tersimpan-eksternal': 'brosur tersimpan hanya link luar (Drive), pilih ulang file di Lampiran' }[lampiranUnit.get(it.kode_produk).alasan])
+          ? { ...it, nama_produk: `${it.nama_produk || ''} [${({ 'tersimpan-gagal': 'brosur tersimpan tapi PDF-nya gagal dimuat', 'tersimpan-eksternal': 'brosur tersimpan hanya link luar (Drive), pilih ulang file di Lampiran' })[lampiranUnit.get(it.kode_produk).alasan]}]` }
+          : it));
       const lanjut = await S.preflightExport({ aksi: 'export', tanpaHarga, tanpaGambar, tanpaLampiran, konteks: 'lampiran set / gambar' });
       if (!lanjut) {
         if (window.convFlow && window.convFlow.cancelPending) window.convFlow.cancelPending();
