@@ -1,10 +1,15 @@
 // UI + data "Gabung sesi", dipakai SPH dan Export Excel. Pilihan disimpan per sesi aktif; produk dan qty di sesi asal tidak diubah (hanya link e-Katalog yang bisa disegarkan).
 import { gabungItem, gabungKebutuhan, ATURAN } from './gabung-sesi-logic.js';
+import { susunSummary, untukCetak, summaryAktif } from './summary-logic.js';
+import { bukaEditorSummary } from './summary-editor.js';
 import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 
 export function buatGabungSesi(S) {
   let sumber = [];       // [{ id, nama, items }]
   let aturan = {};
+  let summary = {};      // susunan & editan summary SPH (lihat summary-logic.js)
+  let menyimpan = Promise.resolve();
+  let belumTersimpan = null; // id sesi yang simpan ke servernya gagal: jangan ditimpa data lama
   let generasi = 0;      // naik saat sesi berganti: hasil fetch lama dibuang
   let pemilik = null;    // id sesi aktif yang memiliki pilihan di atas
   let kolomAda = true;   // false = migration belum dijalankan, simpan di browser saja
@@ -29,18 +34,40 @@ export function buatGabungSesi(S) {
     return (await res.json()).map(S.mapSesiItemRowToClipItem);
   }
 
-  function ubah() { pemilik = idAktif(); render(); simpan(); S.gabungOnUbah?.(); }
+  function ubah() { pemilik = idAktif(); render(); menyimpan = simpan(); S.gabungOnUbah?.(); }
+
+  const punyaku = () => (milikSesiIni() ? { sumber, summary } : { sumber: [], summary: {} });
+  function bagian(utama = S.clipboard) {
+    const sec = (S.checklistSections || []);
+    return [{ sid: 'utama', judulAwal: sec.length === 1 ? sec[0].nama_section : '', items: utama },
+      ...punyaku().sumber.map((s) => ({ sid: s.id, items: s.items }))];
+  }
+
+  function bukaEditor() {
+    const gen = generasi;
+    if (!S.clipboard.length && !punyaku().sumber.length) return S.showToast('Clipboard masih kosong', 'warning');
+    bukaEditorSummary({
+      bagian: bagian(), state: punyaku().summary, hargaKey: hargaKey(), rupiah: S.rupiah, toast: S.showToast,
+      saranJudul: (S.checklistSections || []).map((s) => s.nama_section).filter(Boolean),
+      onSimpan: (baru) => {
+        if (gen !== generasi) return;
+        if (!milikSesiIni()) { sumber = []; aturan = {}; }
+        summary = baru; ubah();
+      },
+    });
+  }
 
   async function simpan() {
     const id = idAktif();
     if (!id) return;
-    const nilai = { sumber: sumber.map(({ id: sid, nama }) => ({ id: sid, nama })), aturan };
+    const nilai = { sumber: sumber.map(({ id: sid, nama }) => ({ id: sid, nama })), aturan, summary };
     try { localStorage.setItem(kunciLokal(id), JSON.stringify(nilai)); } catch (_) { /* penyimpanan browser penuh / diblokir */ }
     if (!kolomAda) return;
     try {
       const res = await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ gabung_sesi: nilai }) });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-    } catch (_) { S.showToast('Pilihan gabungan hanya tersimpan di browser ini', 'warning'); }
+      belumTersimpan = null;
+    } catch (_) { belumTersimpan = id; S.showToast('Pilihan gabungan hanya tersimpan di browser ini', 'warning'); }
   }
 
   // Baca ulang pilihan milik sesi aktif (server dulu, supaya pilihan rekan ikut). Gagal = throw.
@@ -48,6 +75,8 @@ export function buatGabungSesi(S) {
     const id = idAktif();
     const gen = generasi;
     if (!id) return;
+    await menyimpan;
+    if (belumTersimpan === id && pemilik === id) return;
     let nilai;
     const res = await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${encodeURIComponent(id)}&select=gabung_sesi`);
     if (res.ok) { kolomAda = true; nilai = (await res.json())[0]?.gabung_sesi; }
@@ -62,6 +91,7 @@ export function buatGabungSesi(S) {
     pemilik = id;
     sumber = baru;
     aturan = nilai?.aturan || {};
+    summary = nilai?.summary || {};
     render();
   }
 
@@ -75,19 +105,26 @@ export function buatGabungSesi(S) {
     const n = milikSesiIni() ? sumber.length : 0;
     const asal = n ? `dari ${n + 1} sesi` : 'dari sesi ini';
     const info = el('div', {}, el('strong', { textContent: `${items.length} produk ${asal}` }));
-    if (duplikat.length) info.append(el('small', { className: 'gs-warn', textContent: `${duplikat.length} produk kembar, cek qty-nya` }));
+    const pisah = summaryAktif(punyaku().summary, n + 1);
+    const model = pisah ? susunSummary(bagian(), punyaku().summary, hargaKey()) : null;
+    const cetak = model ? untukCetak(model) : null;
+    const jumlah = cetak ? cetak.reduce((t, k) => t + k.rows.length, 0) : items.length;
+    if (cetak) info.append(el('small', { textContent: `${cetak.length} summary terpisah` }));
+    else if (duplikat.length) info.append(el('small', { className: 'gs-warn', textContent: `${duplikat.length} produk kembar, cek qty-nya` }));
     h.replaceChildren(el('div', { className: 'gs-ringkas' }, info,
-      el('button', { type: 'button', className: 'gs-btn', textContent: 'Atur sumber', onclick: bukaPemilih })));
-    isi('sph-item-count', String(items.length));
+      el('span', { className: 'gs-aksi' },
+        el('button', { type: 'button', className: 'gs-btn', textContent: 'Atur sumber', onclick: bukaPemilih }),
+        el('button', { type: 'button', className: 'gs-btn gs-utama', textContent: 'Edit summary', onclick: bukaEditor }))));
+    isi('sph-item-count', String(jumlah));
     isi('sph-item-asal', asal);
-    isi('sph-total', `${items.length} produk · ${rupiah(items)}`);
+    isi('sph-total', `${jumlah} produk · ${model ? S.rupiah(model.total) : rupiah(items)}`);
   }
 
   // Kata pembeda nama RS, untuk menaruh sesi RS yang sama di atas.
   const kata = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !['rsu', 'rsud', 'rumah', 'sakit', 'regional', 'kota', 'umum', 'daerah'].includes(w));
 
   function bukaPemilih() {
-    if (!milikSesiIni()) { sumber = []; aturan = {}; pemilik = idAktif(); }
+    if (!milikSesiIni()) { sumber = []; aturan = {}; summary = {}; pemilik = idAktif(); }
     const gen = generasi;
     let draf = sumber.slice();
     const drafAturan = { ...aturan };
@@ -188,7 +225,7 @@ export function buatGabungSesi(S) {
     const gen = generasi;
     try {
       await muat();
-      if (!milikSesiIni() || !sumber.length) return { items: utama, sumber: [] };
+      if (!milikSesiIni() || !sumber.length) return { items: utama, sumber: [], bagian: bagian(utama), summary: punyaku().summary };
       const kosong = sumber.find((s) => !s.items.length);
       if (kosong) { S.showToast(`Sesi "${kosong.nama}" sudah kosong atau terhapus. Lepas dulu di tab Buat SPH.`, 'error'); return null; }
       if (!S.modeSwastaOutput) await S.segarkanLinkDariMaster(sumber.flatMap((s) => s.items));
@@ -200,7 +237,7 @@ export function buatGabungSesi(S) {
     const a = analisisBrand({ items, brandOf: (k) => S.brandTahu(k) });
     if (!a.ok) { S.showToast(`Brand sebagian produk belum terbaca, ${label} tidak dibuat`, 'error'); return null; }
     if (a.campur && !(await S.showConfirmModal({ title: 'Ada brand lain di gabungan', text: teksPopupCampur(a, { label }), okText: `Lanjut ${label}`, cancelText: 'Batal', danger: true, multiline: true }))) return null;
-    return gen === generasi ? { items, sumber: sumber.slice() } : null;
+    return gen === generasi ? { items, sumber: sumber.slice(), bagian: bagian(utama), summary } : null;
   }
 
   // Kebutuhan RS gabungan untuk Export Excel. Gagal baca salah satu = throw.
@@ -220,6 +257,6 @@ export function buatGabungSesi(S) {
   return {
     render, siapkan, kebutuhan,
     buka: () => muat().catch(() => S.showToast('Pilihan gabungan gagal dimuat', 'warning')),
-    reset() { generasi++; pemilik = null; sumber = []; aturan = {}; document.querySelector('.gs-dialog')?.close(); render(); },
+    reset() { generasi++; pemilik = null; sumber = []; aturan = {}; summary = {}; document.querySelector('.se-dialog')?.close(); document.querySelector('.gs-dialog')?.close(); render(); },
   };
 }

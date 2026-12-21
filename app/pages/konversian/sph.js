@@ -2,6 +2,8 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+import { susunSummary, untukCetak, itemLampiran, summaryAktif } from './summary-logic.js';
+
 export function installSph(S) {
 // ══════════════════════════════════════════
 // SPH — Generate Surat Penawaran Harga langsung dari item yang ada di Clipboard
@@ -698,7 +700,7 @@ S.gabungOnUbah = () => {
     for (const n of [sphRecordBtn, sphDownloadLink, sphDownloadLinkDocx, sphPreviewFrame]) if (n) n.style.display = 'none';
     if (sphPreviewFrame) sphPreviewFrame.src = '';
     if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
-    sphStatusEl.textContent = 'Sumber produk berubah. Generate ulang.';
+    sphStatusEl.textContent = 'Isi SPH berubah. Generate ulang.';
 };
 
 window.sphFlow = {
@@ -1116,7 +1118,7 @@ async function sphBuildDocxBlob(m) {
     width: { size: contentTw, type: WidthType.DXA }, columnWidths: cols, layout: TableLayoutType.FIXED, borders: TBL_BORDERS, rows,
   });
   const HDR_TOP = 5.8 - BO;                                           // baseline teks header/total bar = 5.8mm dari atas bar
-  const hdrCell = (w, text, o = {}) => cell(w, [para([run(text, { color: 'FFFFFF' })], { align: o.align })], { fill: C_BRAND, mTop: HDR_TOP, ...o });
+  const hdrCell = (w, text, o = {}) => cell(w, [para([run(text, { color: 'FFFFFF' })], { align: o.align, keepNext: o.keepNext })], { fill: C_BRAND, mTop: HDR_TOP, ...o });
   const inlineImg = (img, wMm, hMm) => new ImageRun({ data: img.bytes, type: img.type, transformation: { width: sphPx(wMm), height: sphPx(hMm) } });
   const floatImg = (img, xMm, yMm, wMm, hMm) => new ImageRun({
     data: img.bytes, type: img.type, transformation: { width: sphPx(wMm), height: sphPx(hMm) },
@@ -1164,39 +1166,46 @@ async function sphBuildDocxBlob(m) {
     [new TextRun({ children: [label, new Tab(), value], font: FONT, size: SZ, color: '000000' })],
     { after: afterMm, tabStops: [{ type: TabStopType.LEFT, position: sphTw(22) }] });
 
-  const T = m.table, sw = m.modeSwastaOutput, cols = colTw(T.widths);
-  const mainRows = [row(8.5, T.headers.map((h, i) => hdrCell(cols[i], h)), { header: true })];
-  T.rows.forEach((r, idx) => {
-    const fill = idx % 2 === 0 ? C_ZEBRA : undefined;
-    const c = [
-      cell(cols[0], [para([run(String(r.no))])], { fill }),
-      cell(cols[1], [para([run(r.kode_produk)])], { fill }),
-      cell(cols[2], [para([run(r.deskripsi)])], { fill }),
-      cell(cols[3], [para([run(String(r.qty))], { align: AlignmentType.CENTER })], { fill }),
-      cell(cols[4], [para([run(S.rupiah(r.harga))], { align: AlignmentType.RIGHT })], { fill }),
-      cell(cols[5], [para([run(S.rupiah(r.total))], { align: AlignmentType.RIGHT })], { fill }),
-    ];
-    if (!sw) {
-      // Link e-Katalog: warna biru TANPA garis bawah (sama dgn textWithLink di PDF).
-      const link = r.link
-        ? para([new ExternalHyperlink({ link: r.link, children: [new TextRun({ text: 'Lihat di e-Katalog', font: FONT, size: SZ, color: C_LINK })] })], { align: AlignmentType.CENTER })
-        : para([run('-', { color: C_MUTED })], { align: AlignmentType.CENTER });
-      // padding 0: jsPDF gak wrap teks link & menengahkannya di kolom 32mm (teksnya ±30mm > 29mm area padding) → di Word biar tetap 1 baris.
-      c.push(cell(cols[6], [link], { fill, padTw: 0 }));
+  // Penyangga 1pt antara dua tabel (kalau gak, Word menggabung tabel yg bersebelahan jadi satu).
+  const sepPara = (before = 0) => new Paragraph({ spacing: { before: sphTw(before), after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [] });
+  const ALIGN = { c: AlignmentType.CENTER, r: AlignmentType.RIGHT };
+  const ringkasan = m.tables.flatMap((t, ti) => {
+    const cols = colTw(t.widths);
+    const sum = (a, b) => cols.slice(a, b).reduce((x, y) => x + y, 0);
+    const rows = t.headers ? [row(8.5, t.headers.map((h, i) => hdrCell(cols[i], h, { keepNext: t.utuh })), { header: true })] : [];
+    t.rows.forEach((r, idx) => {
+      const fill = idx % 2 === 0 ? C_ZEBRA : undefined;
+      rows.push(row(t.rowHeights[idx], t.aligns.map((al, i) => {
+        if (al !== 'link') return cell(cols[i], [para([run(r.cells[i])], { align: ALIGN[al], keepNext: t.utuh })], { fill });
+        // Link biru tanpa garis bawah (sama dgn textWithLink di PDF); padding 0 supaya tetap 1 baris.
+        const link = r.link
+          ? para([new ExternalHyperlink({ link: r.link, children: [new TextRun({ text: 'Lihat di e-Katalog', font: FONT, size: SZ, color: C_LINK })] })], { align: AlignmentType.CENTER })
+          : para([run('-', { color: C_MUTED })], { align: AlignmentType.CENTER });
+        return cell(cols[i], [link], { fill, padTw: 0 });
+      })));
+    });
+    // Bar total = 1 bar penuh tanpa garis kolom di dalamnya (sama dgn rect 'FD' di PDF).
+    let barRow = null;
+    if (t.bar) {
+      const { label, nilai, split, end } = t.bar;
+      const ekor = end < cols.length;
+      const cells = [
+        hdrCell(sum(0, split), label, { span: split, align: AlignmentType.RIGHT, borders: { top: B, bottom: B, left: B, right: NB } }),
+        hdrCell(sum(split, end), nilai, { span: end - split, align: AlignmentType.RIGHT, borders: { top: B, bottom: B, left: NB, right: ekor ? NB : B } }),
+      ];
+      if (ekor) cells.push(hdrCell(sum(end), '', { span: cols.length - end, borders: { top: B, bottom: B, left: NB, right: B } }));
+      barRow = row(8.5, cells);
+      if (!t.barOrphan) rows.push(barRow);
     }
-    mainRows.push(row(m.mainRowHeights[idx], c));
+    const judul = t.judul
+      ? [new Paragraph({ children: [run(t.judul, { bold: true, color: '000000' })], keepNext: true, pageBreakBefore: !!t.newPage, spacing: { before: ti && !t.newPage ? sphTw(6) : 0, after: sphTw(7 - L) } })]
+      : (ti ? [sepPara(6)] : []);
+    return [
+      ...judul,
+      ...(rows.length ? [mkTable(cols, rows)] : []),
+      ...(barRow && t.barOrphan ? [sepPara(), mkTable(cols, [barRow])] : []),
+    ];
   });
-  // Bar TOTAL = 1 bar penuh tanpa garis kolom di dalamnya (sama dgn rect 'FD' di PDF): sel digabung, garis dalam dihilangkan.
-  const sum = (a, b) => cols.slice(a, b).reduce((x, y) => x + y, 0);
-  const totalCells = [
-    hdrCell(sum(0, 3), 'TOTAL VALUE', { span: 3, align: AlignmentType.RIGHT, borders: { top: B, bottom: B, left: B, right: NB } }),
-    hdrCell(sum(3, 6), S.rupiah(m.grandTotal), { span: 3, align: AlignmentType.RIGHT, borders: { top: B, bottom: B, left: NB, right: sw ? B : NB } }),
-  ];
-  if (!sw) totalCells.push(hdrCell(cols[6], '', { borders: { top: B, bottom: B, left: NB, right: B } }));
-  const mainTotalRow = row(8.5, totalCells);
-  if (!m.totalOrphan) mainRows.push(mainTotalRow);
-  // Penyangga 1pt antara dua tabel (kalau gak, Word menggabung 2 tabel yg bersebelahan jadi satu).
-  const sepPara = () => new Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [] });
 
   const signIndent = { left: sphTw(m.signColX - SPH_MARGIN_X) };
   const sigGap = m.sigH ? Math.max(0, m.nameGapActual - BO - m.sigTopOffset - m.sigH - 0.1) : m.nameGapActual - L;
@@ -1210,8 +1219,7 @@ async function sphBuildDocxBlob(m) {
     blk('Di Tempat', gap(12)),
     blk('Dengan hormat,', gap(6.5)),
     blk(m.introText, 7 + m.introLineCount * (5.5 - L) + BO),   // jarak intro→tabel di PDF: n*5.5+7 (bukan n*lineHeight)
-    mkTable(cols, mainRows),
-    ...(m.totalOrphan ? [sepPara(), mkTable(cols, [mainTotalRow])] : []),
+    ...ringkasan,
   ];
   const closing = [
     // Di halaman baru, baseline baris pertama = awal konten (before 0); kalau lanjut di bawah tabel: 6.5mm dari dasar bar TOTAL.
@@ -1334,8 +1342,19 @@ async function sphGenerate() {
   sphSnapshot = klipSesi;
   const hasilGabung = await S.gabung.siapkan(klipSesi);
   if (!hasilGabung) return;
-  const klipSph = hasilGabung.items;
-  if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga: klipSph.filter(S.itemTanpaHarga) }))) return;
+  // Summary terpisah: editan (nama, qty, harga, sembunyi) berlaku untuk tabel, lampiran, dan Record SPH.
+  const hargaKey = S.modeSwastaOutput ? 'harga_swasta' : 'harga_ekat';
+  const opsi = hasilGabung.summary || {};
+  const pisah = summaryAktif(opsi, hasilGabung.bagian.length);
+  const kelompok = pisah
+    ? untukCetak(susunSummary(hasilGabung.bagian, opsi, hargaKey))
+    : untukCetak(susunSummary([{ sid: 'utama', items: hasilGabung.items }], {}, hargaKey));
+  if (!kelompok.length) { S.showToast('Semua baris summary disembunyikan', 'error'); return; }
+  const klipSph = pisah ? itemLampiran(kelompok, hargaKey) : hasilGabung.items;
+  const tanpaHarga = pisah
+    ? kelompok.flatMap((k) => k.rows.filter((r) => !r.harga).map((r) => ({ ...r.item, nama_produk: r.nama, [hargaKey]: 0 })))
+    : klipSph.filter(S.itemTanpaHarga);
+  if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga }))) return;
 
   sphGenerateBtn.disabled = true;
   sphStatusEl.textContent = 'Menyusun dokumen…';
@@ -1368,22 +1387,25 @@ async function sphGenerate() {
     // dipakai di panel pencarian. Pas mode swasta, link e-katalog SENGAJA
     // di-null-in (bukan cuma disembunyiin di render): dokumen buat customer
     // swasta gak boleh nunjukin link e-katalog resmi sama sekali.
-    let no = 0;
-    const items = klipSph.map(item => {
-      no++;
-      const harga = S.modeSwastaOutput ? (item.harga_swasta || 0) : (item.harga_ekat || 0);
-      const qty = item.qty || 1;
-      return {
-        no,
-        kode_produk: item.kode_produk || '-',
-        deskripsi: item.nama_produk || '-',
-        qty,
-        harga,
-        total: harga * qty,
-        link: S.modeSwastaOutput ? null : (S.cleanLinkV6(item.link_v6) || null)
-      };
-    });
+    const grup = kelompok.map((k) => ({
+      judul: k.judulCetak,
+      subtotal: k.rows.reduce((t, r) => t + r.total, 0),
+      items: k.rows.map((r, n) => ({
+        no: n + 1,
+        kode_produk: r.kode || '-',
+        deskripsi: r.nama,
+        qty: r.qty,
+        harga: r.harga,
+        total: r.total,
+        link: S.modeSwastaOutput ? null : (S.cleanLinkV6(r.item.link_v6) || null)
+      }))
+    }));
+    const items = grup.flatMap((g) => g.items);
     const grandTotal = items.reduce((s, it) => s + it.total, 0);
+    const banyak = grup.length > 1;
+    const pakaiGrand = !pisah || (opsi.grand ?? true);
+    const pakaiSubtotal = banyak && (opsi.subtotal ?? true);
+    const pakaiRekap = banyak && (opsi.rekap ?? true);
 
     sphDrawFooter(doc);
     let y = SPH_MARGIN_TOP;
@@ -1456,104 +1478,117 @@ async function sphGenerate() {
     const widths = S.modeSwastaOutput
       ? [noW, kodeW, descW, qtyW, amountColW, amountColW]
       : [noW, kodeW, descW, qtyW, amountColW, amountColW, katalogW];
-    function drawTableHeader(yy) {
+    // Daftar tabel: satu per kelompok, lalu rekap. Model yang sama dipakai versi .docx.
+    const itemAligns = S.modeSwastaOutput ? ['l', 'l', 'l', 'c', 'r', 'r'] : ['l', 'l', 'l', 'c', 'r', 'r', 'link'];
+    const tables = grup.map((g) => ({
+      judul: g.judul, headers, widths, aligns: itemAligns,
+      rows: g.items.map((i) => ({
+        cells: [String(i.no), i.kode_produk, i.deskripsi, String(i.qty), S.rupiah(i.harga), S.rupiah(i.total)], link: i.link,
+      })),
+      bar: banyak
+        ? (pakaiSubtotal ? { label: 'SUBTOTAL', nilai: S.rupiah(g.subtotal), split: 3, end: 6 } : null)
+        : (pakaiGrand ? { label: 'TOTAL VALUE', nilai: S.rupiah(grandTotal), split: 3, end: 6 } : null),
+    }));
+    const totalBar = { label: 'TOTAL VALUE', nilai: S.rupiah(grandTotal), split: 3, end: 4 };
+    const rekapWidths = [9, tableW - 9 - 18 - Math.max(40, amountColW), 18, Math.max(40, amountColW)];
+    if (pakaiRekap) {
+      tables.push({
+        judul: 'Rekapitulasi', utuh: true, headers: ['No', 'Ruang / Kebutuhan', 'Produk', 'Total'], widths: rekapWidths, aligns: ['l', 'l', 'c', 'r'],
+        rows: grup.map((g, n) => ({ cells: [String(n + 1), g.judul, String(g.items.length), S.rupiah(g.subtotal)] })),
+        bar: pakaiGrand ? totalBar : null,
+      });
+    } else if (banyak && pakaiGrand) {
+      tables.push({ judul: '', headers: null, widths: rekapWidths, aligns: [], rows: [], bar: totalBar });
+    }
+
+    function drawTableHeader(t, yy) {
       doc.setFillColor(...SPH_BRAND);
       doc.setDrawColor(...SPH_BORDER_COLOR);
       doc.setLineWidth(SPH_BORDER_WIDTH);
       doc.rect(SPH_MARGIN_X, yy, tableW, 8.5, 'FD');
-      // Garis vertikal antar kolom di dalam header — outer border-nya udah
-      // kepegang sama rect('FD') di atas, ini cuma pemisah internal.
       let hx = SPH_MARGIN_X;
-      for (let ci = 0; ci < widths.length - 1; ci++) { hx += widths[ci]; doc.line(hx, yy, hx, yy + 8.5); }
+      for (let ci = 0; ci < t.widths.length - 1; ci++) { hx += t.widths[ci]; doc.line(hx, yy, hx, yy + 8.5); }
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(SPH_FONT_SIZE);
       let x = SPH_MARGIN_X;
-      headers.forEach((h, i) => { doc.text(h, x + 1.5, yy + 5.8); x += widths[i]; });
+      t.headers.forEach((h, i) => { doc.text(h, x + 1.5, yy + 5.8); x += t.widths[i]; });
       doc.setTextColor(17, 24, 39);
       return yy + 8.5;
     }
-    y = drawTableHeader(y);
 
-    const mainRowHeights = []; // tinggi tiap baris (mm) — dipakai versi .docx biar tinggi baris identik
-    items.forEach((item, idx) => {
-      const descLines = doc.splitTextToSize(item.deskripsi, widths[2] - 3);
-      const kodeLines = doc.splitTextToSize(item.kode_produk, widths[1] - 3);
-      const rowH = Math.max(8, descLines.length * 5 + 3, kodeLines.length * 5 + 3);
-      mainRowHeights.push(rowH);
-      if (y + rowH > safeBottom) {
-        y = sphAddPageWithFooter(doc);
-        y = drawTableHeader(y);
-      }
-      if (idx % 2 === 0) { doc.setFillColor(...SPH_ZEBRA_COLOR); doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'F'); }
-      // Grid baris: border penuh (atas/bawah/kiri/kanan) + pemisah kolom
-      // internal. Ditumpuk di ATAS fill zebra tapi SEBELUM teks, biar garis
-      // gak numpuk nutupin isi sel.
-      doc.setDrawColor(...SPH_BORDER_COLOR);
-      doc.setLineWidth(SPH_BORDER_WIDTH);
-      doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'S');
-      let gx = SPH_MARGIN_X;
-      for (let ci = 0; ci < widths.length - 1; ci++) { gx += widths[ci]; doc.line(gx, y, gx, y + rowH); }
+    tables.forEach((t, ti) => {
       doc.setFontSize(SPH_FONT_SIZE);
-
-      // Ditulis per-BARIS (bukan per-kolom) biar urutan teks di dalam PDF ikut
-      // urutan baca tabel — kalau ditulis per-kolom (semua baris Kode dulu baru
-      // semua baris Deskripsi), pas dicopas dari PDF teksnya keblok per kolom
-      // dan tabelnya jadi berantakan/kepotong.
-      // BUGFIX (24 Agustus 2026): doc.getLineHeight() jsPDF balikin nilainya
-      // dalam POINTS, BUKAN dalam unit dokumen (mm, sesuai `unit: 'mm'` pas
-      // new jsPDF(...) di atas) — kudu dibagi doc.internal.scaleFactor
-      // (≈2.83 buat dokumen mm) buat dapet nilai mm yang bener. Sebelum fix
-      // ini, lineH dipakai APA ADANYA sebagai mm (12.65 buat fontSize 11),
-      // padahal seharusnya cuma ~4.46mm — jarak antar baris deskripsi yang
-      // wrap jadi ~2.83x kegedean, bikin baris ke-2/ke-3 tumpang tindih ke
-      // baris tabel berikutnya (persis gejala di laporan user: teks
-      // overlap/terlihat "coret-coret", tabel geser turun gak sesuai rowH
-      // yang udah dihitung).
-      const lineH = doc.getLineHeight() / doc.internal.scaleFactor;
-      const lineCount = Math.max(kodeLines.length, descLines.length, 1);
-      for (let li = 0; li < lineCount; li++) {
-        const ly2 = y + 5.2 + li * lineH;
-        let x = SPH_MARGIN_X;
-        if (li === 0) doc.text(String(item.no), x + 1.5, ly2);
-        x += widths[0];
-        if (kodeLines[li] !== undefined) doc.text(kodeLines[li], x + 1.5, ly2);
-        x += widths[1];
-        if (descLines[li] !== undefined) doc.text(descLines[li], x + 1.5, ly2);
-        x += widths[2];
-        if (li === 0) doc.text(String(item.qty), x + widths[3] / 2, ly2, { align: 'center' });
-        x += widths[3];
-        if (li === 0) doc.text(S.rupiah(item.harga), x + widths[4] - 1.5, ly2, { align: 'right' });
-        x += widths[4];
-        if (li === 0) doc.text(S.rupiah(item.total), x + widths[5] - 1.5, ly2, { align: 'right' });
-        x += widths[5];
-        if (li === 0 && !S.modeSwastaOutput) {
-          if (item.link) {
-            doc.setTextColor(...SPH_LINK_COLOR);
-            doc.textWithLink('Lihat di e-Katalog', x + widths[6] / 2, ly2, { url: item.link, align: 'center' });
-            doc.setTextColor(17, 24, 39);
-          } else {
-            doc.setTextColor(156, 163, 175);
-            doc.text('-', x + widths[6] / 2, ly2, { align: 'center' });
-            doc.setTextColor(17, 24, 39);
-          }
-        }
+      const wrap = t.rows.map((r) => r.cells.map((c, i) => (t.aligns[i] === 'l' ? doc.splitTextToSize(c, t.widths[i] - (i ? 3 : 1)) : [c])));
+      t.rowHeights = wrap.map((w) => Math.max(8, ...w.map((l) => l.length * 5 + 3)));
+      if (ti) y += 6;
+      // Judul tidak boleh yatim: harus muat bersama header dan baris pertama.
+      const butuh = (t.judul ? 7 : 0) + (t.headers ? 8.5 + (t.rowHeights[0] || 0) : 8.5);
+      if (y + butuh > safeBottom) { y = sphAddPageWithFooter(doc); t.newPage = true; }
+      if (t.judul) {
+        doc.setFont('helvetica', 'bold');
+        doc.text(t.judul, SPH_MARGIN_X, y + 4.5);
+        doc.setFont('helvetica', 'normal');
+        y += 7;
       }
-      y += rowH;
-    });
+      if (t.headers) y = drawTableHeader(t, y);
 
-    // Bar TOTAL yang kepental sendirian ke halaman baru TIDAK dapat header kolom di PDF → dicatat biar DOCX sama.
-    let totalOrphan = false;
-    if (y + 8.5 > safeBottom) { y = sphAddPageWithFooter(doc); totalOrphan = true; }
-    doc.setFillColor(...SPH_BRAND);
-    doc.setDrawColor(...SPH_BORDER_COLOR);
-    doc.setLineWidth(SPH_BORDER_WIDTH);
-    doc.rect(SPH_MARGIN_X, y, tableW, 8.5, 'FD');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(SPH_FONT_SIZE);
-    doc.text('TOTAL VALUE', SPH_MARGIN_X + widths[0] + widths[1] + widths[2] - 1.5, y + 5.8, { align: 'right' });
-    doc.text(S.rupiah(grandTotal), SPH_MARGIN_X + widths[0] + widths[1] + widths[2] + widths[3] + widths[4] + widths[5] - 1.5, y + 5.8, { align: 'right' });
-    doc.setTextColor(17, 24, 39);
-    y += 15;
+      t.rows.forEach((r, idx) => {
+        const rowH = t.rowHeights[idx];
+        if (y + rowH > safeBottom) { y = sphAddPageWithFooter(doc); y = drawTableHeader(t, y); }
+        doc.setFontSize(SPH_FONT_SIZE);
+        if (idx % 2 === 0) { doc.setFillColor(...SPH_ZEBRA_COLOR); doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'F'); }
+        doc.setDrawColor(...SPH_BORDER_COLOR);
+        doc.setLineWidth(SPH_BORDER_WIDTH);
+        doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'S');
+        let gx = SPH_MARGIN_X;
+        for (let ci = 0; ci < t.widths.length - 1; ci++) { gx += t.widths[ci]; doc.line(gx, y, gx, y + rowH); }
+        // Ditulis per baris (bukan per kolom) supaya teks tetap rapi saat di-copas dari PDF.
+        // getLineHeight() jsPDF dalam point, harus dibagi scaleFactor untuk dapat mm.
+        const lineH = doc.getLineHeight() / doc.internal.scaleFactor;
+        const lineCount = Math.max(...wrap[idx].map((l) => l.length));
+        for (let li = 0; li < lineCount; li++) {
+          const ly2 = y + 5.2 + li * lineH;
+          let x = SPH_MARGIN_X;
+          t.widths.forEach((w, i) => {
+            const teks = wrap[idx][i]?.[li];
+            if (t.aligns[i] === 'link') {
+              if (li === 0) {
+                if (r.link) {
+                  doc.setTextColor(...SPH_LINK_COLOR);
+                  doc.textWithLink('Lihat di e-Katalog', x + w / 2, ly2, { url: r.link, align: 'center' });
+                } else {
+                  doc.setTextColor(156, 163, 175);
+                  doc.text('-', x + w / 2, ly2, { align: 'center' });
+                }
+                doc.setTextColor(17, 24, 39);
+              }
+            } else if (teks !== undefined) {
+              if (t.aligns[i] === 'c') doc.text(teks, x + w / 2, ly2, { align: 'center' });
+              else if (t.aligns[i] === 'r') doc.text(teks, x + w - 1.5, ly2, { align: 'right' });
+              else doc.text(teks, x + 1.5, ly2);
+            }
+            x += w;
+          });
+        }
+        y += rowH;
+      });
+
+      if (t.bar) {
+        // Bar total yang terpental sendirian ke halaman baru tidak dapat header kolom.
+        if (y + 8.5 > safeBottom) { y = sphAddPageWithFooter(doc); t.barOrphan = true; }
+        const xAt = (n) => SPH_MARGIN_X + t.widths.slice(0, n).reduce((a, b) => a + b, 0);
+        doc.setFillColor(...SPH_BRAND);
+        doc.setDrawColor(...SPH_BORDER_COLOR);
+        doc.setLineWidth(SPH_BORDER_WIDTH);
+        doc.rect(SPH_MARGIN_X, y, tableW, 8.5, 'FD');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(SPH_FONT_SIZE);
+        doc.text(t.bar.label, xAt(t.bar.split) - 1.5, y + 5.8, { align: 'right' });
+        doc.text(t.bar.nilai, xAt(t.bar.end) - 1.5, y + 5.8, { align: 'right' });
+        doc.setTextColor(17, 24, 39);
+        y += 8.5;
+      }
+    });
+    y += 6.5;
 
     doc.setFontSize(SPH_FONT_SIZE);
     const ketentuanH = 7 + 6.5 + 6.5 + 9;
@@ -1715,13 +1750,12 @@ async function sphGenerate() {
     try {
       sphStatusEl.textContent = 'Menyusun versi Word…';
       const { blob: docxBlob, warnings: docxWarnings } = await sphBuildDocxBlob({
-        modeSwastaOutput: S.modeSwastaOutput,
         headerAsset: sphHeaderAsset, headerW: company.headerWidthMm || 45, headerH,
         footerAsset: sphFooterAsset, footerH: footerLayout.h || 0, safeBottom,
         ttdAsset: sphTtdAsset, sigW, sigH: sigHForLayout, sigTopOffset: SIG_TOP_OFFSET, nameGapActual, signColX,
         namaPt, namaRs, namaSales, nomorSph, tanggalSurat,
         introText, introLineCount: introLines.length, closingText, closingLineCount: closingLines.length,
-        table: { headers, widths, rows: items }, mainRowHeights, totalOrphan, closingNewPage, grandTotal,
+        tables, closingNewPage,
         lampiran: lampiranModel,
       });
       const docxUrl = URL.createObjectURL(docxBlob);
@@ -1741,9 +1775,8 @@ async function sphGenerate() {
     sphStatusEl.textContent = `Siap — ${items.length} produk, total ${S.rupiah(grandTotal)}.`;
 
     // ── Simpan data buat Record SPH ──
-    const detailPenawaran = items
-      .map(i => `${i.deskripsi}${i.qty ? ` (x${i.qty})` : ''}`)
-      .join('; ');
+    const rincian = (arr) => arr.map(i => `${i.deskripsi}${i.qty ? ` (x${i.qty})` : ''}`).join('; ');
+    const detailPenawaran = grup.map((g) => (g.judul ? `${g.judul}: ` : '') + rincian(g.items)).join(' | ');
     sphLastRecord = {
       sesiGabungan: hasilGabung.sumber.map((x) => ({ id: String(x.id), nama: x.nama, produk: x.items.length })),
       nomorSph,
