@@ -39,8 +39,12 @@ export function buatGabungSesi(S) {
   const punyaku = () => (milikSesiIni() ? { sumber, summary } : { sumber: [], summary: {} });
   function bagian(utama = S.clipboard) {
     const sec = (S.checklistSections || []);
-    return [{ sid: 'utama', judulAwal: sec.length === 1 ? sec[0].nama_section : '', items: utama },
-      ...punyaku().sumber.map((s) => ({ sid: s.id, items: s.items }))];
+    // Nama RS tiap sesi sering sudah berisi nama ruangnya (mis. "RS X - ICU"): jadi judul bawaan kelompok, dan nama lengkap
+    // (+ sales) ditampilkan di editor sebagai keterangan sumber. Sebelumnya cuma "Kebutuhan 1, 2, ...".
+    const rsSaja = (nama) => String(nama || '').split(' · ')[0].trim();
+    const namaUtama = String(S.inpRs?.value || '').trim();
+    return [{ sid: 'utama', judulAwal: sec.length === 1 ? sec[0].nama_section : namaUtama, nama: namaUtama ? `${namaUtama} (sesi ini)` : 'Sesi ini', items: utama },
+      ...punyaku().sumber.map((s) => ({ sid: s.id, judulAwal: rsSaja(s.nama), nama: s.nama, items: s.items }))];
   }
 
   function bukaEditor() {
