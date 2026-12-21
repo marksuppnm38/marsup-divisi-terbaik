@@ -4310,3 +4310,9 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   .se-baris select{grid-column:3}
 }
 .gs-aksi{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.gs-kebutuhan{display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer}
+.gs-kebutuhan input{width:18px;height:18px;margin:1px 0 0;flex:none}
+.gs-kebutuhan small{display:block;font-size:12px;opacity:.75}
+.se-dialog textarea.se-butuh{display:block;width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:13px;color:inherit;background:var(--surface,Canvas);border:1px solid var(--border,#8886);border-left:3px solid #12744a;border-radius:6px;padding:6px 8px}
+.se-nama label{display:block;margin-top:6px}

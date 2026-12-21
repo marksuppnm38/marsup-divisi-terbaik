@@ -1,6 +1,6 @@
 // UI + data "Gabung sesi", dipakai SPH dan Export Excel. Pilihan disimpan per sesi aktif; produk dan qty di sesi asal tidak diubah (hanya link e-Katalog yang bisa disegarkan).
 import { gabungItem, gabungKebutuhan, ATURAN } from './gabung-sesi-logic.js';
-import { susunSummary, untukCetak, summaryAktif } from './summary-logic.js';
+import { susunSummary, untukCetak, summaryAktif, kebutuhanBelumDitawarkan } from './summary-logic.js';
 import { bukaEditorSummary } from './summary-editor.js';
 import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 
@@ -10,6 +10,7 @@ export function buatGabungSesi(S) {
   let summary = {};      // susunan & editan summary SPH (lihat summary-logic.js)
   let menyimpan = Promise.resolve();
   let belumTersimpan = null; // id sesi yang simpan ke servernya gagal: jangan ditimpa data lama
+  const butuhLain = new Map(); // id sesi sumber -> { items, sections } Kebutuhan RS-nya
   let generasi = 0;      // naik saat sesi berganti: hasil fetch lama dibuang
   let pemilik = null;    // id sesi aktif yang memiliki pilihan di atas
   let kolomAda = true;   // false = migration belum dijalankan, simpan di browser saja
@@ -34,6 +35,18 @@ export function buatGabungSesi(S) {
     return (await res.json()).map(S.mapSesiItemRowToClipItem);
   }
 
+  async function ambilKebutuhan(s) {
+    const { data, error } = await S.rpc('get_permintaan_by_sesi', { p_sesi_id: s.id });
+    if (error) throw new Error(`Kebutuhan RS "${s.nama}" gagal dibaca`);
+    const items = data?.items || [];
+    items.forEach((it) => { it.matched_items = S.normalizeMatchedItems(it); });
+    return { items, sections: data?.sections || [] };
+  }
+  async function muatKebutuhan(daftar) {
+    const hasil = await Promise.all(daftar.map(ambilKebutuhan));
+    daftar.forEach((s, n) => butuhLain.set(String(s.id), hasil[n]));
+  }
+
   function ubah() { pemilik = idAktif(); render(); menyimpan = simpan(); S.gabungOnUbah?.(); }
 
   const punyaku = () => (milikSesiIni() ? { sumber, summary } : { sumber: [], summary: {} });
@@ -43,12 +56,15 @@ export function buatGabungSesi(S) {
     // (+ sales) ditampilkan di editor sebagai keterangan sumber. Sebelumnya cuma "Kebutuhan 1, 2, ...".
     const rsSaja = (nama) => String(nama || '').split(' · ')[0].trim();
     const namaUtama = String(S.inpRs?.value || '').trim();
-    return [{ sid: 'utama', judulAwal: sec.length === 1 ? sec[0].nama_section : namaUtama, nama: namaUtama ? `${namaUtama} (sesi ini)` : 'Sesi ini', items: utama },
-      ...punyaku().sumber.map((s) => ({ sid: s.id, judulAwal: rsSaja(s.nama), nama: s.nama, items: s.items }))];
+    return [{ sid: 'utama', judulAwal: sec.length === 1 ? sec[0].nama_section : namaUtama, nama: namaUtama ? `${namaUtama} (sesi ini)` : 'Sesi ini', items: utama, kebutuhan: S.checklistItems },
+      ...punyaku().sumber.map((s) => ({ sid: s.id, judulAwal: rsSaja(s.nama), nama: s.nama, items: s.items, kebutuhan: butuhLain.get(String(s.id))?.items }))];
   }
 
-  function bukaEditor() {
+  async function bukaEditor() {
     const gen = generasi;
+    try { await muatKebutuhan(punyaku().sumber); }
+    catch (e) { S.showToast(e.message, 'warning'); }
+    if (gen !== generasi || document.querySelector('.se-dialog')) return;
     if (!S.clipboard.length && !punyaku().sumber.length) return S.showToast('Clipboard masih kosong', 'warning');
     bukaEditorSummary({
       bagian: bagian(), state: punyaku().summary, hargaKey: hargaKey(), rupiah: S.rupiah, toast: S.showToast,
@@ -92,6 +108,9 @@ export function buatGabungSesi(S) {
     }
     const baru = await Promise.all((nilai?.sumber || []).map(async (s) => ({ ...s, items: await ambilItem(s.id) })));
     if (gen !== generasi || id !== idAktif()) return;
+    // Gagal di sini tidak fatal: siapkan() membaca ulang dan membatalkan kalau tetap gagal.
+    if (nilai?.summary?.kebutuhan) await muatKebutuhan(baru).catch(() => {});
+    if (gen !== generasi || id !== idAktif()) return;
     pemilik = id;
     sumber = baru;
     aturan = nilai?.aturan || {};
@@ -101,6 +120,35 @@ export function buatGabungSesi(S) {
 
   const rupiah = (items) => S.rupiah(items.reduce((t, x) => t + (Number(x[hargaKey()]) || 0) * (Number(x.qty) || 1), 0));
   const isi = (id, teks) => { const n = document.getElementById(id); if (n) n.textContent = teks; };
+
+  async function aturKolomKebutuhan(nyala) {
+    const gen = generasi;
+    try {
+      await muat(); // jangan menimpa pilihan tersimpan yang belum sempat termuat
+      if (gen !== generasi) return;
+      if (!milikSesiIni()) { sumber = []; aturan = {}; summary = {}; }
+      if (nyala) await muatKebutuhan(sumber);
+    } catch (_) { render(); return S.showToast('Kebutuhan RS gagal dimuat, coba lagi', 'error'); }
+    if (gen !== generasi) return;
+    summary = { ...summary, kebutuhan: nyala };
+    ubah();
+  }
+
+  function opsiKebutuhan() {
+    const nyala = !!punyaku().summary.kebutuhan;
+    const cek = el('input', { type: 'checkbox', checked: nyala, onchange: (e) => aturKolomKebutuhan(e.target.checked) });
+    let ket = 'PPK melihat item yang diminta di samping produk yang ditawarkan.';
+    if (nyala) {
+      const semua = bagian();
+      const cetak = untukCetak(susunSummary(semua, punyaku().summary, hargaKey()));
+      const rows = cetak.flatMap((k) => k.rows);
+      const belum = kebutuhanBelumDitawarkan(semua, cetak).length;
+      ket = `${rows.filter((r) => r.butuh).length} dari ${rows.length} produk punya keterangan kebutuhan.`
+        + (belum ? ` ${belum} permintaan belum ada produknya, tidak tercetak.` : '');
+    }
+    return el('label', { className: 'gs-kebutuhan' }, cek,
+      el('span', {}, el('strong', { textContent: 'Tampilkan kebutuhan RS di tabel SPH' }), el('small', { textContent: ket })));
+  }
 
   function render() {
     const h = host();
@@ -118,7 +166,7 @@ export function buatGabungSesi(S) {
     h.replaceChildren(el('div', { className: 'gs-ringkas' }, info,
       el('span', { className: 'gs-aksi' },
         el('button', { type: 'button', className: 'gs-btn', textContent: 'Atur sumber', onclick: bukaPemilih }),
-        el('button', { type: 'button', className: 'gs-btn gs-utama', textContent: 'Edit summary', onclick: bukaEditor }))));
+        el('button', { type: 'button', className: 'gs-btn gs-utama', textContent: 'Edit summary', onclick: bukaEditor }))), opsiKebutuhan());
     isi('sph-item-count', String(jumlah));
     isi('sph-item-asal', asal);
     isi('sph-total', `${jumlah} produk · ${model ? S.rupiah(model.total) : rupiah(items)}`);
@@ -229,11 +277,12 @@ export function buatGabungSesi(S) {
     const gen = generasi;
     try {
       await muat();
-      if (!milikSesiIni() || !sumber.length) return { items: utama, sumber: [], bagian: bagian(utama), summary: punyaku().summary };
+      if (!milikSesiIni() || !sumber.length) return { items: utama, sumber: [], bagian: bagian(utama), kebutuhanGabung: S.checklistItems, summary: punyaku().summary };
       const kosong = sumber.find((s) => !s.items.length);
       if (kosong) { S.showToast(`Sesi "${kosong.nama}" sudah kosong atau terhapus. Lepas dulu di tab Buat SPH.`, 'error'); return null; }
       // Item sesi LAIN: data terbaru (termasuk harga) hanya dibenahi di memori untuk output ini (simpan:false), tidak menulis ke baris sesi sumber.
       await S.segarkanDariMaster(sumber.flatMap((s) => s.items), { link: !S.modeSwastaOutput, nama: true, penuh: true, simpan: false });
+      if (summary.kebutuhan) await muatKebutuhan(sumber);
       if (gen !== generasi) return null;
     } catch (_) { S.showToast(`Sesi gabungan gagal dibaca, ${label} tidak dibuat`, 'error'); return null; }
     const { items } = hitung(utama);
@@ -242,20 +291,18 @@ export function buatGabungSesi(S) {
     const a = analisisBrand({ items, brandOf: (k) => S.brandTahu(k) });
     if (!a.ok) { S.showToast(`Brand sebagian produk belum terbaca, ${label} tidak dibuat`, 'error'); return null; }
     if (a.campur && !(await S.showConfirmModal({ title: 'Ada brand lain di gabungan', text: teksPopupCampur(a, { label }), okText: `Lanjut ${label}`, cancelText: 'Batal', danger: true, multiline: true }))) return null;
-    return gen === generasi ? { items, sumber: sumber.slice(), bagian: bagian(utama), summary } : null;
+    if (gen !== generasi) return null;
+    const semua = bagian(utama);
+    const kebutuhanGabung = gabungKebutuhan([{ items: S.checklistItems, sections: S.checklistSections },
+      ...sumber.map((s) => butuhLain.get(String(s.id)) || { items: [], sections: [] })], aturan).items;
+    return { items, sumber: sumber.slice(), bagian: semua, kebutuhanGabung, summary };
   }
 
   // Kebutuhan RS gabungan untuk Export Excel. Gagal baca salah satu = throw.
   async function kebutuhan(sumberDipakai) {
     const utama = { items: S.checklistItems, sections: S.checklistSections };
     if (!sumberDipakai.length) return utama;
-    const lain = await Promise.all(sumberDipakai.map(async (s) => {
-      const { data, error } = await S.rpc('get_permintaan_by_sesi', { p_sesi_id: s.id });
-      if (error) throw new Error(`Kebutuhan RS "${s.nama}" gagal dibaca`);
-      const items = data?.items || [];
-      items.forEach((it) => { it.matched_items = S.normalizeMatchedItems(it); });
-      return { items, sections: data?.sections || [] };
-    }));
+    const lain = await Promise.all(sumberDipakai.map(ambilKebutuhan));
     return gabungKebutuhan([utama, ...lain], aturan);
   }
 

@@ -2,7 +2,7 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
-import { susunSummary, untukCetak, itemLampiran, summaryAktif } from './summary-logic.js';
+import { susunSummary, untukCetak, itemLampiran, summaryAktif, blokKebutuhan, kebutuhanBelumDitawarkan } from './summary-logic.js';
 
 export function installSph(S) {
 // ══════════════════════════════════════════
@@ -1085,7 +1085,7 @@ async function sphBuildDocxBlob(m) {
   }
 
   // ---- helper dasar ----
-  const run = (text, o = {}) => new TextRun({ text, font: FONT, size: SZ, bold: o.bold || undefined, color: o.color || C_TEXT });
+  const run = (text, o = {}) => new TextRun({ text, font: FONT, size: o.size || SZ, bold: o.bold || undefined, color: o.color || C_TEXT, break: o.break });
   const para = (children, o = {}) => new Paragraph({
     children,
     alignment: o.align,
@@ -1104,6 +1104,7 @@ async function sphBuildDocxBlob(m) {
   const cell = (w, children, o = {}) => new TableCell({
     width: { size: w, type: WidthType.DXA },
     columnSpan: o.span || undefined,
+    rowSpan: o.rowSpan || undefined,
     verticalAlign: o.vAlign || VerticalAlign.TOP,
     margins: { top: sphTw(o.mTop === undefined ? 5.2 - BO : o.mTop), bottom: sphTw(o.mBottom || 0), left: o.padTw === undefined ? PAD_TW : o.padTw, right: o.padTw === undefined ? PAD_TW : o.padTw },
     shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined,
@@ -1118,7 +1119,7 @@ async function sphBuildDocxBlob(m) {
     width: { size: contentTw, type: WidthType.DXA }, columnWidths: cols, layout: TableLayoutType.FIXED, borders: TBL_BORDERS, rows,
   });
   const HDR_TOP = 5.8 - BO;                                           // baseline teks header/total bar = 5.8mm dari atas bar
-  const hdrCell = (w, text, o = {}) => cell(w, [para([run(text, { color: 'FFFFFF' })], { align: o.align, keepNext: o.keepNext })], { fill: C_BRAND, mTop: HDR_TOP, ...o });
+  const hdrCell = (w, text, o = {}) => cell(w, [para([run(text, { color: 'FFFFFF', size: o.size })], { align: o.align, keepNext: o.keepNext })], { fill: C_BRAND, mTop: HDR_TOP, ...o });
   const inlineImg = (img, wMm, hMm) => new ImageRun({ data: img.bytes, type: img.type, transformation: { width: sphPx(wMm), height: sphPx(hMm) } });
   const floatImg = (img, xMm, yMm, wMm, hMm) => new ImageRun({
     data: img.bytes, type: img.type, transformation: { width: sphPx(wMm), height: sphPx(hMm) },
@@ -1172,17 +1173,23 @@ async function sphBuildDocxBlob(m) {
   const ringkasan = m.tables.flatMap((t, ti) => {
     const cols = colTw(t.widths);
     const sum = (a, b) => cols.slice(a, b).reduce((x, y) => x + y, 0);
-    const rows = t.headers ? [row(8.5, t.headers.map((h, i) => hdrCell(cols[i], h, { keepNext: t.utuh })), { header: true })] : [];
+    const rows = t.headers ? [row(8.5, t.headers.map((h, i) => hdrCell(cols[i], h, { keepNext: t.utuh, size: t.size && t.size * 2 })), { header: true })] : [];
+    const size = t.size && t.size * 2; // half-point
+    let grupKe = -1;
     t.rows.forEach((r, idx) => {
-      const fill = idx % 2 === 0 ? C_ZEBRA : undefined;
+      if (!t.gabung || r.span) grupKe++;
+      const fill = grupKe % 2 === 0 ? C_ZEBRA : undefined;
+      const menyambung = t.utuh || (t.gabung && t.rows[idx + 1]?.span === 0); // satu grup diusahakan sehalaman
+      const baris = (teks) => String(teks).split('\n').map((s, n) => run(s, { size, break: n ? 1 : undefined }));
       rows.push(row(t.rowHeights[idx], t.aligns.map((al, i) => {
-        if (al !== 'link') return cell(cols[i], [para([run(r.cells[i])], { align: ALIGN[al], keepNext: t.utuh })], { fill });
+        if (t.gabung && i < 2 && !r.span) return null; // ditutup rowSpan baris pertama grup
+        if (al !== 'link') return cell(cols[i], [para(baris(r.cells[i]), { align: ALIGN[al], keepNext: menyambung })], { fill, rowSpan: t.gabung && i < 2 ? r.span : undefined });
         // Link biru tanpa garis bawah (sama dgn textWithLink di PDF); padding 0 supaya tetap 1 baris.
         const link = r.link
-          ? para([new ExternalHyperlink({ link: r.link, children: [new TextRun({ text: 'Lihat di e-Katalog', font: FONT, size: SZ, color: C_LINK })] })], { align: AlignmentType.CENTER })
-          : para([run('-', { color: C_MUTED })], { align: AlignmentType.CENTER });
+          ? para([new ExternalHyperlink({ link: r.link, children: [new TextRun({ text: t.linkText, font: FONT, size: size || SZ, color: C_LINK })] })], { align: AlignmentType.CENTER, keepNext: menyambung })
+          : para([run('-', { color: C_MUTED, size })], { align: AlignmentType.CENTER, keepNext: menyambung });
         return cell(cols[i], [link], { fill, padTw: 0 });
-      })));
+      }).filter(Boolean)));
     });
     // Bar total = 1 bar penuh tanpa garis kolom di dalamnya (sama dgn rect 'FD' di PDF).
     let barRow = null;
@@ -1348,13 +1355,23 @@ async function sphGenerate() {
   const pisah = summaryAktif(opsi, hasilGabung.bagian.length);
   const kelompok = pisah
     ? untukCetak(susunSummary(hasilGabung.bagian, opsi, hargaKey))
-    : untukCetak(susunSummary([{ sid: 'utama', items: hasilGabung.items }], {}, hargaKey));
+    : untukCetak(susunSummary([{ sid: 'utama', items: hasilGabung.items, kebutuhan: hasilGabung.kebutuhanGabung }], { kebutuhan: opsi.kebutuhan }, hargaKey));
+  const pakaiButuh = !!opsi.kebutuhan;
   if (!kelompok.length) { S.showToast('Semua baris summary disembunyikan', 'error'); return; }
   const klipSph = pisah ? itemLampiran(kelompok, hargaKey) : hasilGabung.items;
   const tanpaHarga = pisah
     ? kelompok.flatMap((k) => k.rows.filter((r) => !r.harga).map((r) => ({ ...r.item, nama_produk: r.nama, [hargaKey]: 0 })))
     : klipSph.filter(S.itemTanpaHarga);
   if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaHarga }))) return;
+  if (pakaiButuh) {
+    const sumberButuh = pisah ? hasilGabung.bagian : [{ sid: 'utama', kebutuhan: hasilGabung.kebutuhanGabung }];
+    const belum = kebutuhanBelumDitawarkan(sumberButuh, kelompok);
+    if (belum.length && !(await S.showConfirmModal({
+      title: `${belum.length} permintaan RS belum ditawarkan`,
+      text: `Tidak akan tercetak di SPH:\n${belum.slice(0, 8).map((t) => '• ' + t).join('\n')}${belum.length > 8 ? `\n• dan ${belum.length - 8} lainnya` : ''}`,
+      okText: 'Lanjut generate', cancelText: 'Batal', multiline: true
+    }))) return;
+  }
 
   sphGenerateBtn.disabled = true;
   sphStatusEl.textContent = 'Menyusun dokumen…';
@@ -1387,11 +1404,15 @@ async function sphGenerate() {
     // dipakai di panel pencarian. Pas mode swasta, link e-katalog SENGAJA
     // di-null-in (bukan cuma disembunyiin di render): dokumen buat customer
     // swasta gak boleh nunjukin link e-katalog resmi sama sekali.
-    const grup = kelompok.map((k) => ({
+    const grup = kelompok.map((k) => {
+      const blok = pakaiButuh ? blokKebutuhan(k.rows) : null;
+      return {
       judul: k.judulCetak,
       subtotal: k.rows.reduce((t, r) => t + r.total, 0),
       items: k.rows.map((r, n) => ({
-        no: n + 1,
+        no: blok ? blok[n].no : n + 1,
+        span: blok ? blok[n].span : 1,
+        kebutuhan: r.butuh || '-',
         kode_produk: r.kode || '-',
         deskripsi: r.nama,
         qty: r.qty,
@@ -1399,7 +1420,8 @@ async function sphGenerate() {
         total: r.total,
         link: S.modeSwastaOutput ? null : (S.cleanLinkV6(r.item.link_v6) || null)
       }))
-    }));
+    };
+    });
     const items = grup.flatMap((g) => g.items);
     const grandTotal = items.reduce((s, it) => s + it.total, 0);
     const banyak = grup.length > 1;
@@ -1441,9 +1463,11 @@ async function sphGenerate() {
     // dihilangkan total (bukan cuma dikosongin isinya), sisa lebarnya dialihin ke
     // kolom Deskripsi biar tabel tetap kepake penuh. Konsisten sama sheet Ringkasan
     // di Export ke Excel yang juga ganti dari 8 kolom jadi 7 kolom pas mode swasta.
-    const headers = S.modeSwastaOutput
-      ? ['No', 'Kode', 'Deskripsi', 'Qty', 'Harga', 'Total']
-      : ['No', 'Kode', 'Deskripsi', 'Qty', 'Harga', 'Total', 'E-Katalog v6'];
+    // Dengan kolom kebutuhan: kode pindah ke bawah nama produk dan font tabel 9pt, supaya muat di A4 tegak.
+    const headers = [...(pakaiButuh ? ['No', 'Kebutuhan RS', 'Produk Ditawarkan'] : ['No', 'Kode', 'Deskripsi']), 'Qty', 'Harga', 'Total',
+      ...(S.modeSwastaOutput ? [] : [pakaiButuh ? 'E-Katalog' : 'E-Katalog v6'])];
+    const tableSize = pakaiButuh ? 9 : SPH_FONT_SIZE;
+    const linkText = pakaiButuh ? 'Lihat' : 'Lihat di e-Katalog';
     // Lebar kolom Harga/Total DIHITUNG DINAMIS dari angka terpanjang yang
     // beneran ada di data (termasuk grandTotal), bukan angka tebakan tetap
     // lagi. Sebelumnya sempet dilebarin manual ke 30/33mm — cukup buat
@@ -1464,16 +1488,17 @@ async function sphGenerate() {
     // produk emang udah pasti wrap jadi 2-3 baris pendek gitu, ga masalah)
     // biar Deskripsi tetep dapet lantai minimum 22mm dan total lebar kolom
     // selalu PAS SAMA DENGAN lebar tabel (gak meleset render grid-nya).
-    doc.setFontSize(SPH_FONT_SIZE);
+    doc.setFontSize(tableSize);
     const amountTexts = items.flatMap(it => [S.rupiah(it.harga), S.rupiah(it.total)]).concat([S.rupiah(grandTotal)]);
     const maxAmountTextW = Math.max(...amountTexts.map(t => doc.getTextWidth(t)));
     // +1.5mm padding kanan (posisi rata-kanan teks) + 1.5mm jarak aman ke
     // garis pembatas kolom sebelumnya + 1mm buffer ekstra.
-    const amountColW = Math.max(26, Math.ceil(maxAmountTextW + 4));
-    const noW = 9, qtyW = 11, katalogW = 32;
+    const amountColW = Math.max(pakaiButuh ? 22 : 26, Math.ceil(maxAmountTextW + 4));
+    const noW = 9, qtyW = 11, katalogW = pakaiButuh ? 18 : 32;
     const fixedW = S.modeSwastaOutput ? noW + qtyW : noW + qtyW + katalogW;
     const kodeDescBudget = tableW - fixedW - amountColW * 2;
-    const kodeW = Math.min(24, Math.max(16, kodeDescBudget - 22));
+    // Kolom kedua: kode produk, atau teks kebutuhan RS (sekitar 42% dari sisa lebar).
+    const kodeW = pakaiButuh ? Math.round(kodeDescBudget * 0.42) : Math.min(24, Math.max(16, kodeDescBudget - 22));
     const descW = kodeDescBudget - kodeW;
     const widths = S.modeSwastaOutput
       ? [noW, kodeW, descW, qtyW, amountColW, amountColW]
@@ -1481,9 +1506,10 @@ async function sphGenerate() {
     // Daftar tabel: satu per kelompok, lalu rekap. Model yang sama dipakai versi .docx.
     const itemAligns = S.modeSwastaOutput ? ['l', 'l', 'l', 'c', 'r', 'r'] : ['l', 'l', 'l', 'c', 'r', 'r', 'link'];
     const tables = grup.map((g) => ({
-      judul: g.judul, headers, widths, aligns: itemAligns,
+      judul: g.judul, headers, widths, aligns: itemAligns, size: tableSize, linkText, gabung: pakaiButuh,
       rows: g.items.map((i) => ({
-        cells: [String(i.no), i.kode_produk, i.deskripsi, String(i.qty), S.rupiah(i.harga), S.rupiah(i.total)], link: i.link,
+        cells: [String(i.no), ...(pakaiButuh ? [i.kebutuhan, `${i.deskripsi}\n${i.kode_produk}`] : [i.kode_produk, i.deskripsi]), String(i.qty), S.rupiah(i.harga), S.rupiah(i.total)],
+        link: i.link, span: i.span,
       })),
       bar: banyak
         ? (pakaiSubtotal ? { label: 'SUBTOTAL', nilai: S.rupiah(g.subtotal), split: 3, end: 6 } : null)
@@ -1502,6 +1528,7 @@ async function sphGenerate() {
     }
 
     function drawTableHeader(t, yy) {
+      doc.setFontSize(t.size || SPH_FONT_SIZE);
       doc.setFillColor(...SPH_BRAND);
       doc.setDrawColor(...SPH_BORDER_COLOR);
       doc.setLineWidth(SPH_BORDER_WIDTH);
@@ -1516,14 +1543,32 @@ async function sphGenerate() {
     }
 
     tables.forEach((t, ti) => {
-      doc.setFontSize(SPH_FONT_SIZE);
-      const wrap = t.rows.map((r) => r.cells.map((c, i) => (t.aligns[i] === 'l' ? doc.splitTextToSize(c, t.widths[i] - (i ? 3 : 1)) : [c])));
-      t.rowHeights = wrap.map((w) => Math.max(8, ...w.map((l) => l.length * 5 + 3)));
+      const size = t.size || SPH_FONT_SIZE;
+      doc.setFontSize(size);
+      const lineH = doc.getLineHeight() / doc.internal.scaleFactor; // point -> mm
+      const tinggi = (n) => Math.max(8, t.gabung ? n * lineH + 3.5 : n * 5 + 3);
+      const bungkus = (c, i) => (t.aligns[i] === 'l' ? doc.splitTextToSize(c, t.widths[i] - (i ? 3 : 1)) : [c]);
+      const wrap = t.rows.map((r) => r.cells.map(bungkus));
+      // Sel No + Kebutuhan yang digabung dihitung terpisah dari tinggi tiap baris produk.
+      t.rowHeights = wrap.map((w) => tinggi(Math.max(...w.map((l, i) => (t.gabung && i < 2 ? 1 : l.length)))));
+      const tinggiGrup = [];
+      if (t.gabung) {
+        t.rows.forEach((r, i) => {
+          if (!r.span) return;
+          const jumlah = () => t.rowHeights.slice(i, i + r.span).reduce((a, b) => a + b, 0);
+          const kurang = tinggi(wrap[i][1].length) - jumlah();
+          if (kurang > 0) t.rowHeights[i + r.span - 1] += kurang;
+          tinggiGrup[i] = jumlah();
+        });
+      }
       if (ti) y += 6;
-      // Judul tidak boleh yatim: harus muat bersama header dan baris pertama.
-      const butuh = (t.judul ? 7 : 0) + (t.headers ? 8.5 + (t.rowHeights[0] || 0) : 8.5);
+      // Judul tidak boleh yatim: harus muat bersama header dan baris (atau grup) pertama.
+      const isiHalaman = safeBottom - (SPH_MARGIN_TOP + (headerH ? headerH + 8 : 0)) - 8.5 - 7;
+      const pertama = tinggiGrup[0] <= isiHalaman ? tinggiGrup[0] : t.rowHeights[0];
+      const butuh = (t.judul ? 7 : 0) + (t.headers ? 8.5 + (pertama || 0) : 8.5);
       if (y + butuh > safeBottom) { y = sphAddPageWithFooter(doc); t.newPage = true; }
       if (t.judul) {
+        doc.setFontSize(SPH_FONT_SIZE);
         doc.setFont('helvetica', 'bold');
         doc.text(t.judul, SPH_MARGIN_X, y + 4.5);
         doc.setFont('helvetica', 'normal');
@@ -1531,42 +1576,81 @@ async function sphGenerate() {
       }
       if (t.headers) y = drawTableHeader(t, y);
 
+      const tulis = (teks, i, x, ly) => {
+        const w = t.widths[i];
+        if (t.aligns[i] === 'c') doc.text(teks, x + w / 2, ly, { align: 'center' });
+        else if (t.aligns[i] === 'r') doc.text(teks, x + w - 1.5, ly, { align: 'right' });
+        else doc.text(teks, x + 1.5, ly);
+      };
+      const xKol = (n) => SPH_MARGIN_X + t.widths.slice(0, n).reduce((a, b) => a + b, 0);
+      let grupKe = -1;
+      let sisaButuh = null; // { no, baris } teks sel gabungan yang belum tercetak
       t.rows.forEach((r, idx) => {
-        const rowH = t.rowHeights[idx];
-        if (y + rowH > safeBottom) { y = sphAddPageWithFooter(doc); y = drawTableHeader(t, y); }
-        doc.setFontSize(SPH_FONT_SIZE);
-        if (idx % 2 === 0) { doc.setFillColor(...SPH_ZEBRA_COLOR); doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'F'); }
+        let rowH = t.rowHeights[idx];
+        const mulaiGrup = !t.gabung || r.span > 0;
+        if (mulaiGrup) grupKe++;
+        // Grup yang muat dalam satu halaman tidak dipecah.
+        const perlu = t.gabung && r.span && tinggiGrup[idx] <= isiHalaman ? tinggiGrup[idx] : rowH;
+        let pindah = false;
+        if (y + perlu > safeBottom) { y = sphAddPageWithFooter(doc); y = drawTableHeader(t, y); pindah = true; }
+        doc.setFontSize(size);
+        const mulaiPotongan = t.gabung && (r.span || pindah);
+        if (mulaiPotongan && r.span) sisaButuh = { no: wrap[idx][0], baris: wrap[idx][1] };
+        // Potongan grup yang ada di halaman ini: teks gabungan ditulis sekali, sisanya lanjut di halaman berikut.
+        let isi = null, muat = 0;
+        if (mulaiPotongan) {
+          let akhir = idx;
+          let tinggiPotongan = rowH;
+          while (t.rows[akhir + 1]?.span === 0 && y + tinggiPotongan + t.rowHeights[akhir + 1] <= safeBottom) tinggiPotongan += t.rowHeights[++akhir];
+          isi = sisaButuh.baris.length ? sisaButuh.baris : ['(lanjutan)'];
+          muat = Math.max(1, Math.floor((tinggiPotongan - 3.5) / lineH + 0.01));
+          // Potongan terakhir: kalau teks belum habis, baris terakhirnya ditinggikan supaya tidak ada yang hilang.
+          if (t.rows[akhir + 1]?.span !== 0 && isi.length > muat) {
+            const tambahan = (isi.length - muat) * lineH;
+            t.rowHeights[akhir] += tambahan;
+            tinggiPotongan += tambahan;
+            muat = isi.length;
+            rowH = t.rowHeights[idx];
+          }
+          // Latar sel gabungan digambar sekaligus, supaya baris berikutnya tidak menimpa teksnya.
+          if (grupKe % 2 === 0) { doc.setFillColor(...SPH_ZEBRA_COLOR); doc.rect(SPH_MARGIN_X, y, xKol(2) - SPH_MARGIN_X, tinggiPotongan, 'F'); }
+        }
+        const xLatar = t.gabung ? xKol(2) : SPH_MARGIN_X;
+        if (grupKe % 2 === 0) { doc.setFillColor(...SPH_ZEBRA_COLOR); doc.rect(xLatar, y, SPH_MARGIN_X + tableW - xLatar, rowH, 'F'); }
         doc.setDrawColor(...SPH_BORDER_COLOR);
         doc.setLineWidth(SPH_BORDER_WIDTH);
-        doc.rect(SPH_MARGIN_X, y, tableW, rowH, 'S');
-        let gx = SPH_MARGIN_X;
-        for (let ci = 0; ci < t.widths.length - 1; ci++) { gx += t.widths[ci]; doc.line(gx, y, gx, y + rowH); }
+        for (let ci = 0; ci <= t.widths.length; ci++) doc.line(xKol(ci), y, xKol(ci), y + rowH);
+        // Garis atas digambar ulang karena latar baris ini menimpa separuh garis bawah baris sebelumnya.
+        doc.line(t.gabung && !r.span && !pindah ? xKol(2) : SPH_MARGIN_X, y, SPH_MARGIN_X + tableW, y);
+        // Garis bawah dilewati di kolom gabungan, kecuali grup selesai atau halaman habis.
+        const next = t.rows[idx + 1];
+        const menyambung = t.gabung && next && !next.span && y + rowH + t.rowHeights[idx + 1] <= safeBottom;
+        doc.line(menyambung ? xKol(2) : SPH_MARGIN_X, y + rowH, SPH_MARGIN_X + tableW, y + rowH);
+        if (mulaiPotongan) {
+          tulis(String(sisaButuh.no), 0, xKol(0), y + 5.2);
+          isi.slice(0, muat).forEach((teks, li) => tulis(teks, 1, xKol(1), y + 5.2 + li * lineH));
+          sisaButuh.baris = isi === sisaButuh.baris ? isi.slice(muat) : [];
+        }
         // Ditulis per baris (bukan per kolom) supaya teks tetap rapi saat di-copas dari PDF.
-        // getLineHeight() jsPDF dalam point, harus dibagi scaleFactor untuk dapat mm.
-        const lineH = doc.getLineHeight() / doc.internal.scaleFactor;
-        const lineCount = Math.max(...wrap[idx].map((l) => l.length));
+        const lineCount = Math.max(...wrap[idx].map((l, i) => (t.gabung && i < 2 ? 1 : l.length)));
         for (let li = 0; li < lineCount; li++) {
           const ly2 = y + 5.2 + li * lineH;
-          let x = SPH_MARGIN_X;
           t.widths.forEach((w, i) => {
+            if (t.gabung && i < 2) return;
+            const x = xKol(i);
             const teks = wrap[idx][i]?.[li];
             if (t.aligns[i] === 'link') {
               if (li === 0) {
                 if (r.link) {
                   doc.setTextColor(...SPH_LINK_COLOR);
-                  doc.textWithLink('Lihat di e-Katalog', x + w / 2, ly2, { url: r.link, align: 'center' });
+                  doc.textWithLink(t.linkText, x + w / 2, ly2, { url: r.link, align: 'center' });
                 } else {
                   doc.setTextColor(156, 163, 175);
                   doc.text('-', x + w / 2, ly2, { align: 'center' });
                 }
                 doc.setTextColor(17, 24, 39);
               }
-            } else if (teks !== undefined) {
-              if (t.aligns[i] === 'c') doc.text(teks, x + w / 2, ly2, { align: 'center' });
-              else if (t.aligns[i] === 'r') doc.text(teks, x + w - 1.5, ly2, { align: 'right' });
-              else doc.text(teks, x + 1.5, ly2);
-            }
-            x += w;
+            } else if (teks !== undefined) tulis(teks, i, x, ly2);
           });
         }
         y += rowH;

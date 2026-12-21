@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { susunSummary, untukCetak, itemLampiran, summaryAktif } from './summary-logic.js';
+import { susunSummary, untukCetak, itemLampiran, summaryAktif, blokKebutuhan, kebutuhanBelumDitawarkan } from './summary-logic.js';
 
 const it = (kode, qty, harga) => ({ kode_produk: kode, nama_produk: 'N ' + kode, qty, harga_ekat: harga });
 const bagian = [
@@ -61,4 +61,28 @@ test('judul bawaan = nama sumber; nama kembar dibedakan; keterangan sumber & asa
 test('judul bawaan nama sumber ikut tercetak bila judul kustom kosong dan sumber > 1', () => {
   const b = [{ sid: 'utama', judulAwal: 'RS X - IBS', items: [it('A', 1, 10)] }, { sid: '7', judulAwal: 'RS X - ICU', items: [it('B', 1, 10)] }];
   assert.deepEqual(untukCetak(susunSummary(b)).map((k) => k.judulCetak), ['RS X - IBS', 'RS X - ICU']);
+});
+
+const minta = (id, raw_text, qty_diminta, ...kode) => ({ id, raw_text, qty_diminta, matched_items: kode.map((k) => ({ kode_produk: k })) });
+
+test('kolom kebutuhan: urut sesuai permintaan RS, produk satu permintaan digabung', () => {
+  const b = [{ sid: 'utama', items: [it('A', 1, 1), it('B', 1, 1), it('C', 1, 1), it('D', 1, 1)],
+    kebutuhan: [minta(1, 'Gunting', 2, 'C', 'A'), minta(2, 'Klem', null, 'B'), minta(3, 'Bor', 1)] }];
+  const cetak = untukCetak(susunSummary(b, { kebutuhan: true }));
+  const rows = cetak[0].rows;
+  assert.deepEqual(rows.map((r) => [r.kode, r.butuh]), [['A', 'Gunting (diminta 2)'], ['C', 'Gunting (diminta 2)'], ['B', 'Klem'], ['D', '']]);
+  assert.deepEqual(blokKebutuhan(rows), [{ no: 1, span: 2 }, { no: 1, span: 0 }, { no: 2, span: 1 }, { no: 3, span: 1 }]);
+  assert.deepEqual(kebutuhanBelumDitawarkan(b, cetak), ['Bor']);
+});
+
+test('kebutuhan per sumber tidak bocor ke sesi lain; editan teks menang', () => {
+  const b = [{ sid: 'utama', items: [it('A', 1, 1)], kebutuhan: [minta(1, 'Gunting', 1, 'A'), minta(2, 'Jarum', 1, 'A')] },
+    { sid: '7', items: [it('A', 1, 1), it('B', 1, 1)] }];
+  const m = susunSummary(b, { kebutuhan: true, baris: { '7|B': { butuh: 'Manual' } } });
+  assert.deepEqual(m.kelompok.map((k) => k.rows.map((r) => r.butuh)), [['Gunting (diminta 1)\nJarum (diminta 1)'], ['', 'Manual']]);
+});
+
+test('tanpa opsi kebutuhan urutan produk tidak berubah', () => {
+  const b = [{ sid: 'utama', items: [it('A', 1, 1), it('B', 1, 1)], kebutuhan: [minta(1, 'x', 1, 'B')] }];
+  assert.deepEqual(susunSummary(b).kelompok[0].rows.map((r) => r.kode), ['A', 'B']);
 });
