@@ -381,6 +381,8 @@ async function touchSesiUpdatedAt(id) {
 async function createSesiRow() {
   const body = {
     nama_rs: S.inpRs.value.trim() || null,
+    // hanya dikirim kalau diisi: bikin sesi tetap jalan walau migration label belum ada
+    ...(S.inpLabel.value.trim() ? { label: S.inpLabel.value.trim() } : {}),
     nama_sales: S.inpSales.value.trim() || null,
     pic_marsup: S.inpMarsup.value.trim() || null,
     pagu: (typeof S.checklistPagu !== 'undefined' ? S.checklistPagu : null),
@@ -631,8 +633,10 @@ S.headerFieldsSesiDeclined = false;
 // Untuk isDirty() keep-alive (index.js): ada ketikan header yang masih menunggu debounce, atau PATCH-nya masih jalan.
 let headerSavePending = false;
 let headerSaveInflight = 0;
-[S.inpRs, S.inpSales, S.inpMarsup].forEach(inp => {
+let labelBerubah = false;
+[S.inpRs, S.inpSales, S.inpMarsup, S.inpLabel].forEach(inp => {
   inp.addEventListener('input', () => {
+    if (inp === S.inpLabel) labelBerubah = true;
     clearTimeout(headerSaveTimer);
     setSesiSavedStatus('Menyimpan…');
     headerSavePending = true;
@@ -657,16 +661,21 @@ let headerSaveInflight = 0;
         S.markLocalWrite(SESI_TABLE, sesiId, 'nama_rs', namaRs);
         S.markLocalWrite(SESI_TABLE, sesiId, 'nama_sales', namaSales);
         S.markLocalWrite(SESI_TABLE, sesiId, 'pic_marsup', picMarsup);
+        const label = S.inpLabel.value.trim() || null;
+        const kirimLabel = labelBerubah;
+        if (kirimLabel) S.markLocalWrite(SESI_TABLE, sesiId, 'label', label);
         const hdrRes = await sesiFetch(`${SESI_TABLE}?id=eq.${sesiId}`, {
           method: 'PATCH',
           body: JSON.stringify({
             nama_rs: namaRs,
             nama_sales: namaSales,
             pic_marsup: picMarsup,
+            ...(kirimLabel ? { label } : {}),
             updated_at: new Date().toISOString()
           })
         });
         await assertOk(hdrRes, 'Gagal simpan data sesi');
+        if (kirimLabel && label === (S.inpLabel.value.trim() || null)) labelBerubah = false;
         setSesiSavedStatus('Tersimpan ✓');
       } catch (err) {
         setSesiSavedStatus('Gagal simpan: ' + err.message, true);
@@ -682,7 +691,7 @@ S.hasPendingSesiWrites = () => qtySaveTimers.size > 0 || qtyInflight.size > 0 ||
 // ---- Editing indicator: broadcast 'editing' pas fokus di salah satu field header,
 // biar kolaborator lain liat "lagi diedit siapa" — ini SOFT-locking (cuma sinyal),
 // bukan hard lock; semua tetep bisa ngedit bareng kapan aja. ----
-const RT_FIELD_MAP = [[S.inpRs, 'nama_rs'], [S.inpSales, 'nama_sales'], [S.inpMarsup, 'pic_marsup']];
+const RT_FIELD_MAP = [[S.inpRs, 'nama_rs'], [S.inpSales, 'nama_sales'], [S.inpMarsup, 'pic_marsup'], [S.inpLabel, 'label']];
 S.editingBroadcastTimer = null;
 RT_FIELD_MAP.forEach(([inp, field]) => {
   inp.addEventListener('focus', () => {

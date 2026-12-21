@@ -221,11 +221,12 @@ export const KONVERSIAN_MARKUP = `
       <div class="riwayat-scope" id="riwayat-scope" role="group" aria-label="Cari berdasarkan">
         <button type="button" class="riwayat-scope-btn active" data-scope="semua">Semua</button>
         <button type="button" class="riwayat-scope-btn" data-scope="barang"><i class="ti ti-package"></i> Barang</button>
+        <button type="button" class="riwayat-scope-btn" data-scope="permintaan"><i class="ti ti-clipboard-text"></i> Permintaan RS</button>
         <button type="button" class="riwayat-scope-btn" data-scope="transaksi"><i class="ti ti-building-hospital"></i> RS · PIC · Sales</button>
       </div>
       </div>
       <div class="pane-scroll">
-      <div class="riwayat-scope-note">Sesi yang sudah selesai — jadi order maupun enggak. Cari nama/kode barang buat tahu barang itu pernah masuk konversi mana.</div>
+      <div class="riwayat-scope-note">Sesi yang sudah selesai — jadi order maupun enggak. Cari nama/kode barang, atau kata yang diminta RS, buat nemuin konversinya.</div>
       <div id="riwayat-summary" class="riwayat-summary" style="display:none"></div>
       <div id="riwayat-list-loading" style="display:none;text-align:center;padding:24px;color:var(--text-muted)"><i class="ti ti-loader-2"></i> Memuat riwayat…</div>
       <div id="riwayat-list-error" style="display:none;color:var(--danger);font-size:12px;padding:8px 2px;line-height:1.5"></div>
@@ -504,6 +505,10 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
             <div class="form-group">
               <label>Nama RS / Instansi <span class="editing-badge" id="editing-badge-nama_rs"></span></label>
               <input id="inp-rs" type="text" placeholder="contoh: RSUD Dr. Soetomo"/>
+            </div>
+            <div class="form-group">
+              <label>Label internal (tidak tampil di SPH) <span class="editing-badge" id="editing-badge-label"></span></label>
+              <input id="inp-label" type="text" maxlength="60" placeholder="contoh: ICU tambahan"/>
             </div>
             <div class="form-group">
               <label>Nama Sales <span class="editing-badge" id="editing-badge-nama_sales"></span></label>
