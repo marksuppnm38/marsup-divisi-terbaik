@@ -10,6 +10,7 @@ import { suggestKonteks } from './auto-konversi/konteks-suggest.js';
 import { deteksiHeaderTsv, parseBarisTsv, KOLOM_DEFAULT } from './tsv-pagu.js';
 import { isTyping } from '../../../shared/shortcuts.js';
 import { urutkanPicker } from './picker-relevansi.js';
+import { brandTarget, brandTagHtml } from './saran-brand.js';
 import { grubSetChipHtml, itemPunyaGrubSet } from '../../../shared/grub-set.js';
 
 export function installPermintaanRs(S) {
@@ -1364,6 +1365,15 @@ function amFilterItems(items) {
 
 function amInClip(kode) { return S.clipboard.some(c => c.kode_produk === kode); }
 
+// Penanda brand di baris tertutup: HANYA bila brand produk usulan menyimpang dari brand target (default ROBUST) atau belum terbaca.
+// Brand target sengaja tidak ditandai di sini supaya daftar panjang tidak ramai; kartu kandidat (baris terbuka) selalu menandai.
+function amTagBrandLain(kode) {
+  const b = S.brandTahu(kode);
+  const target = brandTarget(S.selectedBrand);
+  const menyimpang = b === undefined || b === null || (String(b).trim() !== '' && String(b).trim().toUpperCase() !== target);
+  return menyimpang ? brandTagHtml(b, escapeHtmlAttr, { target }) : '';
+}
+
 // Baris usulan di bawah nama item (baris ketutup): label hasil + produk teratas, satu baris.
 function amLineHtml(item) {
   const m = amFor(item);
@@ -1377,7 +1387,7 @@ function amLineHtml(item) {
   const label = hanyaBelum ? 'Belum siap' : (diblokir ? 'Tidak dipakai' : (AM_LABEL[h.status] || h.status));
   const nama = kode ? (m.nama || kode) : '';
   const isi = kode
-    ? `<span class="kb-am-prod">${escapeHtmlAttr(nama)}<span class="kb-am-kode">${escapeHtmlAttr(kode)}</span></span>`
+    ? `<span class="kb-am-prod">${escapeHtmlAttr(nama)}<span class="kb-am-kode">${escapeHtmlAttr(kode)}</span>${amTagBrandLain(kode)}</span>`
     : `<span class="kb-am-prod kb-am-none">${hanyaBelum ? `${belum.length} produk cocok, belum siap dijual` : escapeHtmlAttr(h.reason)}</span>`;
   const why = h.status === 'REVIEW' && !hanyaBelum && AM_WHY[h.reason_key] ? `<span class="kb-am-why">${AM_WHY[h.reason_key]}</span>` : '';
   const cls = hanyaBelum ? 'review' : h.status.toLowerCase();
@@ -1443,7 +1453,7 @@ function amCandRowHtml(item, c, top) {
   return `<div class="kb-cmp-row${top ? ' top' : ''}">
     <div class="kb-cmp-info">
       <div class="kb-cmp-name">${top ? '<span class="kb-cmp-arrow" aria-hidden="true">→</span>' : ''}${tokensToHtml(bd.produk, escapeHtmlAttr, judul)}</div>
-      <div class="kb-cmp-sub"><span class="kb-cmp-kode"${ukTitle}>${escapeHtmlAttr(c.kode)}</span>${asal ? `<span>${escapeHtmlAttr(asal)}</span>` : ''}${catatan}${siapNote}</div>
+      <div class="kb-cmp-sub">${brandTagHtml(S.brandTahu(c.kode), escapeHtmlAttr, { target: brandTarget(S.selectedBrand) })}<span class="kb-cmp-kode"${ukTitle}>${escapeHtmlAttr(c.kode)}</span>${asal ? `<span>${escapeHtmlAttr(asal)}</span>` : ''}${catatan}${siapNote}</div>
     </div>
     ${amUseBtnHtml(item, c.kode)}
   </div>`;
@@ -3412,6 +3422,13 @@ S.kbList.addEventListener('click', async (e) => {
     const m = amFor(item);
     amAltPref.set(itemId, !amAltOpen(item, m ? m.hasil : {}));
     S.patchChecklistItem(itemId, {}); // render ulang baris ini saja (scroll daftar tidak loncat)
+    return;
+  }
+
+  if (action === 'toggle-brand-lain') {
+    // Bagian "Brand lain" pada saran Dictionary: dilipat secara default (kecuali tak ada saran brand utama sama sekali).
+    S.setBrandLainSaran(itemId, el.getAttribute('aria-expanded') !== 'true');
+    S.patchChecklistItem(itemId, {});
     return;
   }
 
