@@ -55,9 +55,11 @@ S.switchDoor = switchDoor;
 const kodeExactCache = new Map(); // kode (lowercase) -> { produk: row|null } — cuma hasil sukses
 S.kodeExactCache = kodeExactCache; // dibersihin Generator Link Katalog (/linkpalsugas) habis attach link_v6
 
-async function findProdukByKodeExact(kode) {
+// opts.fresh: lewati cache (dipakai penyegaran Clipboard: harga / nama harus yang TERBARU, bukan hasil cache sebelumnya).
+// Hasil sukses tetap ditulis ke cache, jadi Converter ikut mendapat data baru.
+async function findProdukByKodeExact(kode, opts) {
   const cacheKey = kode.toLowerCase();
-  if (kodeExactCache.has(cacheKey)) return kodeExactCache.get(cacheKey);
+  if (!(opts && opts.fresh) && kodeExactCache.has(cacheKey)) return kodeExactCache.get(cacheKey);
 
   let result = { produk: null, errMsg: null };
   for (let attempt = 0; attempt < 2; attempt++) {
