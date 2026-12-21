@@ -977,6 +977,7 @@ const prPicSales = document.getElementById('pr-pic-sales');
 S.prPicSales = prPicSales;
 const prPagu = document.getElementById('pr-pagu');
 S.prPagu = prPagu;
+S.prKeyword = document.getElementById('pr-keyword');
 
 // Format input Pagu jadi "150.000.000" sambil ngetik, biar kebaca jelas —
 // tapi tetep nerima keyboard numerik biasa (bukan input type=number yang suka nolak titik).

@@ -130,6 +130,8 @@ async function openPrModal(requestedMode) {
   prTeksFromOcr = false;
   prShowTab('teks');
   reviewItems = []; rvReset();
+  // Selalu ikut sesi aktif (kosong kalau belum ada sesi): keyword sesi lama tidak boleh kebawa.
+  S.prKeyword.value = S.inpLabel.value;
   if (!S.prTanggal.value) S.prTanggal.value = new Date().toISOString().slice(0,10);
 
   // Satu login di gerbang awal sudah cukup — kalau token expired, balik ke gerbang.
@@ -1973,12 +1975,14 @@ S.prReviewSaveBtn.addEventListener('click', async () => {
     const sesiId = await S.ensureSesi();
     const namaRsTrim = S.prNamaRs.value.trim();
     const picSalesTrim = S.prPicSales.value.trim();
-    if (namaRsTrim || picSalesTrim) {
+    const keyword = S.prKeyword.value.trim();
+    if (keyword) S.inpLabel.value = keyword;
+    if (namaRsTrim || picSalesTrim || keyword) {
       await S.sesiFetch(`${S.SESI_TABLE}?id=eq.${sesiId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          nama_rs: namaRsTrim || null,
-          nama_sales: picSalesTrim || null,
+          ...(namaRsTrim || picSalesTrim ? { nama_rs: namaRsTrim || null, nama_sales: picSalesTrim || null } : {}),
+          ...(keyword ? { label: keyword } : {}),
           updated_at: new Date().toISOString()
         })
       });
