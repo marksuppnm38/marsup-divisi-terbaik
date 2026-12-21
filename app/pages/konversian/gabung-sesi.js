@@ -307,8 +307,25 @@ export function buatGabungSesi(S) {
     return gabungKebutuhan([utama, ...lain], aturan);
   }
 
+  // Dipakai pintu masuk dari daftar sesi (gabung-pilih.js): menambah, tidak mengganti sumber yang sudah ada.
+  async function tambahSumber(ids) {
+    const gen = generasi;
+    await muat();
+    if (!milikSesiIni()) { sumber = []; aturan = {}; summary = {}; }
+    const baru = ids.map(String).filter((id) => id !== String(idAktif()) && !sumber.some((s) => String(s.id) === id));
+    const res = baru.length ? await S.sesiFetch(`${S.SESI_TABLE}?id=in.(${baru.map(encodeURIComponent).join(',')})&select=id,nama_rs,nama_sales`) : null;
+    if (res && !res.ok) throw new Error('HTTP ' + res.status);
+    const rows = res ? await res.json() : [];
+    if (rows.length !== baru.length) throw new Error('Sebagian sesi sudah tidak ada');
+    const tambah = await Promise.all(rows.map(async (r) => ({ id: r.id, nama: namaSesi(r), items: await ambilItem(r.id) })));
+    if (gen !== generasi) throw new Error('Sesi berganti');
+    sumber = [...sumber, ...tambah];
+    ubah();
+    await menyimpan;
+  }
+
   return {
-    render, siapkan, kebutuhan,
+    render, siapkan, kebutuhan, tambahSumber,
     buka: () => muat().catch(() => S.showToast('Pilihan gabungan gagal dimuat', 'warning')),
     reset() { generasi++; pemilik = null; sumber = []; aturan = {}; summary = {}; document.querySelector('.se-dialog')?.close(); document.querySelector('.gs-dialog')?.close(); render(); },
   };

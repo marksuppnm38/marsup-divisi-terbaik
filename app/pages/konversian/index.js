@@ -59,6 +59,7 @@ import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
 import { installMobileNav } from './mobile.js';
+import { installGabungPilih } from './gabung-pilih.js';
 import { rapikanLabel, namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
 import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN } from './cari-permintaan.js';
 // installSph di-lazy-load (dynamic import) -- lihat loadSphLazy() di bawah.
@@ -3771,6 +3772,7 @@ function renderSesiCard(s) {
   const salesSafe = S.escapeHtmlAttr(s.nama_sales || '-');
   const internalSafe = S.escapeHtmlAttr(namaSesiInternal(s));
   const isi = ringkasIsi(s.contoh, itemCount);
+  const gabungBtn = S.tombolGabung(s, itemCount, namaSesiInternal(s));
   const bantuanBadge = s.butuh_bantuan
     ? `<span class="tipe-badge" style="background:var(--danger-bg);color:var(--danger)">🙋 Butuh bantuan</span>
        <button class="sesi-wa-btn" data-id="${s.id}" data-nama="${internalSafe}" title="Kirim link sesi ini ke WhatsApp" type="button" style="position:absolute;top:8px;right:38px;width:24px;height:24px;border:1px solid var(--success-border);border-radius:6px;background:var(--success-bg);color:var(--success);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-brand-whatsapp"></i></button>`
@@ -3788,6 +3790,7 @@ function renderSesiCard(s) {
     ? `<div class="rc-actions">
         <button type="button" class="rc-act sesi-peek-btn${peekOpen ? ' on' : ''}" data-id="${s.id}"><i class="ti ${peekOpen ? 'ti-eye-off' : 'ti-eye'}"></i><span>${peekOpen ? 'Tutup isi' : 'Lihat isi'}</span></button>
         <button type="button" class="rc-act sesi-copy-btn" data-id="${s.id}" title="Copy isi sesi ini — tinggal paste di Google Sheets"><i class="ti ti-table-export"></i><span>Copy ke Sheet</span></button>
+        ${gabungBtn}
       </div>
       <div class="riwayat-peek sesi-peek" data-id="${s.id}" data-loaded="0" data-stamp="${peekStamp}" style="display:${peekOpen ? 'block' : 'none'}"></div>`
     : '';
@@ -3990,6 +3993,7 @@ function renderRiwayatCard(s, matches, tokens, diminta) {
     (!sumberGabung && records.length === 0 && itemCount > 0 && (perluRecord || isEkat || s.hasil_order === 'jadi_sph')) ? `<button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="0" title="Simpan Record sekarang, tanpa isi modal"><i class="ti ti-file-check"></i><span>Record cepat</span></button><button type="button" class="rc-act riwayat-qrec-btn" data-id="${s.id}" data-sheet="1" title="Simpan Record lalu langsung kirim ke Sheet"><i class="ti ti-cloud-upload"></i><span>Record &amp; Sheet</span></button>` : '',
     (latest && latest.synced_to_sheet === false) ? `<button type="button" class="rc-act riwayat-sheet-btn" data-rec="${latest.id}"><i class="ti ti-cloud-upload"></i><span>Kirim ke Sheet</span></button>` : '',
     `<button type="button" class="rc-act riwayat-peek-btn" data-id="${s.id}"><i class="ti ti-eye"></i><span>Lihat isi</span></button>`,
+    S.tombolGabung(s, itemCount, namaSesiInternal(s)),
     records.length > 1 ? `<button type="button" class="rc-act konversi-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-versions"></i><span>${records.length} versi</span></button>` : '',
     sphCount > 0 ? `<button type="button" class="rc-act sph-riwayat-btn" data-id="${s.id}" data-nama="${namaSafe}"><i class="ti ti-file-invoice"></i><span>${sphCount} SPH${utamaGabung ? ` · gabungan ${utamaGabung.n + 1} sesi` : ''}</span></button>` : '',
     (latest && latest.link && S.isSafeHttpUrl(latest.link)) ? `<a class="rc-act record-link-chip" href="${S.escapeHtmlAttr(latest.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i><span>Buka file</span></a>` : '',
@@ -6235,6 +6239,7 @@ S.convManualSearch = convManualSearch;
   installShiftSelect(S); // Shift+klik rentang + Centang yang tampil (conv-check, picker Kebutuhan RS, ek-cb Riwayat)
   installProject(S);
   installAutoRecord(S);
+  installGabungPilih(S); // pilih beberapa sesi dari daftar -> 1 SPH
   _mobileNavCleanup = installMobileNav(S); // bar navigasi bawah HP (mobile.js)
   installSphLazyStub(S);
   // Dulu dikerjakan di ujung installSph() (sph.js) -- dipindah ke sini supaya
