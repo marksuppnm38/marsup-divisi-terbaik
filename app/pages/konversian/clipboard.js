@@ -325,8 +325,8 @@ S.itemTanpaHarga = (it) => !(Number(S.modeSwastaOutput ? it.harga_swasta : it.ha
 
 // Satu dialog gabungan SEBELUM file dibuat. true = boleh lanjut (tidak ada masalah, atau user memilih lanjut).
 // Enter sengaja tidak menyetujui — ini dialog peringatan, jangan sampai kepencet.
-async function preflightExport({ aksi, tanpaHarga = [], tanpaGambar = [], konteks = '' }) {
-  if (!tanpaHarga.length && !tanpaGambar.length) return true;
+async function preflightExport({ aksi, tanpaHarga = [], tanpaGambar = [], tanpaLampiran = [], konteks = '' }) {
+  if (!tanpaHarga.length && !tanpaGambar.length && !tanpaLampiran.length) return true;
   const potong = (arr) => {
     const baris = arr.slice(0, 6).map(x => `   • ${x.kode_produk}${x.nama_produk ? ' — ' + x.nama_produk : ''}`);
     if (arr.length > 6) baris.push(`   … dan ${arr.length - 6} lainnya`);
@@ -336,6 +336,7 @@ async function preflightExport({ aksi, tanpaHarga = [], tanpaGambar = [], kontek
   const blok = [];
   if (tanpaHarga.length) blok.push([`⚠ ${tanpaHarga.length} produk belum punya harga ${mode} — akan tercetak Rp 0:`, ...potong(tanpaHarga)].join('\n'));
   if (tanpaGambar.length) blok.push([`⚠ ${tanpaGambar.length} gambar${konteks ? ' (' + konteks + ')' : ''} belum ada — kolom gambar akan kosong:`, ...potong(tanpaGambar)].join('\n'));
+  if (tanpaLampiran.length) blok.push([`⚠ ${tanpaLampiran.length} lampiran brosur unit belum ada / gagal dimuat — unit ini tanpa lampiran:`, ...potong(tanpaLampiran)].join('\n'));
   return S.showConfirmModal({
     title: `Cek dulu sebelum ${aksi}`,
     text: blok.join('\n\n') + `\n\nTetap ${aksi} sekarang?`,
@@ -2362,7 +2363,15 @@ async function runExportExcel() {
     await Promise.all(kodesArr.map(async (k, i) => {
   if (results[i]) imgMap[k] = await removeBackground(results[i]);
   }));
-    // ── PRE-FLIGHT: harga / gambar yang belum lengkap → konfirmasi SEBELUM file dibuat ──
+    // Brosur UNIT dicek di sini supaya bisa masuk peringatan; hasilnya dipakai lagi saat membuat sheet lampiran.
+    // Label progres ditahan di "0 / N" (lihat catatan convFlow di bawah).
+    const lampiranUnit = new Map(); // kode_produk -> { filename, pages }
+    const units = clip.filter(i => !i.is_set && i.tipe === 'UNIT');
+    for (let u = 0; u < units.length; u += 6) {
+      setProgress(0, units.length, 'Mengecek lampiran unit…');
+      await Promise.all(units.slice(u, u + 6).map(async it => lampiranUnit.set(it.kode_produk, await S.getLampiranPagesForKode(it.kode_produk))));
+    }
+    // ── PRE-FLIGHT: harga / gambar / lampiran unit yang belum lengkap → konfirmasi SEBELUM file dibuat ──
     // Posisinya sengaja SEBELUM setProgress(N, N, …) di bawah: label "N / N" dipantau convFlow
     // sebagai tanda export selesai, jadi dialog harus muncul selagi label masih "0 / N".
     {
@@ -2371,7 +2380,8 @@ async function runExportExcel() {
       Object.values(setItemsMap).forEach(arr => (arr || []).forEach(si => namaByKode.set(si.kode_produk, si.nama_produk)));
       const tanpaGambar = kodesArr.filter(k => !imgMap[k]).map(k => ({ kode_produk: k, nama_produk: namaByKode.get(k) || '' }));
       const tanpaHarga = clip.filter(S.itemTanpaHarga);
-      const lanjut = await S.preflightExport({ aksi: 'export', tanpaHarga, tanpaGambar, konteks: 'lampiran set / gambar' });
+      const tanpaLampiran = units.filter(it => !lampiranUnit.get(it.kode_produk).pages.length);
+      const lanjut = await S.preflightExport({ aksi: 'export', tanpaHarga, tanpaGambar, tanpaLampiran, konteks: 'lampiran set / gambar' });
       if (!lanjut) {
         if (window.convFlow && window.convFlow.cancelPending) window.convFlow.cancelPending();
         return; // finally di bawah tetap jalan (modal progres ditutup)
@@ -2836,7 +2846,8 @@ async function runExportExcel() {
       async function lampiranWorker() {
         while (lampiranNextIdx < lampiranCandidates.length) {
           const idx = lampiranNextIdx++;
-          lampiranResults[idx] = await S.getLampiranPagesForKode(lampiranCandidates[idx].kode_produk);
+          const kodeLamp = lampiranCandidates[idx].kode_produk;
+          lampiranResults[idx] = lampiranUnit.get(kodeLamp) || await S.getLampiranPagesForKode(kodeLamp);
           lampiranDone++;
           setProgress(lampiranDone, lampiranCandidates.length, `Mengecek lampiran… (${lampiranDone}/${lampiranCandidates.length})`);
         }

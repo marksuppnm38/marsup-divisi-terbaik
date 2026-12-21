@@ -1717,10 +1717,20 @@ async function sphGenerate() {
       // -- 3. brosur PDF full-page, per item clipboard yang punya lampiran --
       // Dicek satu-satu tiap kode_produk top-level (bukan rincian di dalam
       // set) — sama kayak "SHEET LAMPIRAN" di export Excel.
+      const lampiranUnit = new Map(); // kode_produk -> { filename, pages }
+      const units = klipSph.filter(i => !i.is_set && i.tipe === 'UNIT');
+      for (const it of units) {
+        sphStatusEl.textContent = `Mengecek lampiran unit… (${lampiranUnit.size + 1}/${units.length})`;
+        lampiranUnit.set(it.kode_produk, await S.getLampiranPagesForKode(it.kode_produk));
+      }
+      {
+        const tanpaLampiran = units.filter(it => !lampiranUnit.get(it.kode_produk).pages.length);
+        if (!(await S.preflightExport({ aksi: 'generate SPH', tanpaLampiran }))) return;
+      }
       for (let u = 0; u < klipSph.length; u++) {
         const item = klipSph[u];
         sphStatusEl.textContent = `Mengecek lampiran brosur… (${u + 1}/${klipSph.length})`;
-        const { pages } = await S.getLampiranPagesForKode(item.kode_produk);
+        const { pages } = lampiranUnit.get(item.kode_produk) || await S.getLampiranPagesForKode(item.kode_produk);
         if (!pages.length) continue; // gak ada brosur buat produk ini — lewati
         sphStatusEl.textContent = `Menyusun lampiran brosur "${item.nama_produk}"…`;
         lampiranModel.push(await sphDrawLampiranUnitPages(doc, item.nama_produk, pages, safeBottom));
