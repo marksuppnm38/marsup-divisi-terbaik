@@ -4316,3 +4316,10 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 .gs-kebutuhan small{display:block;font-size:12px;opacity:.75}
 .se-dialog textarea.se-butuh{display:block;width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:13px;color:inherit;background:var(--surface,Canvas);border:1px solid var(--border,#8886);border-left:3px solid #12744a;border-radius:6px;padding:6px 8px}
 .se-nama label{display:block;margin-top:6px}
+
+/* Bar pilihan "Gabung sesi" di daftar */
+.gp-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border:1px solid var(--border,#8886);border-radius:8px;background:var(--surface,Canvas)}
+.gp-bar[hidden]{display:none}
+.gp-bar span{margin-right:auto}
+.gp-bar .gs-utama:disabled{opacity:.5;cursor:default}
+.gabung-pilih-btn.on{border-color:#0a6fd6}

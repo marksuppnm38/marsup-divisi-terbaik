@@ -182,6 +182,7 @@ export const KONVERSIAN_MARKUP = `
       </div>
       <!-- Kotak "Perlu tindakan" (auto-record.js): sembunyi sendiri kalau gak ada yang perlu dikerjain. -->
       <div id="todo-inbox" style="display:none"></div>
+      <div class="gp-bar" hidden></div>
       <div id="sesi-list"></div>
       </div>
     </div>
@@ -234,6 +235,7 @@ export const KONVERSIAN_MARKUP = `
         <i class="ti ti-history"></i>
         <p>Belum ada sesi yang selesai.<br>Sesi yang di-Record atau di-Selesaikan bakal muncul di sini.</p>
       </div>
+      <div class="gp-bar" hidden></div>
       <div id="riwayat-list"></div>
       </div>
     </div>
