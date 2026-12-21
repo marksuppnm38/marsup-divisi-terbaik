@@ -6,7 +6,7 @@ import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
 import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
-import { bandingkanLinkMaster, bandingkanNamaMaster } from './link-master.js';
+import { bandingkanFieldMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { kolomKebutuhan, adaPaguItem, nilaiPagu } from './kebutuhan-kolom.js';
 import { urutkanClipboard } from './urutan-clipboard.js';
@@ -1393,76 +1393,101 @@ function jadwalPeriksaBrand() {
   }, 0);
 }
 
-// ── SEGARKAN DARI MASTER (link_v6 + nama_produk) ──
-// link_v6 & nama_produk item Clipboard adalah SNAPSHOT (disalin saat produk ditambahkan, lalu disimpan di sesi_konversi_item).
-// Link yang baru diisi / nama yang baru diperbaiki di Product Manager sesudahnya TIDAK ikut berubah -- refresh & Export cuma
-// membaca snapshot itu, jadi yang muncul masih versi lama sampai item dihapus & ditambahkan lagi. Fungsi ini membaca nilai
-// terbaru dari tabel `produk`, memperbarui item di memori, lalu menyimpannya ke baris sesi supaya refresh, Konversi
-// Berjalan, dan kolaborator memakai nilai yang sama.
-// HANYA link_v6 dan nama_produk (identitas produk). Harga, tahun harga, qty & kolom lain sengaja tetap snapshot: harga yang
-// sudah ditawarkan tidak boleh berubah diam-diam di tengah konversi. Riwayat / konversi_record tidak pernah disentuh.
-// opts: { link = true, nama = true, simpanNama = !sesi sudah selesai }
-//  - link: mode Swasta tidak memakai kolom link, jadi pemanggil mengirim link:false di sana; nama tetap dicek di semua mode.
-//  - simpanNama: sesi berstatus 'selesai' (dibuka dari Riwayat / habis Record) hanya diperbarui di memori & layar, TIDAK ditulis
-//    ulang ke DB. Link mempertahankan perilaku lama (tetap disimpan).
-// Tidak pernah throw. Return { diubah:[{kode,dari,ke}] (link), namaDiubah:[{kode,dari,ke}], jadiCatatan:[kode], gagal:boolean }.
+// ── SEGARKAN DARI MASTER ──
+// PRINSIP: isi Clipboard DINAMIS. Item disalin dari master saat ditambahkan (dan disimpan di sesi_konversi_item), tetapi setiap
+// output -- Export / SPH / Record / daftar -- harus sesuai kondisi data TERBARU. Baru BEKU saat Record (konversi_item) / sesi
+// diselesaikan; sesi yang sudah selesai (S.sesi.isClosed) TIDAK disegarkan lagi supaya Riwayat & Export setelah Record tetap
+// sama dengan dokumen yang sudah keluar.
+// Field: nama_produk, link_v6, no_akd, kode_kfa, harga_ekat/swasta + tahunnya (lihat FIELD_MASTER di link-master.js).
+// BUKAN bagian ini: qty (keputusan sales) dan stok (punya jalur enrichment sendiri).
+// Sumber:
+//  - murah (selalu): 1 query tabel `produk` per 80 kode -> nama_produk, link_v6.
+//  - penuh (opts.penuh): RPC search_produk_dengan_harga per kode (SUMBER YANG SAMA dengan yang mengisi item saat ditambahkan,
+//    jadi aturan tahun / jenis harga tidak digandakan di sini), 6 paralel, melewati cache. Kode yang gagal dibaca tidak diubah.
+// opts: { link = true, nama = true, penuh = false, simpan = true }
+//  - link:false untuk mode Swasta (kolom link tidak dipakai di output). Field lain tetap dicek di semua mode.
+//  - simpan:false = hanya memori & layar (mis. item sesi LAIN di Gabung Sesi), tidak menulis ke baris sesi.
+// Tidak pernah throw. Return { perubahan:[{kode,f,dari,ke}], diubah (link), namaDiubah, hargaDiubah, lainDiubah, jadiCatatan, gagal, beku }.
 const LINK_MASTER_BATCH = 80;
+const FIELD_HARGA = ['harga_ekat', 'tahun_harga', 'harga_swasta', 'tahun_harga_swasta'];
 async function segarkanDariMaster(items, opts) {
   const o = opts || {};
   const pakaiLink = o.link !== false;
   const pakaiNama = o.nama !== false;
-  const simpanNama = o.simpanNama != null ? !!o.simpanNama : !(S.sesi && S.sesi.isClosed);
-  const hasil = { diubah: [], namaDiubah: [], jadiCatatan: [], gagal: false };
+  const penuh = !!o.penuh;
+  const simpan = o.simpan !== false;
+  const hasil = { perubahan: [], diubah: [], namaDiubah: [], hargaDiubah: [], lainDiubah: [], jadiCatatan: [], gagal: false, beku: false };
+  if (S.sesi && S.sesi.isClosed) { hasil.beku = true; return hasil; } // sesi selesai = beku
   const daftar = (items || []).filter(i => i && i.kode_produk);
-  if (!daftar.length || (!pakaiLink && !pakaiNama)) return hasil;
+  if (!daftar.length) return hasil;
   const sesiId = S.currentSesiId || null;
   const kodes = [...new Set(daftar.map(i => i.kode_produk))];
-  const master = new Map(); // kode_produk -> link_v6
-  const masterNama = new Map(); // kode_produk -> nama_produk
+  const master = new Map(); // kode_produk -> { field: nilai terbaru } (hanya field yang berhasil dibaca)
+  const isi = (kode, obj) => master.set(kode, { ...(master.get(kode) || {}), ...obj });
   for (let n = 0; n < kodes.length; n += LINK_MASTER_BATCH) {
     const chunk = kodes.slice(n, n + LINK_MASTER_BATCH);
     const inList = chunk.map(k => '"' + String(k).replace(/["\\]/g, '') + '"').join(',');
     try {
       const res = await sesiFetch(`produk?kode_produk=in.(${encodeURIComponent(inList)})&select=kode_produk,link_v6,nama_produk&limit=${chunk.length}`);
       if (!res.ok) { hasil.gagal = true; continue; }
-      (await res.json()).forEach(r => { master.set(r.kode_produk, r.link_v6); masterNama.set(r.kode_produk, r.nama_produk); });
+      (await res.json()).forEach(r => isi(r.kode_produk, { link_v6: r.link_v6, nama_produk: r.nama_produk }));
     } catch (_) { hasil.gagal = true; }
   }
-  // Selama await di atas, user bisa pindah sesi / Clipboard dikosongkan: jangan menulis ke sesi yang sudah bukan ini.
+  if (penuh && typeof S.findProdukByKodeExact === 'function') {
+    let idx = 0;
+    const kerja = async () => {
+      while (idx < kodes.length) {
+        const kode = kodes[idx++];
+        try {
+          const { produk, errMsg } = await S.findProdukByKodeExact(kode, { fresh: true });
+          if (errMsg) { hasil.gagal = true; continue; }
+          if (!produk) continue; // tidak ditemukan di katalog: biarkan apa adanya (jangan menghapus data)
+          const baris = {};
+          ['nama_produk', 'link_v6', 'no_akd', 'kode_kfa', ...FIELD_HARGA].forEach(f => { if (f in produk) baris[f] = produk[f]; });
+          isi(kode, baris);
+        } catch (_) { hasil.gagal = true; }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, kodes.length) }, kerja));
+  }
+  // Selama await di atas, user bisa pindah sesi / Clipboard dikosongkan / sesi ditutup: jangan menulis ke sesi yang sudah bukan ini.
   if ((S.currentSesiId || null) !== sesiId) return hasil;
+  if (S.sesi && S.sesi.isClosed) { hasil.beku = true; return hasil; }
 
-  const beda = pakaiLink ? bandingkanLinkMaster(daftar, master) : [];
-  beda.forEach(({ item, kode, dari, ke }) => {
-    item.link_v6 = ke;
+  const beda = bandingkanFieldMaster(daftar, master).map(b => ({
+    ...b, perubahan: b.perubahan.filter(p => (p.f === 'link_v6' ? pakaiLink : p.f === 'nama_produk' ? pakaiNama : true)),
+  })).filter(b => b.perubahan.length);
+  beda.forEach(({ item, kode, perubahan }) => {
+    perubahan.forEach(({ f, dari, ke }) => {
+      item[f] = ke;
+      const rec = { kode, f, dari, ke };
+      hasil.perubahan.push(rec);
+      if (f === 'link_v6') {
+        hasil.diubah.push({ kode, dari, ke });
+        if (ke && S.parseLinkV6(ke).state === 'catatan') hasil.jadiCatatan.push(kode);
+      } else if (f === 'nama_produk') hasil.namaDiubah.push({ kode, dari, ke });
+      else if (FIELD_HARGA.includes(f)) hasil.hargaDiubah.push(rec);
+      else hasil.lainDiubah.push(rec);
+    });
     if (S.linkCache) S.linkCache.delete(kode); // cache link Copy-ke-Sheet / Riwayat ikut usang
-    if (S.kodeExactCache) S.kodeExactCache.delete(String(kode).toLowerCase()); // cache Converter
-    if (ke && S.parseLinkV6(ke).state === 'catatan') hasil.jadiCatatan.push(kode);
-    hasil.diubah.push({ kode, dari, ke });
-  });
-  const bedaNama = pakaiNama ? bandingkanNamaMaster(daftar, masterNama) : [];
-  bedaNama.forEach(({ item, kode, dari, ke }) => {
-    item.nama_produk = ke;
-    if (S.kodeExactCache) S.kodeExactCache.delete(String(kode).toLowerCase()); // cache Converter menyimpan nama lama juga
-    hasil.namaDiubah.push({ kode, dari, ke });
+    if (S.kodeExactCache && !penuh) S.kodeExactCache.delete(String(kode).toLowerCase()); // cache Converter (mode penuh sudah menulis data baru ke cache)
   });
 
   // Simpan ke baris sesi (kalau ada) supaya tidak balik ke nilai lama setelah refresh. Gagal simpan tidak
   // membatalkan apa pun: nilai di memori sudah benar untuk output saat ini, dan akan disegarkan lagi nanti.
-  // Satu PATCH per item (link & nama digabung), hanya berisi kolom yang memang berubah.
-  if (sesiId) {
-    const patch = new Map(); // item -> body
-    beda.forEach(({ item, ke }) => { patch.set(item, { ...(patch.get(item) || {}), link_v6: ke }); });
-    if (simpanNama) bedaNama.forEach(({ item, ke }) => { patch.set(item, { ...(patch.get(item) || {}), nama_produk: ke }); });
-    const tersimpan = [...patch.entries()].filter(([item]) => item._sesiItemId != null);
+  // Satu PATCH per item, hanya berisi kolom yang memang berubah.
+  if (sesiId && simpan) {
+    const tersimpan = beda.filter(b => b.item._sesiItemId != null);
     if (tersimpan.length) {
-      const ok = await Promise.all(tersimpan.map(async ([item, body]) => {
+      const ok = await Promise.all(tersimpan.map(async ({ item, perubahan }) => {
         try {
+          const body = {}; perubahan.forEach(({ f, ke }) => { body[f] = ke; });
           const r = await sesiFetch(`${SESI_ITEM_TABLE}?id=eq.${item._sesiItemId}`, { method: 'PATCH', body: JSON.stringify(body) });
           return r.ok;
         } catch (_) { return false; }
       }));
       if (ok.some(Boolean) && S.sesiPeekCache) S.sesiPeekCache.delete(String(sesiId)); // isi "Lihat isi" sesi ini sudah usang
-      if (ok.some(v => !v)) console.warn('[clipboard] sebagian data terbaru gagal disimpan ke sesi', tersimpan.filter((_, i) => !ok[i]).map(([item]) => item.kode_produk));
+      if (ok.some(v => !v)) console.warn('[clipboard] sebagian data terbaru gagal disimpan ke sesi', tersimpan.filter((_, i) => !ok[i]).map(b => b.kode));
     }
   }
   return hasil;
@@ -1496,24 +1521,30 @@ async function ambilSnapshotKeluar(aksi) {
       { detail: `Cek lagi isinya, lalu ulangi ${label}. Tidak tampil di layar: ${beda.hanyaData.slice(0, 5).join(', ') || '-'}.` });
     return null;
   }
-  // Link e-Katalog & deskripsi (nama_produk): ambil yang terbaru dari data produk SEBELUM potret dibuat (potret = imutabel, jadi harus sekarang).
-  // Mode Swasta tidak memakai kolom link, jadi link dilewati; deskripsi tetap dicek di semua mode. Bukan soal keamanan seperti brand -> gagal baca tidak memblokir.
+  // Data terbaru dari master SEBELUM potret dibuat (potret = imutabel, jadi harus sekarang): nama, link, AKD/KFA, HARGA + tahun.
+  // Isi Clipboard dinamis; baru beku saat Record / sesi selesai (di sesi yang sudah selesai ini tidak melakukan apa-apa).
+  // Mode Swasta tidak memakai kolom link, jadi link dilewati. Bukan soal keamanan seperti brand -> gagal baca tidak memblokir.
   {
-    const lk = await segarkanDariMaster(awal, { link: !S.modeSwastaOutput, nama: true });
-    if (lk.diubah.length || lk.namaDiubah.length) updateClipboard();
-    if (lk.diubah.length) {
-      S.showToast(`Link e-Katalog diperbarui dari data produk (${lk.diubah.length} item)`, 'success',
-        { detail: lk.diubah.slice(0, 5).map(d => d.kode).join(', ') + (lk.diubah.length > 5 ? ' …' : '') });
+    const lk = await segarkanDariMaster(awal, { link: !S.modeSwastaOutput, nama: true, penuh: true });
+    if (lk.perubahan.length) { updateClipboard(); S._penuhTs = Date.now(); }
+    const daftarKode = (arr) => arr.slice(0, 5).map(d => d.kode).join(', ') + (arr.length > 5 ? ' …' : '');
+    const uniq = (arr) => new Set(arr.map(d => d.kode)).size;
+    if (lk.hargaDiubah.length) {
+      const per = new Map(); lk.hargaDiubah.forEach(d => { if (d.f === (S.modeSwastaOutput ? 'harga_swasta' : 'harga_ekat')) per.set(d.kode, d); });
+      const rp = (v) => (v == null ? 'tanpa harga' : S.rupiah(v));
+      const detail = per.size
+        ? [...per.values()].slice(0, 4).map(d => `${d.kode}: ${rp(d.dari)} → ${rp(d.ke)}`).join('\n') + (per.size > 4 ? `\n… dan ${per.size - 4} lainnya` : '')
+        : daftarKode(lk.hargaDiubah);
+      S.showToast(`Harga diperbarui dari data produk (${uniq(lk.hargaDiubah)} item)`, 'warning', { detail });
     }
-    if (lk.namaDiubah.length) {
-      S.showToast(`Deskripsi produk diperbarui dari data produk (${lk.namaDiubah.length} item)`, 'success',
-        { detail: lk.namaDiubah.slice(0, 5).map(d => d.kode).join(', ') + (lk.namaDiubah.length > 5 ? ' …' : '') });
-    }
+    if (lk.diubah.length) S.showToast(`Link e-Katalog diperbarui dari data produk (${lk.diubah.length} item)`, 'success', { detail: daftarKode(lk.diubah) });
+    if (lk.namaDiubah.length) S.showToast(`Deskripsi produk diperbarui dari data produk (${lk.namaDiubah.length} item)`, 'success', { detail: daftarKode(lk.namaDiubah) });
+    if (lk.lainDiubah.length) S.showToast(`Data AKD / KFA diperbarui dari data produk (${uniq(lk.lainDiubah)} item)`, 'success', { detail: daftarKode(lk.lainDiubah) });
     if (lk.jadiCatatan.length) {
       S.showToast(`${lk.jadiCatatan.length} item kini belum firm (link ada catatan) — link-nya tidak dicantumkan di ${label}`, 'warning',
         { detail: lk.jadiCatatan.slice(0, 5).join(', ') + (lk.jadiCatatan.length > 5 ? ' …' : '') });
     }
-    if (lk.gagal) S.showToast('Data produk terbaru tidak bisa dicek ke server — dipakai nama & link yang tersimpan di Clipboard', 'warning');
+    if (lk.gagal) S.showToast('Sebagian data produk terbaru tidak bisa dicek ke server — dipakai data yang tersimpan di Clipboard', 'warning');
   }
   try { await S.segarkanBrand(awal.filter(kenaDikotomi).map(i => i.kode_produk)); } catch (_) { /* brand tetap undefined -> diblokir di bawah */ }
   const a = analisisBrand({ items: awal, brandOf: (k) => S.brandTahu(k) });

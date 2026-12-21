@@ -53,3 +53,55 @@ export function bandingkanNamaMaster(items, masterNamaByKode) {
   });
   return diubah;
 }
+
+// ── SEMUA FIELD IDENTITAS + HARGA ──
+// Prinsip: isi Clipboard DINAMIS -- setiap output (Export / SPH / Record / daftar) harus sesuai kondisi data terbaru di master.
+// Baru BEKU saat Record / sesi diselesaikan (itu sudah menyalin ke konversi_item; sesi selesai tidak disegarkan lagi).
+// qty dan stok BUKAN bagian ini: qty = keputusan sales, stok punya jalur enrichment sendiri.
+// jenis: teks (spasi disamakan) | link | harga (angka > 0, selain itu null) | tahun (teks/angka apa adanya)
+export const FIELD_MASTER = [
+  { f: 'nama_produk', jenis: 'teks', kosongBoleh: false }, // nama master kosong = data rusak, jangan mengosongkan nama di penawaran
+  { f: 'link_v6', jenis: 'link' },
+  { f: 'no_akd', jenis: 'teks' },
+  { f: 'kode_kfa', jenis: 'teks' },
+  { f: 'harga_ekat', jenis: 'harga' },
+  { f: 'tahun_harga', jenis: 'tahun' },
+  { f: 'harga_swasta', jenis: 'harga' },
+  { f: 'tahun_harga_swasta', jenis: 'tahun' },
+];
+
+function normField(jenis, v) {
+  switch (jenis) {
+    case 'link': return normLink(v) || null;
+    case 'harga': { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; }
+    case 'tahun': return v == null || String(v).trim() === '' ? null : String(v).trim();
+    default: return normNama(v) || null;
+  }
+}
+function nilaiBaru(jenis, v) {
+  if (jenis === 'link') return v == null || normLink(v) === '' ? null : v; // link: nilai asli (catatan di belakang URL dinilai pemanggil)
+  if (jenis === 'teks') return normNama(v) || null;
+  return normField(jenis, v);
+}
+
+// masterByKode: Map kode_produk -> objek baris master (hanya field yang ADA di objek yang dibandingkan, jadi sumber murah
+// yang cuma punya nama & link tidak menyentuh harga). Kode tidak ada di master dilewati. Tidak mengubah item.
+// Return: [{ item, kode, perubahan: [{ f, dari, ke }] }] hanya untuk item yang berbeda.
+export function bandingkanFieldMaster(items, masterByKode, fields = FIELD_MASTER) {
+  const hasil = [];
+  (items || []).forEach((item) => {
+    if (!item || !item.kode_produk || !masterByKode.has(item.kode_produk)) return;
+    const row = masterByKode.get(item.kode_produk);
+    if (!row) return;
+    const perubahan = [];
+    fields.forEach((spec) => {
+      if (!(spec.f in row)) return;
+      const baru = normField(spec.jenis, row[spec.f]);
+      if (spec.kosongBoleh === false && baru == null) return;
+      if (baru === normField(spec.jenis, item[spec.f])) return;
+      perubahan.push({ f: spec.f, dari: item[spec.f] == null ? null : item[spec.f], ke: nilaiBaru(spec.jenis, row[spec.f]) });
+    });
+    if (perubahan.length) hasil.push({ item, kode: item.kode_produk, perubahan });
+  });
+  return hasil;
+}
