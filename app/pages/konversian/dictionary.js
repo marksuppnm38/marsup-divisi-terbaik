@@ -17,10 +17,11 @@ export function installDictionary(S) {
 // <<DICT-SUGG-V2 BEGIN>>
 // Bentuk cache sekarang: { loading:false, groups:[{istilah, tier, skor, utama:[row], lain:[row]}] } | null
 // row = { kode_produk, nama_produk, freq, ukuran, src:'riwayat'|'katalog'|'varian' }
-// Sumber data: RPC suggest_dictionary (lihat migration_suggest_dictionary.sql). Kalau RPC itu
+// Sumber data: RPC suggest_dictionary_v2 (cadangan: suggest_dictionary). Kalau keduanya
 // belum ada / error, jatuh balik ke jalur lama (get_dictionary_summary + _detail) biar UI tetap jalan.
 const dictSuggestionCache = {}; // item.id -> {loading, groups} | null (null = udah dicek, gak ada saran)
 S.dictSuggestionCache = dictSuggestionCache;
+const dictSuggestionBrand = {}; // item.id -> brand target waktu saran diambil (kuota di server tergantung brand)
 
 // CSS tambahan khusus elemen baru (label ukuran, chip, catatan). Class lama (kb-dict-sugg-row,
 // -use, -attach, dst.) tetap pakai CSS yang sudah ada. Fallback warna dipakai kalau variabel tema gak ada.
@@ -97,7 +98,7 @@ function groupSuggestionRows(rows) {
     }
     const row = {
       kode_produk: r.kode_produk, nama_produk: r.nama_produk,
-      freq: Number(r.freq) || 0, ukuran: r.ukuran,
+      freq: Number(r.freq) || 0, ukuran: r.ukuran, brand: r.brand, // undefined = dari RPC lama
       src: r.tier === 'katalog' ? 'katalog' : (r.tier === 'varian' ? 'varian' : 'riwayat')
     };
     if (r.tier !== 'katalog' && r.tier !== 'varian' && !g.tier) g.tier = r.tier;
@@ -134,12 +135,12 @@ async function fetchLegacySuggestion(item) {
   }] };
 }
 
-// RPC suggest_dictionary TIDAK mengembalikan brand (dan tidak menerima brand), jadi brand tiap baris saran dibaca terpisah
+// suggest_dictionary_v2 sudah mengembalikan brand. Baris dari jalur cadangan (RPC lama) belum, jadi brandnya dibaca terpisah
 // (1 query kecil per item, di-cache per kode di search.js). Dipanggil SEBELUM hasil masuk cache supaya render pertama sudah
 // tahu brand-nya. Gagal baca = brand tetap "belum terbaca" -> baris itu masuk bagian Brand lain (fail-closed), bukan saran utama.
 async function bacaBrandSaran(hasil) {
   if (!hasil || !hasil.groups) return;
-  const kodes = [...new Set(hasil.groups.flatMap(g => g.utama.concat(g.lain)).map(r => r.kode_produk).filter(Boolean))];
+  const kodes = [...new Set(hasil.groups.flatMap(g => g.utama.concat(g.lain)).filter(r => r.brand === undefined).map(r => r.kode_produk).filter(Boolean))];
   if (!kodes.length) return;
   try { await S.enrichBrand(kodes.map(k => ({ kode_produk: k }))); } catch (_) { /* tetap "belum terbaca" */ }
 }
@@ -150,11 +151,16 @@ const dictBrandLainPref = new Map(); // item.id -> boolean
 S.setBrandLainSaran = (itemId, buka) => { dictBrandLainPref.set(itemId, !!buka); };
 
 async function fetchDictSuggestionFor(item) {
-  if (dictSuggestionCache[item.id] !== undefined) return; // udah pernah dicek (ada hasil ATAU emang null)
+  const brand = brandTarget(S.selectedBrand);
+  // udah pernah dicek untuk brand yang sama (ada hasil ATAU emang null)
+  if (dictSuggestionCache[item.id] !== undefined && dictSuggestionBrand[item.id] === brand) return;
+  dictSuggestionBrand[item.id] = brand;
   dictSuggestionCache[item.id] = { loading: true };
   let hasil = null;
   try {
-    const { data, error } = await S.rpc('suggest_dictionary', { p_text: item.raw_text, p_limit: 3 });
+    const params = { p_text: item.raw_text, p_limit: 3 };
+    let { data, error } = await S.rpc('suggest_dictionary_v2', { ...params, p_brand: brand });
+    if (error) ({ data, error } = await S.rpc('suggest_dictionary', params)); // v2 belum ada / gagal
     if (error) throw new Error(error.message || error.hint || 'suggest_dictionary gagal');
     const groups = groupSuggestionRows(data);
     hasil = groups.length ? { loading: false, groups } : null;
@@ -168,6 +174,7 @@ async function fetchDictSuggestionFor(item) {
     }
   }
   await bacaBrandSaran(hasil);
+  if (dictSuggestionBrand[item.id] !== brand) return; // brand target sudah ganti, hasil ini basi
   dictSuggestionCache[item.id] = hasil;
   // Item ini mungkin masih expanded pas fetch selesai — patch biar sarannya muncul.
   // Kalau user udah pindah ke item lain, patchChecklistItem no-op aman aja.
@@ -193,7 +200,7 @@ const DICT_UKURAN_LABEL = {
 function renderDictSuggestionHtml(item, sugg) {
   if (sugg === undefined || sugg === null) return '';
   if (sugg.loading) return `<div class="kb-dict-suggestion loading">Ngecek riwayat pemakaian…</div>`;
-  const groups = (sugg.groups || []).slice(0, 2);
+  const groups = sugg.groups || [];
   if (!groups.length) return '';
   const esc = S.escapeHtmlAttr;
   const inClip = kode => S.clipboard.some(c => c.kode_produk === kode);
@@ -201,7 +208,8 @@ function renderDictSuggestionHtml(item, sugg) {
   // BRAND (aturan di saran-brand.js): target = pill Cari Produk kalau dipilih, kalau tidak ROBUST. Produk brand lain TIDAK jadi
   // saran utama; ia dikumpulkan di satu bagian "Brand lain" (dilipat) yang tombolnya menyebut brand — keputusan manual user.
   const target = brandTarget(S.selectedBrand);
-  const brandOf = (kode) => S.brandTahu(kode); // undefined = belum terbaca -> diperlakukan sebagai brand lain (fail-closed)
+  const brandBaris = new Map(groups.flatMap(g => g.utama.concat(g.lain)).map(r => [r.kode_produk, r.brand]));
+  const brandOf = (kode) => brandBaris.get(kode) ?? S.brandTahu(kode); // undefined = belum terbaca -> diperlakukan sebagai brand lain (fail-closed)
   const tag = (brand) => brandTagHtml(brand, esc, { target });
   const views = groups.map(g => {
     const pu = pisahBrand(g.utama, { target, brandOf });
@@ -232,7 +240,7 @@ function renderDictSuggestionHtml(item, sugg) {
       </div>`;
   };
 
-  const groupsHtml = views.filter(v => v.utama.length || v.lain.length).map(v => {
+  const groupsHtml = views.filter(v => v.utama.length || v.lain.length).slice(0, 2).map(v => {
     const g = v.g;
     const ui = DICT_TIER_UI[g.tier] || DICT_TIER_UI.fuzzy;
     const rows = v.utama.slice(0, 5).map(p => rowHtml(p, false)).join('');
