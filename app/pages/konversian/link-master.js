@@ -28,3 +28,28 @@ export function bandingkanLinkMaster(items, masterByKode) {
   });
   return diubah;
 }
+
+// ── DESKRIPSI (nama_produk) ──
+// Sama seperti link_v6: nama_produk disalin (snapshot) ke item Clipboard & sesi_konversi_item saat produk ditambahkan,
+// jadi nama yang diperbaiki di Product Manager sesudahnya tidak ikut berubah. Harga / tahun / qty SENGAJA tidak ikut
+// (isi penawaran tidak boleh berubah diam-diam); deskripsi = identitas produk, harus mengikuti master.
+
+// Samakan spasi (NBSP / zero-width / spasi ganda) sebelum dibandingkan. Huruf besar-kecil TETAP dihitung beda.
+export function normNama(v) {
+  return String(v == null ? '' : v).replace(/[\u00a0\u200b-\u200d\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// masterNamaByKode: Map kode_produk -> nama_produk. Kode yang tidak ada di master dilewati. Nama master KOSONG juga
+// dilewati (data master rusak / belum diisi tidak boleh mengosongkan nama di penawaran).
+// Return: [{ item, kode, dari, ke }] hanya untuk item yang berbeda. Tidak mengubah item.
+export function bandingkanNamaMaster(items, masterNamaByKode) {
+  const diubah = [];
+  (items || []).forEach((item) => {
+    if (!item || !item.kode_produk || !masterNamaByKode.has(item.kode_produk)) return;
+    const baru = normNama(masterNamaByKode.get(item.kode_produk));
+    if (!baru) return;
+    if (baru === normNama(item.nama_produk)) return;
+    diubah.push({ item, kode: item.kode_produk, dari: item.nama_produk == null ? null : item.nama_produk, ke: baru });
+  });
+  return diubah;
+}
