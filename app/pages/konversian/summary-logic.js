@@ -22,7 +22,55 @@ function judulBawaan(bagian) {
   });
 }
 
-// bagian: [{ sid, judulAwal, nama?, items }]. Urutan = urutan default kelompok.
+// Kebutuhan RS per kode produk. Satu produk bisa menjawab beberapa item permintaan.
+function petaKebutuhan(daftar) {
+  const peta = new Map();
+  (daftar || []).forEach((it, urut) => {
+    const teks = String(it.raw_text || '').trim();
+    if (!teks) return;
+    const qty = Number(it.qty_diminta) || 0;
+    const label = qty ? `${teks} (diminta ${qty}${it.satuan ? ` ${it.satuan}` : ''})` : teks;
+    for (const kode of new Set((it.matched_items || []).map((l) => l.kode_produk))) {
+      if (!peta.has(kode)) peta.set(kode, []);
+      peta.get(kode).push({ id: it.id ?? urut, label, urut });
+    }
+  });
+  return peta;
+}
+
+// Baris dengan kebutuhan yang sama dikumpulkan di posisi kemunculan pertamanya, supaya selnya bisa digabung.
+function rapatkan(rows) {
+  const grup = new Map();
+  for (const r of rows) {
+    const k = r.kunciButuh || `baris:${r.key}`;
+    if (!grup.has(k)) grup.set(k, []);
+    grup.get(k).push(r);
+  }
+  return [...grup.values()].flat();
+}
+
+// Item permintaan RS yang tidak punya produk tercetak, jadi tidak muncul di SPH.
+export function kebutuhanBelumDitawarkan(bagian, kelompokCetak) {
+  const ada = new Set(kelompokCetak.flatMap((k) => k.rows.flatMap((r) => r.idButuh || [])));
+  return bagian.flatMap((b) => (b.kebutuhan || [])
+    .filter((it, n) => String(it.raw_text || '').trim() && !ada.has(`${b.sid}:${it.id ?? n}`))
+    .map((it) => String(it.raw_text).trim()));
+}
+
+// Nomor urut dan rentang sel gabungan untuk tabel berkolom kebutuhan.
+// span: jumlah baris yang digabung (baris pertama), 0 = lanjutan.
+export function blokKebutuhan(rows) {
+  let no = 0;
+  return rows.map((r, i) => {
+    const sama = (x) => !!r.kunciButuh && x?.kunciButuh === r.kunciButuh;
+    if (sama(rows[i - 1])) return { no, span: 0 };
+    let span = 1;
+    while (sama(rows[i + span])) span++;
+    return { no: ++no, span };
+  });
+}
+
+// bagian: [{ sid, judulAwal, nama?, items, kebutuhan? }]. Urutan = urutan default kelompok.
 // nama = keterangan sumber lengkap (mis. "RS X - IBS · Bidang") yang hanya DITAMPILKAN di editor, tidak dicetak.
 export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
   const ubah = state.baris || {};
@@ -38,6 +86,7 @@ export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
   let urutAsal = 0;
   for (const b of bagian) {
     const sid = String(b.sid);
+    const butuh = petaKebutuhan(b.kebutuhan);
     const unik = new Map();
     for (const it of b.items || []) {
       const qty = Number(it.qty) || 1;
@@ -50,13 +99,22 @@ export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
       const kel = u.kel != null && peta.has(String(u.kel)) ? String(u.kel) : sid;
       tambah(kel);
       const asli = { nama: item.nama_produk || '-', qty, harga: Number(item[hargaKey]) || 0 };
+      const minta = butuh.get(kode) || [];
+      const butuhAuto = minta.map((m) => m.label).join('\n');
+      const butuhUbah = String(u.butuh || '').trim();
+      // Dengan kolom kebutuhan, urutan bawaan mengikuti daftar permintaan RS; yang tidak diminta di belakang.
+      const urutButuh = state.kebutuhan ? (minta.length ? minta[0].urut : 1e5) * 1e4 : 0;
       const r = {
+        butuhAuto,
+        butuh: butuhUbah || butuhAuto,
+        idButuh: minta.map((m) => `${sid}:${m.id}`),
+        kunciButuh: butuhUbah ? `teks:${butuhUbah.toLowerCase()}` : minta.map((m) => `${sid}:${m.id}`).join('|'),
         key, sid, kode, item, asli,
         nama: String(u.nama || '').trim() || asli.nama,
         qty: angka(u.qty, asli.qty) || asli.qty,
         harga: angka(u.harga, asli.harga),
         sembunyi: !!u.sembunyi,
-        urut: angka(u.urut, 1e6 + urutAsal++),
+        urut: angka(u.urut, 1e6 + urutButuh + urutAsal++),
       };
       r.total = r.qty * r.harga;
       peta.get(kel).rows.push(r);
@@ -65,6 +123,7 @@ export function susunSummary(bagian, state = {}, hargaKey = 'harga_ekat') {
   const kelompok = [...peta.values()];
   for (const k of kelompok) {
     k.rows.sort((a, b) => a.urut - b.urut);
+    if (state.kebutuhan) k.rows = rapatkan(k.rows);
     k.subtotal = k.rows.reduce((t, r) => t + (r.sembunyi ? 0 : r.total), 0);
   }
   // asal: sid -> judul bawaan sumbernya, untuk label "dari ..." pada baris yang sudah dipindah ke kelompok lain.

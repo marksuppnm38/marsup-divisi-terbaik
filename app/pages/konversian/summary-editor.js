@@ -54,7 +54,15 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
     b.setAttribute('aria-label', label);
     return b;
   };
-  const input = (props, label) => { const n = el('input', props); n.setAttribute('aria-label', label); return n; };
+  const input = (props, label, tag = 'input') => { const n = el(tag, props); n.setAttribute('aria-label', label); return n; };
+
+  // Isian kebutuhan hanya muncul kalau kolomnya dicetak. Kosong = kembali mengikuti Permintaan RS.
+  function isianButuh(r) {
+    if (!draf.kebutuhan) return null;
+    const t = input({ value: r.butuh, rows: Math.max(1, r.butuh.split('\n').length), className: 'se-butuh', placeholder: 'Belum tersambung ke kebutuhan RS. Boleh diisi manual.',
+      onchange: (e) => { const v = e.target.value.trim(); atur(r.key, { butuh: v === r.butuhAuto ? '' : v }); render(); } }, `Kebutuhan RS untuk ${r.kode}`, 'textarea');
+    return el('label', {}, el('small', { textContent: 'Kebutuhan RS' }), t);
+  }
 
   function baris(k, r, n) {
     const ubahAngka = (bidang) => (e) => { atur(r.key, { [bidang]: e.target.value === '' ? null : Number(e.target.value) }); angkaUlang(); };
@@ -68,7 +76,7 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
       el('div', { className: 'se-nama' }, el('small', { title: model.asal[r.sid] ? `Sumber: ${model.asal[r.sid]}` : '' }, r.kode,
         // Baris yang sudah dipindah ke kelompok lain tetap menyebut sumber asalnya.
         String(r.sid) !== String(k.id) && model.asal[r.sid] ? el('span', { className: 'se-dari', textContent: `dari ${model.asal[r.sid]}` }) : null),
-        input({ type: 'text', value: r.nama, onchange: (e) => atur(r.key, { nama: e.target.value }) }, `Deskripsi ${r.kode}`)),
+        input({ type: 'text', value: r.nama, onchange: (e) => atur(r.key, { nama: e.target.value }) }, `Deskripsi ${r.kode}`), isianButuh(r)),
       input({ type: 'number', min: 1, value: r.qty, className: 'se-qty', title: `Qty asal ${r.asli.qty}`, oninput: ubahAngka('qty') }, `Qty ${r.kode}`),
       input({ type: 'number', min: 0, value: r.harga, className: 'se-harga', title: `Harga asal ${rupiah(r.asli.harga)}`, oninput: ubahAngka('harga') }, `Harga satuan ${r.kode}`),
       el('output', { className: 'se-jml', textContent: rupiah(r.total) }),
@@ -76,7 +84,7 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
       el('span', { className: 'se-aksi' },
         tombol('↑', 'Naikkan', () => pindah(r.key, k.id, k.rows[n - 1].key), n === 0),
         tombol('↓', 'Turunkan', () => pindah(r.key, k.id, k.rows[n + 2]?.key || null), n === k.rows.length - 1),
-        tombol('↺', 'Kembalikan nama, qty, dan harga asal', () => { atur(r.key, { nama: '', qty: null, harga: null, sembunyi: false }); render(); })));
+        tombol('↺', 'Kembalikan nama, qty, dan harga asal', () => { atur(r.key, { nama: '', qty: null, harga: null, butuh: '', sembunyi: false }); render(); })));
     li.querySelector('output').dataset.total = r.key;
     pegang.ondragstart = (e) => { seret = r.key; e.dataTransfer.setData('text/plain', r.key); e.dataTransfer.setDragImage(li, 10, 10); };
     pegang.ondragend = () => { seret = null; };
@@ -123,7 +131,7 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
   }
 
   const opsi = (bidang, teks, nilai) => el('label', {},
-    el('input', { type: 'checkbox', checked: nilai, onchange: (e) => { draf[bidang] = e.target.checked; kotor = true; } }), teks);
+    el('input', { type: 'checkbox', checked: nilai, onchange: (e) => { draf[bidang] = e.target.checked; kotor = true; if (bidang === 'kebutuhan') render(); } }), teks);
 
   dlg.append(
     el('div', { className: 'se-kepala' }, el('h3', { textContent: 'Editor summary' }), total),
@@ -131,12 +139,13 @@ export function bukaEditorSummary({ bagian, state, hargaKey, rupiah, saranJudul 
       opsi('aktif', 'Summary per kelompok', draf.aktif),
       opsi('subtotal', 'Subtotal tiap kelompok', draf.subtotal ?? true),
       opsi('rekap', 'Tabel rekap', draf.rekap ?? true),
-      opsi('grand', 'Total keseluruhan', draf.grand ?? true)),
+      opsi('grand', 'Total keseluruhan', draf.grand ?? true),
+      opsi('kebutuhan', 'Kolom kebutuhan RS', !!draf.kebutuhan)),
     el('datalist', { id: 'se-ruang' }, ...[...new Set([...saranJudul, ...RUANG])].map((v) => el('option', { value: v }))),
     isi,
     el('div', { className: 'gs-kaki' },
       el('button', { type: 'button', className: 'gs-btn', textContent: 'Tambah kelompok', onclick: () => { bekukan(); draf.kelompok.push({ id: `k${Date.now()}`, judul: '' }); kotor = true; render(); isi.scrollTop = isi.scrollHeight; } }),
-      el('button', { type: 'button', className: 'gs-btn se-kiri', textContent: 'Kembalikan semua ke awal', onclick: () => { draf = { aktif: true, baris: {} }; kotor = true; dlg.querySelectorAll('.se-opsi input').forEach((c) => { c.checked = true; }); render(); } }),
+      el('button', { type: 'button', className: 'gs-btn se-kiri', textContent: 'Kembalikan semua ke awal', onclick: () => { draf = { aktif: true, baris: {}, kebutuhan: draf.kebutuhan }; kotor = true; dlg.querySelectorAll('.se-opsi input').forEach((c, n) => { c.checked = n < 4 || !!draf.kebutuhan; }); render(); } }),
       el('button', { type: 'button', className: 'gs-btn', textContent: 'Batal', onclick: () => dlg.close() }),
       el('button', { type: 'button', className: 'gs-btn gs-utama', textContent: 'Simpan summary', onclick: () => {
         if (document.activeElement?.blur) document.activeElement.blur();
