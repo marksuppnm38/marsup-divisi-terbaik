@@ -1059,6 +1059,10 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
             <label for="pr-pagu">Pagu (Rp) <span class="pr-opt">opsional</span></label>
             <input type="text" inputmode="numeric" id="pr-pagu" placeholder="cth: 150.000.000"/>
           </div>
+          <div class="pr-field" style="grid-column:1/-1">
+            <label for="pr-keyword">Keyword <span class="pr-opt">opsional, masuk nama file konversian</span></label>
+            <input type="text" id="pr-keyword" maxlength="60" placeholder="cth: SET MINOR, POLI BEDAH MULUT"/>
+          </div>
         </div>
       </div><!-- /pr-header-fields -->
 
