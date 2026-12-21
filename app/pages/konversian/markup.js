@@ -683,6 +683,9 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
               <button class="pr-add-clip-btn sph-btn-block sph-generate" id="sph-generate-btn" type="button">
                 <i class="ti ti-file-text"></i> Generate SPH
               </button>
+              <button class="pr-add-clip-btn sph-btn-block sph-doc-btn" id="sph-excel-btn" type="button" title="Sama persis dengan Export ke Excel di Konversian, termasuk semua sesi yang digabung.">
+                <i class="ti ti-file-spreadsheet"></i> Export Excel konversian
+              </button>
               <div id="sph-status" class="sph-status" role="status" aria-live="polite"></div>
             </div>
           </div>

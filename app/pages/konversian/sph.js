@@ -1900,6 +1900,11 @@ async function sphGenerate() {
   }
 }
 if (sphGenerateBtn) sphGenerateBtn.addEventListener('click', sphGenerate);
+// Pintu kedua ke Export Konversian: diteruskan ke tombol aslinya supaya file, modal progres, Record, dan Drive persis sama.
+document.getElementById('sph-excel-btn')?.addEventListener('click', () => {
+  if (!S.clipboard.length) return S.showToast('Clipboard masih kosong', 'warning');
+  S.btnExport.click();
+});
 
 // Update tombol/validasi ringan pas user ngetik nomor/RS (biar gak perlu klik
 // Generate dulu baru tau ada yang kurang).
