@@ -227,7 +227,6 @@ export const KONVERSIAN_MARKUP = `
       </div>
       </div>
       <div class="pane-scroll">
-      <div class="riwayat-scope-note">Sesi yang sudah selesai — jadi order maupun enggak. Cari nama/kode barang, atau kata yang diminta RS, buat nemuin konversinya.</div>
       <div id="riwayat-summary" class="riwayat-summary" style="display:none"></div>
       <div id="riwayat-list-loading" style="display:none;text-align:center;padding:24px;color:var(--text-muted)"><i class="ti ti-loader-2"></i> Memuat riwayat…</div>
       <div id="riwayat-list-error" style="display:none;color:var(--danger);font-size:12px;padding:8px 2px;line-height:1.5"></div>

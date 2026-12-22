@@ -17,6 +17,7 @@ export function installGabungPilih(S) {
   const tandai = (btn) => {
     const on = pilihan.has(btn.dataset.id);
     btn.classList.toggle('on', on);
+    if (btn.type === 'checkbox') { btn.checked = on; return; }
     btn.setAttribute('aria-pressed', String(on));
     btn.querySelector('span').textContent = on ? 'Dipilih' : 'Pilih untuk gabung';
   };
@@ -27,6 +28,13 @@ export function installGabungPilih(S) {
     const e = S.escapeHtmlAttr;
     const on = pilihan.has(String(s.id));
     return `<button type="button" class="rc-act gabung-pilih-btn${on ? ' on' : ''}" aria-pressed="${on}" data-id="${e(s.id)}" data-rs="${e(s.nama_rs || '')}" data-nama="${e(nama)}" data-n="${jumlah}"><i class="ti ti-git-merge"></i><span>${on ? 'Dipilih' : 'Pilih untuk gabung'}</span></button>`;
+  };
+
+  // Versi checkbox untuk baris daftar Riwayat: pilihan dan bar yang sama.
+  S.centangGabung = (s, jumlah, nama) => {
+    if (!jumlah) return '';
+    const e = S.escapeHtmlAttr;
+    return `<input type="checkbox" class="gabung-pilih-btn gabung-cek"${pilihan.has(String(s.id)) ? ' checked' : ''} aria-label="Pilih ${e(nama)} untuk gabung" title="Pilih untuk gabung" data-id="${e(s.id)}" data-rs="${e(s.nama_rs || '')}" data-nama="${e(nama)}" data-n="${jumlah}">`;
   };
 
   const bars = [...document.querySelectorAll('.gp-bar')];
