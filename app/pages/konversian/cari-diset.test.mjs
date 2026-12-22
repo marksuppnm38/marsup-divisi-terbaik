@@ -1,6 +1,7 @@
 // Jalankan: node --test app/pages/konversian/cari-diset.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nilaiSet } from './set-mirip.js';
 import { cariSetMemuat, gabungSet, MAKS_ITEM } from './cari-diset.js';
 
 // ── database palsu ──
@@ -182,17 +183,49 @@ test('kode lengkap yang kebetulan awalan kode lain: hanya yang persis dipakai', 
   assert.deepEqual(sebagian.data.map(r => r.kode_produk).sort(), ['SET-A', 'SET-B']); // bukan kode persis -> awalan tetap jalan
 });
 
-test('diset:clipboard -> urut kemiripan, bisa digabung -diset:', async () => {
+test('nilaiSet: persis > setara > substitusi, qty dan tray ikut dihitung', () => {
+  const item = (kode, id, qty = 1, extra = {}) => ({ kode, id, qty, nama: kode, setaraIds: new Set(), ...extra });
+  const baris = (produk_id, qty = 1) => ({ produk_id, qty, kode: ['K' + produk_id] });
+  const a = item('A', 1);
+  assert.equal(nilaiSet([a], [baris(1)], []).skor, 1);
+  const setara = nilaiSet([item('A', 1, 1, { setaraIds: new Set([2]) })], [baris(2)], []);
+  assert.equal(setara.hitung.setara, 1);
+  const sub = nilaiSet([a], [], [{ status: 'substitusi', input_kode: 'A', set_kode: 'X', set_qty: 1 }]);
+  assert.ok(setara.skor > sub.skor && sub.skor > 0);
+  const kurang = nilaiSet([item('A', 1, 2)], [baris(1, 1)], []);
+  assert.equal(kurang.hitung.kurang, 1);
+  assert.ok(kurang.skor < 0.6);
+  const tray = item('T', 9, 1, { nama: 'TRAY X' });
+  assert.ok(nilaiSet([a, tray], [baris(1)], []).skor > nilaiSet([a, tray], [baris(9)], []).skor);
+});
+
+test('nilaiSet: barang di SET tidak dipakai dua kali', () => {
+  const items = [{ kode: 'A', id: 1, qty: 1, setaraIds: new Set([2]) }, { kode: 'B', id: 2, qty: 1, setaraIds: new Set() }];
+  const r = nilaiSet(items, [{ produk_id: 2, qty: 1, kode: ['B'] }], []);
+  assert.deepEqual([r.hitung.persis, r.hitung.setara, r.hitung.tidak], [1, 0, 1]);
+});
+
+test('diset:clipboard berisi SET saja -> tidak mencari', async () => {
+  const { rpc, rest, panggilan } = dbPalsu();
+  const r = await cariSetMemuat(op(['clipboard']), { rpc, rest, clipboard: [{ kode_produk: 'SET-1', tipe: 'SET' }, { kode_produk: 'SET-2', is_set: true }] });
+  assert.deepEqual(r.data, []);
+  assert.equal(panggilan.length, 0);
+});
+
+test('diset:clipboard alur penuh: barang setara ikut menemukan SET dan urut skor', async () => {
   const db = dbPalsu();
-  const rpc = async (fn, p) => fn === 'cari_set_mendekati'
-    ? { data: [{ set_id: 11, skor_jaccard: 0.9, jumlah_cocok: 2 }, { set_id: 10, skor_jaccard: 0.5, jumlah_cocok: 1 }], error: null }
-    : db.rpc(fn, p);
-  const clipboard = [{ kode_produk: 'RB-GUN-A' }];
-  const r = await cariSetMemuat(op(['clipboard']), { rpc, rest: db.rest, clipboard });
-  assert.deepEqual(kodeHasil(r), ['SET-2', 'SET-1']);
-  assert.equal(r.data[0]._mirip.skor, 0.9);
-  const tanpa = await cariSetMemuat(op(['clip'], { notDiset: [{ teks: 'RB-PEN-C' }] }), { rpc, rest: db.rest, clipboard });
-  assert.deepEqual(kodeHasil(tanpa), ['SET-1']);
-  const kosong = await cariSetMemuat(op(['clipboard']), { rpc, rest: db.rest });
-  assert.deepEqual(kosong.data, []);
+  const rpc = async (fn, p) => {
+    if (fn === 'cari_set_mendekati_v2') return { data: [], error: null };
+    if (fn === 'bandingkan_input_set') return { data: [], error: null };
+    return db.rpc(fn, p);
+  };
+  // RB-GUN-A (id 1) setara dengan RB-GUN-B (id 2). SET-3 hanya punya id 2.
+  const rest = async (path) => path.startsWith('v_produk_setara')
+    ? [{ produk_id: 1, grup_id: 1 }, { produk_id: 2, grup_id: 1 }]
+    : db.rest(decodeURIComponent(path));
+  const r = await cariSetMemuat(op(['clipboard']), { rpc, rest, clipboard: [{ kode_produk: 'RB-GUN-A', qty: 1 }] });
+  assert.equal(r.error, null);
+  assert.ok(kodeHasil(r).includes('SET-3'));
+  assert.equal(r.data.find(x => x.kode_produk === 'SET-3')._mirip.hitung.setara, 1);
+  assert.equal(r.data.at(-1).kode_produk, 'SET-3');
 });
