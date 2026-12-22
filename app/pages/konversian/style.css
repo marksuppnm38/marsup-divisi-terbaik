@@ -1068,6 +1068,40 @@
 #app-root .sesi-card:focus-visible,#app-root .conv-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Sesi yang lagi terbuka di panel clipboard. Fokus keyboard tetap outline di luar kartu. */
 #app-root #panel-body-sesi .sesi-card.is-active{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}
+
+/* Baris sesi ringkas + menu ⋯. Container ada di .sb-info (bukan di daftar/kartu) supaya menu tidak terkurung. */
+#app-root #panel-body-sesi .sesi-card,#app-root #panel-body-sesi .sesi-card:hover{padding:0;transform:none}
+#app-root #panel-body-sesi .sesi-card.sb-buka-menu{z-index:30} /* menu di atas baris tetangga */
+#app-root #panel-body-sesi .sb-row{display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;min-height:52px}
+#app-root #panel-body-sesi .sb-info{flex:1;min-width:0;container-type:inline-size}
+#app-root #panel-body-sesi .sb-grid{display:grid;grid-template-columns:minmax(0,1fr) 150px 110px;gap:2px 12px;align-items:center}
+#app-root #panel-body-sesi .sb-utama{min-width:0}
+#app-root #panel-body-sesi .sb-utama .rcard-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+#app-root #panel-body-sesi .sb-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;line-height:1.4;color:var(--text-muted)}
+#app-root #panel-body-sesi .sb-sub>span{margin-right:10px}
+#app-root #panel-body-sesi .sb-bantuan{color:var(--danger);font-weight:600}
+#app-root #panel-body-sesi .sb-mandek{color:var(--warn-text);font-weight:600}
+#app-root #panel-body-sesi .sb-dipilih{display:none;color:var(--accent-text);font-weight:600}
+#app-root #panel-body-sesi .sesi-card:has(.gabung-pilih-btn.on){border-color:var(--accent)}
+#app-root #panel-body-sesi .sesi-card:has(.gabung-pilih-btn.on) .sb-dipilih{display:inline}
+#app-root #panel-body-sesi .sb-tengah{display:flex;flex-direction:column;font-size:12px;line-height:1.35;color:var(--text-secondary)}
+#app-root #panel-body-sesi .sb-tengah small{font-size:11px;color:var(--text-muted)}
+#app-root #panel-body-sesi .sb-nilai{text-align:right;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-root #panel-body-sesi .sb-menu-wrap{position:relative;flex:none}
+#app-root #panel-body-sesi .sb-titik{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;font-size:17px;color:var(--text-secondary);background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+#app-root #panel-body-sesi .sb-titik:hover,#app-root #panel-body-sesi .sb-buka-menu .sb-titik{color:var(--accent-text);border-color:var(--accent)}
+#app-root #panel-body-sesi .sb-menu{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:30;flex-direction:column;gap:2px;width:max-content;min-width:190px;padding:4px;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#app-root #panel-body-sesi .sb-buka-menu .sb-menu{display:flex}
+#app-root #panel-body-sesi .sb-naik .sb-menu{top:auto;bottom:calc(100% + 4px)}
+#app-root #panel-body-sesi .sb-menu .rc-act{flex:none;justify-content:flex-start;width:100%;height:auto;min-height:34px;background:transparent;border-color:transparent;border-radius:7px}
+#app-root #panel-body-sesi .sb-menu .rc-act:hover{background:var(--surface-2)}
+#app-root #panel-body-sesi .sb-menu .sesi-delete-btn{position:static;color:var(--danger)}
+#app-root #panel-body-sesi .sesi-peek{margin:0 10px 10px;cursor:default}
+@container (max-width:460px){
+  #app-root #panel-body-sesi .sb-grid{grid-template-columns:minmax(0,1fr) auto}
+  #app-root #panel-body-sesi .sb-utama{grid-column:1/-1}
+  #app-root #panel-body-sesi .sb-tengah{flex-direction:row;flex-wrap:wrap;gap:0 8px;min-width:0}
+}
 #app-root .rp-btn:focus-visible,
 #app-root .ro-pill:focus-visible,
 #app-root .ro-item:focus-visible,
@@ -4408,3 +4442,8 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .riwayat-saring .riwayat-scope-btn{background:transparent;border-color:transparent}
 #app-root .riwayat-saring .riwayat-scope-btn:hover{background:var(--surface-2)}
 #app-root .riwayat-saring .riwayat-scope-btn.active{color:var(--text);background:var(--surface-2);border-color:var(--border)}
+/* Daftar sangat sempit (±768px dengan panel clipboard terbuka): progres dan nilai ditumpuk. */
+@container (max-width:250px){
+  #app-root #panel-body-sesi .sb-grid{grid-template-columns:minmax(0,1fr)}
+  #app-root #panel-body-sesi .sb-nilai{text-align:left}
+}

@@ -3773,55 +3773,127 @@ function tandaiSesiAktif() {
   });
 }
 
+// Satu sesi = satu baris ringkas; aksi sekunder ada di menu ⋯ (.sb-menu).
+function nilaiSesi(s) {
+  const f = s.mode_harga_swasta ? 'harga_swasta' : 'harga_ekat';
+  let total = 0, kosong = 0;
+  (s.nilai || []).forEach((i) => { const h = Number(i[f]); if (h > 0) total += h * (Number(i.qty) || 0); else kosong++; });
+  return { total, title: (s.mode_harga_swasta ? 'harga swasta' : 'harga e-Katalog') + (kosong ? ` · ${kosong} item tanpa harga` : '') };
+}
+
 function renderSesiCard(s) {
-  const itemCount = (s.sesi_konversi_item && s.sesi_konversi_item[0] && s.sesi_konversi_item[0].count) || 0;
-  // SECURITY FIX 2026-08-14: nama_rs/pic_marsup/nama_sales itu free-text yang
-  // diketik user & disebar ke SEMUA kolaborator lewat Realtime — dulu
-  // ditulis mentah ke innerHTML (stored XSS). Sekarang semua di-escape lewat
-  // escapeHtmlAttr() sebelum masuk template.
-  const namaSafe = S.escapeHtmlAttr(s.nama_rs || '(Nama RS belum diisi)');
-  const picSafe = S.escapeHtmlAttr(s.pic_marsup || '-');
-  const salesSafe = S.escapeHtmlAttr(s.nama_sales || '-');
-  const internalSafe = S.escapeHtmlAttr(namaSesiInternal(s));
+  const itemCount = sesiItemCountOf(s);
+  // nama_rs/pic_marsup/nama_sales/label = free-text yang disebar ke semua kolaborator: WAJIB di-escape (stored XSS).
+  const e = S.escapeHtmlAttr;
+  const namaSafe = e(s.nama_rs || '(Nama RS belum diisi)');
+  const internalSafe = e(namaSesiInternal(s));
+  const pic = s.pic_marsup || '-';
+  const sales = s.nama_sales || '-';
+  const picLain = pic.toLowerCase() !== String(S.picLogin || '').toLowerCase();
   const isi = ringkasIsi(s.contoh, itemCount);
-  const gabungBtn = S.tombolGabung(s, itemCount, namaSesiInternal(s));
-  const bantuanBadge = s.butuh_bantuan
-    ? `<span class="tipe-badge" style="background:var(--danger-bg);color:var(--danger)">🙋 Butuh bantuan</span>
-       <button class="sesi-wa-btn" data-id="${s.id}" data-nama="${internalSafe}" title="Kirim link sesi ini ke WhatsApp" type="button" style="position:absolute;top:8px;right:38px;width:24px;height:24px;border:1px solid var(--success-border);border-radius:6px;background:var(--success-bg);color:var(--success);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-brand-whatsapp"></i></button>`
-    : '';
-  // Ringkasan Permintaan RS (kalau ada) — biar temen yang lagi liat daftar
-  // "Konversi Berjalan" langsung tau ada permintaan apa gak di sesi ini,
-  // tanpa perlu buka satu-satu dulu.
+  const tip = e([namaSesiInternal(s), `Sales: ${sales} · PIC: ${pic}`, isi].filter(Boolean).join('\n'));
+  // Ambang sama dengan kotak "Perlu tindakan" (auto-record.js): mandek 2+ hari, kosong 7+ hari.
+  const hari = sesiIdleDays(s);
+  const label = [
+    s.butuh_bantuan ? '<span class="sb-bantuan">butuh bantuan</span>' : '',
+    itemCount > 0 && hari >= 2 ? `<span class="sb-mandek" title="Tidak ada aktivitas ${hari} hari. Ditutup otomatis di hari ke-${SESI_STALE_DAYS}.">mandek ${hari} hari</span>` : '',
+    itemCount === 0 && hari >= SESI_STALE_DAYS ? `<span class="sb-mandek">kosong ${hari} hari</span>` : ''
+  ].join('');
   const p = s._permintaan;
-  const permintaanChip = p
-    ? `<span class="mi"><i class="ti ti-clipboard-text"></i><span>Permintaan RS: ${p.items_terpenuhi}/${p.items_total} terpenuhi${p.items_pending > 0 ? ' · ' + p.items_pending + ' belum dicek' : ''}</span></span>`
-    : '';
+  const produk = `<span data-f="produk">${itemCount} produk</span>`;
+  const tengah = p
+    ? `<span title="Permintaan RS: ${p.items_terpenuhi}/${p.items_total} terpenuhi">${p.items_terpenuhi}/${p.items_total} cocok${p.items_pending > 0 ? ` · ${p.items_pending} belum dicek` : ''}</span><small>${produk}</small>`
+    : produk;
+  const n = nilaiSesi(s);
   const peekOpen = S.sesiPeekOpen.has(String(s.id));
-  const peekStamp = S.escapeHtmlAttr(sesiPeekStamp(s, itemCount));
-  const sesiActions = itemCount > 0
-    ? `<div class="rc-actions">
-        <button type="button" class="rc-act sesi-peek-btn${peekOpen ? ' on' : ''}" data-id="${s.id}"><i class="ti ${peekOpen ? 'ti-eye-off' : 'ti-eye'}"></i><span>${peekOpen ? 'Tutup isi' : 'Lihat isi'}</span></button>
-        <button type="button" class="rc-act sesi-copy-btn" data-id="${s.id}" title="Copy isi sesi ini — tinggal paste di Google Sheets"><i class="ti ti-table-export"></i><span>Copy ke Sheet</span></button>
-        ${gabungBtn}
-      </div>
-      <div class="riwayat-peek sesi-peek" data-id="${s.id}" data-loaded="0" data-stamp="${peekStamp}" style="display:${peekOpen ? 'block' : 'none'}"></div>`
+  const menu = [
+    `<button type="button" class="rc-act sb-buka" role="menuitem"><i class="ti ti-folder-open"></i><span>Buka sesi</span></button>`,
+    itemCount > 0 ? `<button type="button" class="rc-act sesi-peek-btn${peekOpen ? ' on' : ''}" role="menuitem" data-id="${s.id}"><i class="ti ${peekOpen ? 'ti-eye-off' : 'ti-eye'}"></i><span>${peekOpen ? 'Tutup isi' : 'Lihat isi'}</span></button>
+      <button type="button" class="rc-act sesi-copy-btn" role="menuitem" data-id="${s.id}" title="Copy isi sesi ini — tinggal paste di Google Sheets"><i class="ti ti-table-export"></i><span>Copy ke Sheet</span></button>` : '',
+    S.tombolGabung(s, itemCount, namaSesiInternal(s)).replace('<button ', '<button role="menuitem" '),
+    s.butuh_bantuan ? `<button type="button" class="rc-act sesi-wa-btn" role="menuitem" data-id="${s.id}" data-nama="${internalSafe}"><i class="ti ti-brand-whatsapp"></i><span>Kirim ke WhatsApp</span></button>` : '',
+    `<button type="button" class="rc-act sesi-delete-btn" role="menuitem" data-id="${s.id}" data-nama="${internalSafe}"><i class="ti ti-trash"></i><span>Hapus sesi</span></button>`
+  ].join('');
+  const box = itemCount > 0
+    ? `<div class="riwayat-peek sesi-peek" data-id="${s.id}" data-loaded="0" data-stamp="${e(sesiPeekStamp(s, itemCount))}" style="display:${peekOpen ? 'block' : 'none'}"></div>`
     : '';
-  return `<div class="rcard sesi-card" data-id="${s.id}" tabindex="0" role="article" aria-label="Sesi ${namaSafe} — Enter untuk buka" style="position:relative">
-    <button class="sesi-delete-btn" data-id="${s.id}" data-nama="${internalSafe}" title="Hapus sesi ini" type="button"><i class="ti ti-trash"></i></button>
-    <div class="rcard-top" style="padding-right:66px">
-      <div class="rcard-name">${internalSafe}</div>
-      ${bantuanBadge}
-      ${isSesiStale(s) ? `<span class="tipe-badge" style="background:var(--warning-bg,#fff7e6);color:var(--warning,#b45309)" title="Tidak ada aktivitas ${sesiIdleDays(s)} hari">${itemCount > 0 ? '⏳ Mandek — auto-tutup' : '⏳ Mandek (kosong)'}</span>` : ''}
+  return `<div class="rcard sesi-card" data-id="${s.id}" tabindex="0" role="article" aria-label="Sesi ${namaSafe} — Enter untuk buka">
+    <div class="sb-row">
+      <div class="sb-info"><div class="sb-grid">
+        <div class="sb-utama" title="${tip}">
+          <div class="rcard-name">${internalSafe}</div>
+          <div class="sb-sub">${label}<span class="sb-dipilih">dipilih untuk gabung</span><span>Sales: <span data-f="sales">${e(sales)}</span></span><span data-f="waktu">${sesiTimeAgo(s.updated_at)}</span>${picLain ? `<span>PIC: ${e(pic)}</span>` : ''}</div>
+        </div>
+        <div class="sb-tengah">${tengah}</div>
+        <div class="sb-nilai" title="${n.title}">${n.total ? 'Rp ' + n.total.toLocaleString('id-ID') : '—'}</div>
+      </div></div>
+      <div class="sb-menu-wrap">
+        <button type="button" class="sb-titik" aria-haspopup="menu" aria-expanded="false" aria-label="Menu sesi" title="Menu sesi"><i class="ti ti-dots"></i></button>
+        <div class="sb-menu" role="menu">${menu}</div>
+      </div>
     </div>
-    <div class="rcard-meta">
-      <span class="mi"><i class="ti ti-user"></i><span>PIC: ${picSafe}</span></span>
-      <span class="mi"><i class="ti ti-users"></i><span>Sales: ${salesSafe}</span></span>
-      <span class="mi"><i class="ti ti-package"></i><span>${itemCount} produk${isi ? ': ' + S.escapeHtmlAttr(isi) : ''}</span></span>
-      ${permintaanChip}
-      <span class="mi"><i class="ti ti-clock"></i><span>${sesiTimeAgo(s.updated_at)}</span></span>
-    </div>
-    ${sesiActions}
+    ${box}
   </div>`;
+}
+
+function tutupMenuSesi(kembalikanFokus) {
+  S.sesiList.querySelectorAll('.sesi-card.sb-buka-menu').forEach((card) => {
+    const titik = card.querySelector('.sb-titik');
+    const diDalam = card.querySelector('.sb-menu').contains(document.activeElement);
+    card.classList.remove('sb-buka-menu', 'sb-naik');
+    titik.setAttribute('aria-expanded', 'false');
+    if (kembalikanFokus || diDalam) titik.focus({ preventScroll: true });
+  });
+}
+
+function bukaMenuSesi(card, lewatKeyboard) {
+  const menu = card.querySelector('.sb-menu'), titik = card.querySelector('.sb-titik');
+  card.classList.add('sb-buka-menu');
+  titik.setAttribute('aria-expanded', 'true');
+  // Baris bawah: buka ke atas kalau di bawah tidak muat (HP: sisakan ruang bar bawah).
+  const area = card.closest('.pane-scroll')?.getBoundingClientRect() || { top: 0, bottom: innerHeight };
+  const bawah = Math.min(area.bottom, innerHeight - (matchMedia('(max-width: 640px)').matches ? 150 : 8));
+  const m = menu.getBoundingClientRect(), t = titik.getBoundingClientRect();
+  if (m.bottom > bawah && t.top - m.height - 6 >= Math.max(area.top, 0)) card.classList.add('sb-naik');
+  else if (m.bottom > bawah) menu.scrollIntoView({ block: 'nearest' });
+  if (lewatKeyboard) menu.querySelector('.rc-act')?.focus();
+}
+
+// Dipasang sekali per daftar. Capture di document: jalan sebelum listener gabung-pilih (yang stopPropagation).
+function pasangMenuSesi() {
+  const list = S.sesiList;
+  if (list.dataset.menuSiap) return;
+  list.dataset.menuSiap = '1';
+  const klik = (ev) => {
+    if (!list.isConnected) return document.removeEventListener('click', klik, true);
+    const wrap = ev.target.closest('.sb-menu-wrap');
+    if (!wrap || !list.contains(wrap)) return tutupMenuSesi();
+    const titik = ev.target.closest('.sb-titik');
+    if (titik) {
+      const card = titik.closest('.sesi-card'), buka = !card.classList.contains('sb-buka-menu');
+      tutupMenuSesi();
+      if (buka) bukaMenuSesi(card, ev.detail === 0);
+    } else {
+      const it = ev.target.closest('.rc-act');
+      if (it && !it.matches('.sesi-copy-btn')) tutupMenuSesi(); // Copy: menu tetap terbuka buat status "tersalin"
+    }
+  };
+  document.addEventListener('click', klik, true);
+  const tombol = (ev) => {
+    if (!list.isConnected) return document.removeEventListener('keydown', tombol, true);
+    const card = list.querySelector('.sesi-card.sb-buka-menu');
+    if (!card || !['Escape', 'ArrowDown', 'ArrowUp'].includes(ev.key)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.key === 'Escape') return tutupMenuSesi(true);
+    const its = [...card.querySelectorAll('.sb-menu .rc-act')], i = its.indexOf(document.activeElement);
+    its[i < 0 ? 0 : Math.min(Math.max(i + (ev.key === 'ArrowDown' ? 1 : -1), 0), its.length - 1)].focus();
+  };
+  document.addEventListener('keydown', tombol, true);
+  list.addEventListener('focusout', (ev) => {
+    const wrap = ev.target.closest('.sb-menu-wrap');
+    if (wrap && ev.relatedTarget && !wrap.contains(ev.relatedTarget)) tutupMenuSesi();
+  });
 }
 
 // ===== Konversi Berjalan: Lihat isi + Copy ke Sheet =====
@@ -5530,7 +5602,7 @@ async function loadSesiList() {
   S.sesiListEmpty.style.display = 'none';
   S.sesiList.innerHTML = '';
   try {
-    const res = await S.sesiFetch(`${S.SESI_TABLE}?status=eq.berjalan&select=*,${S.SESI_ITEM_TABLE}(count),contoh:${S.SESI_ITEM_TABLE}(nama_produk)&contoh.limit=3&order=updated_at.desc`);
+    const res = await S.sesiFetch(`${S.SESI_TABLE}?status=eq.berjalan&select=*,${S.SESI_ITEM_TABLE}(count),contoh:${S.SESI_ITEM_TABLE}(nama_produk),nilai:${S.SESI_ITEM_TABLE}(qty,harga_ekat,harga_swasta)&contoh.limit=3&order=updated_at.desc`);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.message || errData.hint || 'Tabel sesi_konversi belum tersedia di Supabase — jalankan dulu SQL setup-nya.');
@@ -5576,8 +5648,10 @@ async function loadSesiList() {
         shareSesiToWhatsApp(btn.dataset.id, btn.dataset.nama);
       });
     });
-    // Lihat isi / Copy ke Sheet — klik di area ini jangan ikut buka sesinya.
-    S.sesiList.querySelectorAll('.sesi-card .rc-actions, .sesi-peek').forEach(el => {
+    pasangMenuSesi();
+    S.sesiList.querySelectorAll('.sb-buka').forEach(btn => btn.addEventListener('click', () => openSesi(btn.closest('.sesi-card').dataset.id)));
+    // Klik di menu / isi jangan ikut buka sesinya.
+    S.sesiList.querySelectorAll('.sb-menu-wrap, .sesi-peek').forEach(el => {
       el.addEventListener('click', (e) => e.stopPropagation());
     });
     S.sesiList.querySelectorAll('.sesi-peek-btn').forEach(btn => btn.addEventListener('click', () => toggleSesiPeek(btn)));
