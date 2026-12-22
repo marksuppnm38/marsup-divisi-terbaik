@@ -13,35 +13,32 @@ const PAGE_STEP = 200;
 let S = null;
 
 const SHELL = `
-<div class="card-head">
-  <div class="card-head-text">
-    <h2 id="siap-title">Siap tayang</h2>
-    <p>Produk yang sudah punya link e-Katalog V6 beserta status stoknya.</p>
-  </div>
-  <div class="card-head-action">
-    <button class="mini-btn" type="button" data-st="refresh">Muat ulang</button>
-  </div>
-</div>
+<h2 id="siap-title">Daftar stok</h2>
 <div class="result-banner err data-banner" data-st-region="banner" role="status" hidden></div>
+<div class="stk-chips">
+  <div data-st-region="status" role="group" aria-label="Filter status stok"></div>
+  <div data-st-region="tipe" role="group" aria-label="Filter tipe"></div>
+</div>
 <div class="toolbar">
   <input type="text" data-st="q" placeholder="Cari kode / nama…" aria-label="Cari kode atau nama" autocomplete="off"/>
-  <select data-st="status" aria-label="Filter status stok"></select>
-  <select data-st="tipe" aria-label="Filter tipe">
-    <option value="all">Semua tipe</option><option value="SET">Set</option>
-    <option value="INSTRUMENT">Instrumen</option><option value="UNIT">Unit</option>
-  </select>
   <div class="btns">
-    <button type="button" class="mini-btn" data-st="copy" title="Salin sebagai tabel, tinggal Ctrl+V di Google Sheets / Excel">Salin ke Sheets</button>
-    <button type="button" class="mini-btn" data-st="xlsx">.xlsx</button>
-    <button type="button" class="mini-btn" data-st="csv">CSV</button>
-    <button type="button" class="mini-btn" data-st="codes" title="Satu kode produk per baris">Salin kode saja</button>
+    <button type="button" class="mini-btn" data-st="copy" title="Salin sebagai tabel, tinggal Ctrl+V di Google Sheets / Excel">Salin</button>
+    <details class="stk-export">
+      <summary class="mini-btn">Export ▾</summary>
+      <div>
+        <button type="button" data-st="xlsx">Excel (.xlsx)</button>
+        <button type="button" data-st="csv">CSV</button>
+        <button type="button" data-st="codes" title="Satu kode produk per baris">Salin kode saja</button>
+      </div>
+    </details>
   </div>
 </div>
 <div class="data-wrap"><table class="data-table">
-  <thead><tr><th scope="col">Kode produk</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Stok</th><th scope="col" class="c-num">Bisa kirim</th><th scope="col">e-Katalog</th></tr></thead>
+  <thead><tr><th scope="col">Kode produk</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Stok</th><th scope="col" class="c-num" data-st-region="th-qty"><button type="button" class="stk-sort" data-st="sort">Bisa kirim <span aria-hidden="true"></span></button></th><th scope="col" class="c-num">e-Katalog</th></tr></thead>
   <tbody data-st-region="tbody"></tbody>
 </table></div>
 <div class="list-foot" data-st-region="foot"></div>
+<p class="stk-hint">Drop file Excel di mana saja di halaman ini untuk upload. Klik baris Indent untuk melihat komponen yang kurang. <button type="button" class="link-btn" data-st="refresh">Muat ulang</button></p>
 `;
 
 // ───────── util ─────────
@@ -69,14 +66,15 @@ function withTimeout(p, ms, label) {
   });
   return Promise.race([p, timeout]).finally(() => clearTimeout(t));
 }
-async function api(ctx, path, extra) {
+async function api(ctx, path, extra, body) {
   const token = await withTimeout(window.PNMAuth.getAccessToken(), 8000, 'PNMAuth.getAccessToken()');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20000);
   let res;
   try {
     res = await fetch(`${ctx.url}/rest/v1/${path}`, {
-      headers: Object.assign({ apikey: ctx.key, Authorization: 'Bearer ' + token }, extra || {}),
+      headers: Object.assign({ apikey: ctx.key, Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}, extra || {}),
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
       signal: ctl.signal
     });
   } catch (e) {
@@ -124,10 +122,16 @@ async function loadAll() {
 }
 
 // ───────── filter ─────────
-function filtered() {
+const STATUS_CHIPS = [['READY', 'Siap'], ['LAST', 'Stok terakhir'], ['INDENT', 'Indent'], ['DATA_TIDAK_LENGKAP', 'Data tidak lengkap'], ['all', 'Semua']];
+function cocokStatus(r, f) {
+  if (f === 'all') return true;
+  if (f === 'LAST') return r.stok_status === 'READY' && Number(r.qty_ready) === 1;
+  return r.stok_status === f;
+}
+// Semua filter KECUALI status (dasar hitungan chip status).
+function tanpaStatus() {
   const q = S.q.trim().toLowerCase();
   return (S.rows || []).filter(r => {
-    if (S.fStatus !== 'all' && r.stok_status !== S.fStatus) return false;
     if (S.fTipe !== 'all' && r.tipe !== S.fTipe) return false;
     if (!q) return true;
     return (r.kode_produk || '').toLowerCase().includes(q)
@@ -135,9 +139,51 @@ function filtered() {
       || (r.nama_produk || '').toLowerCase().includes(q);
   });
 }
+function filtered() {
+  const rows = tanpaStatus().filter(r => cocokStatus(r, S.fStatus));
+  if (!S.sort) return rows; // urutan asli: kode produk
+  const arah = S.sort === 'asc' ? 1 : -1;
+  // qty kosong selalu di bawah, ke arah mana pun.
+  return rows.slice().sort((a, b) => (a.qty_ready == null) - (b.qty_ready == null) || arah * (a.qty_ready - b.qty_ready));
+}
+
+// ───────── komponen kurang (set indent) ─────────
+// Aturan sama dengan popover di Konversian dan v_stok_status_set: komponen kurang kalau
+// tidak punya data stok, atau stok < qty yang dibutuhkan per set.
+const perluGap = (r) => r.tipe === 'SET' && r.stok_status === 'INDENT';
+async function ambilGap(ctx, id) {
+  const res = await api(ctx, 'rpc/get_set_items', null, { p_set_id: id });
+  const items = (await res.json()) || [];
+  const kode = [...new Set(items.map(i => i.kode_asli).filter(Boolean))];
+  const stok = new Map();
+  if (kode.length) {
+    const inList = encodeURIComponent(kode.map(k => `"${String(k).replace(/"/g, '')}"`).join(','));
+    (await fetchAll(ctx, `v_stok_status?kode_asli=in.(${inList})&select=kode_asli,qty&order=kode_asli.asc`))
+      .forEach(x => stok.set(x.kode_asli, Number(x.qty)));
+  }
+  return items.filter(i => !stok.has(i.kode_asli) || stok.get(i.kode_asli) < Number(i.qty ?? 1))
+    .map(i => ({ ...i, stok: stok.has(i.kode_asli) ? stok.get(i.kode_asli) : null }));
+}
+// Hanya untuk baris yang tampil, maksimal 4 permintaan bersamaan.
+function muatGap(rows) {
+  const ctx = S;
+  ctx.antre = rows.filter(r => perluGap(r) && !ctx.gap.has(r.produk_id));
+  const jalan = async () => {
+    while (S === ctx && ctx.antre.length) {
+      const id = ctx.antre.shift().produk_id;
+      if (ctx.gap.has(id)) continue;
+      ctx.gap.set(id, undefined); // sedang dimuat
+      try { ctx.gap.set(id, await ambilGap(ctx, id)); }
+      catch (e) { console.warn('stok: komponen set gagal dimuat', e); ctx.gap.set(id, null); }
+      if (S === ctx) isiSel(id);
+    }
+    if (S === ctx) ctx.pekerja--;
+  };
+  while (ctx.pekerja < 4 && ctx.antre.length > ctx.pekerja) { ctx.pekerja++; jalan(); }
+}
 
 // ───────── render ─────────
-function renderAll() { if (S) { renderBanner(); syncToolbar(); renderList(); } }
+function renderAll() { if (S) { renderBanner(); renderList(); } }
 
 function renderBanner() {
   const el = region('banner');
@@ -152,42 +198,81 @@ function renderBanner() {
   el.hidden = !html;
 }
 
-function syncToolbar() {
-  const qIn = S.host.querySelector('[data-st="q"]');
-  const tipe = S.host.querySelector('[data-st="tipe"]');
-  const status = S.host.querySelector('[data-st="status"]');
-  if (qIn.value !== S.q) qIn.value = S.q;
-  if (tipe.value !== S.fTipe) tipe.value = S.fTipe;
-  const rows = S.rows;
-  const n = (st) => (rows ? ` (${fmtN(st === 'all' ? rows.length : rows.filter(r => r.stok_status === st).length)})` : '');
-  status.innerHTML = [['all', 'Semua status'], ['READY', 'Siap'], ['INDENT', 'Indent'], ['DATA_TIDAK_LENGKAP', 'Set data tidak lengkap']]
-    .map(([v, l]) => `<option value="${v}"${v === S.fStatus ? ' selected' : ''}>${l}${n(v)}</option>`).join('');
+function renderChips() {
+  const dasar = tanpaStatus();
+  const chip = (st, v, label, on) => `<button type="button" class="stk-chip" data-st="${st}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+  region('status').innerHTML = STATUS_CHIPS
+    // "Data tidak lengkap" hanya muncul kalau memang ada.
+    .filter(([v]) => v !== 'DATA_TIDAK_LENGKAP' || S.fStatus === v || (S.rows || []).some(r => r.stok_status === v))
+    .map(([v, l]) => chip('status', v, l + (S.rows ? ' ' + fmtN(dasar.filter(r => cocokStatus(r, v)).length) : ''), v === S.fStatus)).join('');
+  region('tipe').innerHTML = [['SET', 'Set'], ['INSTRUMENT', 'Instrument'], ['UNIT', 'Unit']]
+    .map(([v, l]) => chip('tipe', v, l, v === S.fTipe)).join('');
+}
+
+function selStok(r) {
+  if (r.stok_status === 'READY') {
+    return Number(r.qty_ready) === 1 ? '<span class="status warn">Siap · stok terakhir</span>' : '<span class="status ok">Siap</span>';
+  }
+  if (r.stok_status !== 'INDENT') {
+    return `<span class="status">${esc((STATUS[r.stok_status] || ['', r.stok_status || '-'])[1])}</span>`;
+  }
+  if (!perluGap(r)) return '<span class="status warn">Indent</span>';
+  const gap = S.gap.get(r.produk_id);
+  const ket = gap === null ? ' · gagal cek komponen' : !gap ? ' · memeriksa…' : gap.length ? ` · kurang ${fmtN(gap.length)} komponen` : '';
+  const buka = S.buka.has(r.produk_id);
+  return `<button type="button" class="stk-gap" data-st="gap" data-id="${esc(r.produk_id)}" aria-expanded="${buka}"><span class="status warn">Indent${ket}</span> ${buka ? '▾' : '▸'}</button>`;
+}
+function barisGap(r) {
+  if (!perluGap(r) || !S.buka.has(r.produk_id)) return '';
+  const gap = S.gap.get(r.produk_id);
+  const isi = gap === null ? 'Gagal memuat komponen. Klik Muat ulang untuk mencoba lagi.'
+    : !gap ? 'Memuat komponen…'
+    : !gap.length ? 'Tidak ada komponen yang kurang menurut data stok per komponen.'
+    : '<ul class="detail-list">' + gap.map(i => `<li><span class="c-mono">${esc(i.kode_asli || i.kode_produk || '—')}</span> ${esc(i.nama_produk)} <span class="c-muted">· ${i.stok == null ? 'belum ada data stok' : 'stok ' + fmtN(i.stok)}, butuh ${fmtN(i.qty ?? 1)}</span></li>`).join('') + '</ul>';
+  return `<tr class="stk-gap-row"><td colspan="6">${isi}</td></tr>`;
+}
+// Perbarui satu baris begitu komponennya selesai dimuat (tanpa render ulang tabel).
+function isiSel(id) {
+  const tr = region('tbody').querySelector(`tr[data-id="${CSS.escape(String(id))}"]`);
+  const r = tr && S.rows.find(x => String(x.produk_id) === String(id));
+  if (!r) return;
+  const fokus = tr.contains(document.activeElement);
+  tr.querySelector('[data-cell="stok"]').innerHTML = selStok(r);
+  if (tr.nextElementSibling?.classList.contains('stk-gap-row')) tr.nextElementSibling.remove();
+  tr.insertAdjacentHTML('afterend', barisGap(r));
+  if (fokus) tr.querySelector('[data-st="gap"]')?.focus();
 }
 
 function renderList() {
   const tbody = region('tbody'), foot = region('foot');
+  const th = region('th-qty'), copy = S.host.querySelector('[data-st="copy"]');
+  renderChips();
+  th.setAttribute('aria-sort', S.sort === 'asc' ? 'ascending' : S.sort === 'desc' ? 'descending' : 'none');
+  th.querySelector('span').textContent = S.sort === 'asc' ? '▴' : S.sort === 'desc' ? '▾' : '';
+  const siap = !S.loading && !!S.rows;
+  const rows = siap ? filtered() : [];
+  copy.textContent = siap ? `Salin ${fmtN(rows.length)} baris` : 'Salin';
   if (S.error && !S.rows) { tbody.innerHTML = '<tr><td colspan="6"><div class="list-empty">Data belum bisa ditampilkan.</div></td></tr>'; foot.innerHTML = ''; return; }
-  if (S.loading || !S.rows) { tbody.innerHTML = '<tr><td colspan="6"><div class="list-empty">Memuat…</div></td></tr>'; foot.innerHTML = ''; return; }
-  const rows = filtered();
+  if (!siap) { tbody.innerHTML = '<tr><td colspan="6"><div class="list-empty">Memuat…</div></td></tr>'; foot.innerHTML = ''; return; }
   const shown = rows.slice(0, S.limit);
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="6"><div class="list-empty">${S.q ? 'Tidak ada yang cocok dengan pencarian.' : 'Tidak ada data untuk filter ini.'}</div></td></tr>`;
   } else {
     tbody.innerHTML = shown.map(r => {
-      const st = STATUS[r.stok_status] || ['', r.stok_status || '-'];
       const href = safeHref(r.link_v6);
-      return `<tr>
+      return `<tr data-id="${esc(r.produk_id)}"${perluGap(r) ? ' class="stk-indent"' : ''}>
         <td class="c-mono">${esc(r.kode_produk)}</td>
         <td>${esc(r.nama_produk)}</td>
-        <td>${esc(TIPE[r.tipe] || r.tipe || '-')}</td>
-        <td><span class="status ${st[0]}">${esc(st[1])}</span></td>
+        <td class="c-muted">${esc(TIPE[r.tipe] || r.tipe || '-')}</td>
+        <td data-cell="stok">${selStok(r)}</td>
         <td class="c-num">${r.qty_ready == null ? '<span class="c-muted">—</span>' : fmtN(r.qty_ready)}</td>
-        <td>${href ? `<a class="link-btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Buka</a>` : '<span class="c-muted">—</span>'}</td>
-      </tr>`;
+        <td class="c-num">${href ? `<a class="link-btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Buka ↗</a>` : '<span class="c-muted">—</span>'}</td>
+      </tr>${barisGap(r)}`;
     }).join('');
   }
   foot.innerHTML = `<span>Menampilkan ${fmtN(shown.length)} dari ${fmtN(rows.length)}</span>`
     + (rows.length > shown.length ? `<button type="button" class="mini-btn" data-st="more">Tampilkan ${fmtN(Math.min(PAGE_STEP, rows.length - shown.length))} lagi</button>` : '');
+  muatGap(shown);
 }
 
 // ───────── export ─────────
@@ -263,24 +348,39 @@ async function doExport(kind, btn) {
 }
 
 // ───────── events ─────────
+function toggleGap(id) {
+  const r = S.rows.find(x => String(x.produk_id) === String(id));
+  if (!r) return;
+  if (S.buka.has(r.produk_id)) S.buka.delete(r.produk_id); else S.buka.add(r.produk_id);
+  isiSel(r.produk_id);
+}
 function onClick(e) {
+  if (!S) return;
   const t = e.target.closest('[data-st]');
-  if (!t || !S) return;
+  if (!t) {
+    const tr = !e.target.closest('a') && e.target.closest('tr.stk-indent');
+    if (tr && !window.getSelection()?.toString()) toggleGap(tr.dataset.id);
+    return;
+  }
   const act = t.dataset.st;
-  if (act === 'refresh') loadAll();
+  if (act === 'refresh') { S.gap.clear(); loadAll(); }
   else if (act === 'more') { S.limit += PAGE_STEP; renderList(); }
-  else if (['copy', 'xlsx', 'csv', 'codes'].includes(act)) doExport(act, t);
+  else if (act === 'gap') toggleGap(t.dataset.id);
+  else if (act === 'sort') { S.sort = S.sort === 'desc' ? 'asc' : S.sort === 'asc' ? null : 'desc'; renderList(); }
+  else if (act === 'status' || act === 'tipe') {
+    const v = t.dataset.v;
+    if (act === 'status') S.fStatus = v; else S.fTipe = S.fTipe === v ? 'all' : v;
+    S.limit = PAGE_STEP; renderList();
+    S.host.querySelector(`[data-st="${act}"][data-v="${v}"]`)?.focus();
+  } else if (['copy', 'xlsx', 'csv', 'codes'].includes(act)) {
+    const menu = t.closest('details');
+    if (menu) menu.open = false;
+    doExport(act, menu ? menu.querySelector('summary') : t);
+  }
 }
 function onInput(e) {
   if (!S || !e.target.matches('[data-st="q"]')) return;
   S.q = e.target.value; S.limit = PAGE_STEP; renderList();
-}
-function onChange(e) {
-  if (!S) return;
-  if (e.target.matches('[data-st="tipe"]')) S.fTipe = e.target.value;
-  else if (e.target.matches('[data-st="status"]')) S.fStatus = e.target.value;
-  else return;
-  S.limit = PAGE_STEP; renderList();
 }
 
 // ───────── lifecycle ─────────
@@ -288,14 +388,14 @@ export function mountSiapTayang({ supabaseUrl, anonKey }) {
   const host = document.getElementById('siap-card');
   if (!host) return;
   S = { url: supabaseUrl, key: anonKey, host, rows: null, loading: true, error: null,
-        fStatus: 'READY', fTipe: 'all', q: '', limit: PAGE_STEP };
+        fStatus: 'READY', fTipe: 'all', q: '', limit: PAGE_STEP,
+        sort: 'desc', gap: new Map(), buka: new Set(), antre: [], pekerja: 0 };
   host.innerHTML = SHELL;
   host.addEventListener('click', onClick);
   host.addEventListener('input', onInput);
-  host.addEventListener('change', onChange);
   loadAll();
 }
-export function refreshSiapTayang() { if (S) loadAll(); }
+export function refreshSiapTayang() { if (S) { S.gap.clear(); loadAll(); } }
 export function unmountSiapTayang() {
   S = null;
 }

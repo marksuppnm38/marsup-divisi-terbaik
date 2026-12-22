@@ -34,18 +34,50 @@
   background: var(--surface);
 }
 
-/* ---- Status sinkron terakhir ---- */
-#app-root .sync-line{
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 20px;
-  margin-bottom: 12px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
+/* ---- Header satu baris ---- */
+#app-root .stk-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#app-root .stk-head h1{ margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+#app-root .stk-info{ font-size: 12.5px; color: var(--text-muted); }
+#app-root .stk-head-actions{ display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+#app-root .stk-btn,
+#app-root .stk-chip{
+  min-height: 34px; padding: 0 12px; font: inherit; font-size: 12.5px; white-space: nowrap;
+  color: var(--text); background: transparent; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); cursor: pointer;
 }
-#app-root .sync-line b{ color: var(--text); font-weight: 600; }
-#app-root .sync-line .nums{ display: flex; gap: 16px; }
+#app-root .stk-warn{ color: var(--warning); border-color: var(--warning-border); }
+#app-root .stk-chip{ border-radius: 999px; }
+#app-root .stk-chip[aria-pressed="true"],
+#app-root .stk-btn[data-go][aria-pressed="true"]{ color: var(--accent-text); background: var(--accent-bg); border-color: var(--accent); }
+#app-root .stk-chips{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+#app-root .stk-chips > div{ display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- Upload: kartu hanya ada kalau ada file terpilih atau pesan hasil ---- */
+#app-root .stk-upload:has(#file-chip[hidden]):has(#stok-status-msg:empty){ display: none; }
+
+/* ---- Export, urutan, komponen kurang ---- */
+#app-root .stk-export{ position: relative; }
+#app-root .stk-export summary{ display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+#app-root .stk-export summary::-webkit-details-marker{ display: none; }
+#app-root .stk-export > div{
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column;
+  min-width: 170px; padding: 4px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+#app-root .stk-export > div button{ min-height: 34px; padding: 0 10px; font: inherit; font-size: 12.5px; text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; }
+#app-root .stk-export > div button:hover{ background: var(--surface-2); }
+#app-root .stk-sort,
+#app-root .stk-gap{ padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#app-root .stk-gap{ text-align: left; color: var(--warning); }
+#app-root .data-table tr.stk-indent{ cursor: pointer; }
+#app-root .data-table .stk-gap-row td{ background: var(--surface-2); cursor: default; }
+#app-root #siap-card .data-wrap{ max-height: 65vh; }
+#app-root .stk-hint{ margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
+
+/* ---- Kode dilewati (upload terakhir) ---- */
+#app-root .stk-skip-dialog{ width: min(440px, calc(100vw - 32px)); margin: auto; padding: 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+#app-root .stk-skip-dialog h3{ margin: 0 0 6px; font-size: 14px; }
+#app-root .stk-skip-dialog p{ margin: 0 0 8px; font-size: 12.5px; color: var(--text-muted); }
+#app-root .stk-skip-dialog pre{ max-height: 45vh; overflow: auto; margin: 0 0 12px; padding: 8px; font: 12px/1.6 var(--font-mono); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 
 /* ---- Card: datar, garis tipis, tanpa hover-lift ---- */
 #app-root .card{
@@ -122,27 +154,10 @@
   color: var(--text);
 }
 
-/* ---- Upload: satu aksi utama ---- */
-#app-root .dropzone{
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  padding: 16px;
-  text-align: left;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
-}
-#app-root .dropzone:hover{ background: var(--surface-2); border-color: var(--accent); }
-#app-root .stk-drop-text{ display: flex; flex: 1 1 260px; flex-direction: column; gap: 2px; }
-#app-root .dropzone-title{ margin: 0; font-size: 15px; font-weight: 600; }
-#app-root .dropzone-sub{ margin: 0; line-height: 1.5; }
-#app-root .stk-pick,
+/* ---- Tombol upload di header ---- */
 #app-root .stk-top-upload{
   padding: 0 16px;
-  font: 600 13px/32px var(--font-body, inherit);
+  font: 600 13px/34px var(--font-body, inherit);
   white-space: nowrap;
   color: #fff;
   background: var(--accent);
@@ -151,8 +166,6 @@
   cursor: pointer;
 }
 #app-root .stk-top-upload:disabled{ opacity: .5; cursor: not-allowed; }
-/* Input file transparan menutupi seluruh area, jadi ring fokus digambar di label. */
-#app-root .dropzone:has(input:focus-visible){ outline: 2px solid var(--accent); outline-offset: 2px; }
 /* File sedang diseret di atas halaman */
 #app-root.drag::after{
   content: 'Lepas file untuk memeriksa stok';
@@ -170,26 +183,7 @@
   pointer-events: none;
 }
 
-/* ---- Tab data ---- */
-#app-root .stk-views{
-  display: flex;
-  gap: 24px;
-  overflow-x: auto;
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
-}
-#app-root .stk-views button{
-  padding: 8px 0;
-  font: 500 14px var(--font-body, inherit);
-  white-space: nowrap;
-  color: var(--text-muted);
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-#app-root .stk-views button[aria-pressed="true"]{ color: var(--text); font-weight: 600; border-bottom-color: var(--text); }
-#app-root .stk-views button:focus-visible{ outline-offset: -2px; }
+/* ---- Tampilan data ---- */
 /* Isi tab menyatu dengan halaman; judulnya sudah diwakili tab. */
 #app-root section.card[data-view]{ padding: 0; border: 0; background: transparent; }
 #app-root [data-view] h2{

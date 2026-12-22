@@ -4325,9 +4325,48 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 .gabung-pilih-btn.on{border-color:#0a6fd6}
 
 /* Riwayat: grup sesi berjalan + hasil mirip */
-#riwayat-aktif { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.ra-judul { font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.riwayat-aktif-card { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; }
-.ra-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ra-buka, .ra-mirip { background: transparent; border: 1px solid var(--border); border-radius: 6px; color: inherit; padding: 4px 10px; cursor: pointer; }
-.ra-mirip { align-self: flex-start; }
+/* ===== Riwayat: mode pencarian (satu sesi = satu baris) ===== */
+#app-root #panel-body-riwayat.mencari .riwayat-scope-note{display:none}
+#app-root .riwayat-summary.cari{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#app-root .rb-hitung{margin-left:auto;font-size:12px;color:var(--text-muted)}
+#app-root .riwayat-hl{background:var(--warning-border);color:var(--text)}
+/* tanpa overflow:hidden supaya menu status tidak terpotong */
+#app-root .rb-grup{border:1px solid var(--border);border-radius:10px;background:var(--surface);container-type:inline-size}
+#app-root .rb-judul{padding:10px 16px;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase}
+#app-root .riwayat-card.riwayat-baris{padding:0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none}
+#app-root .riwayat-card.riwayat-baris:last-child{border-radius:0 0 10px 10px}
+#app-root .riwayat-card.riwayat-baris:hover{background:var(--surface-2)}
+#app-root .riwayat-card.riwayat-baris:focus-visible{outline-offset:-2px}
+#app-root .rb-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(180px,2fr) 48px 120px 100px 96px;gap:12px;align-items:center;padding:10px 16px;font-size:13px}
+#app-root .rb-row>div{min-width:0;overflow-wrap:anywhere}
+#app-root .rb-nama{font-weight:600;color:var(--text)}
+#app-root .rb-sub,#app-root .rb-muted,#app-root .rb-qty{color:var(--text-muted)}
+#app-root .rb-sub{font-size:12px}
+#app-root .rb-kode{font-family:var(--mono);font-size:11px}
+#app-root .rb-nilai{text-align:right;font-variant-numeric:tabular-nums}
+#app-root .rb-warn{color:var(--warning)}
+#app-root .rb-dot{font-size:12px;white-space:nowrap}
+#app-root .rb-dot::before{content:'\25CF\00A0'}
+#app-root .rb-jalan,#app-root .rb-sph{color:var(--accent-text)}
+#app-root .rb-nunggu{color:var(--warning)}
+#app-root .rb-ekat,#app-root .rb-jadi{color:var(--success)}
+#app-root .rb-tanpa{color:var(--text-muted)}
+#app-root .rb-aksi .rc-act{width:100%;justify-content:center;height:34px}
+#app-root .rb-aksi .rc-act i{display:none}
+#app-root .riwayat-baris:not(.buka) .rb-detail{display:none}
+#app-root .rb-detail{padding:0 16px 12px;cursor:default}
+#app-root .rb-detail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px dashed var(--border)}
+#app-root .riwayat-baris .riwayat-peek{margin:0 16px 12px}
+#app-root .rb-mirip-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-muted)}
+#app-root .rb-mirip-head b{font-size:13px;color:var(--text)}
+#app-root .rb-toggle{margin-left:auto;min-height:36px;padding:0 4px;background:transparent;border:0;font:inherit;color:var(--accent-text);cursor:pointer}
+@container (max-width:760px){
+  #app-root .rb-row{grid-template-columns:auto auto 1fr auto;grid-template-areas:"rs rs rs rs" "brg brg brg brg" "qty st nil aksi";gap:6px 12px}
+  #app-root .rb-rs{grid-area:rs}
+  #app-root .rb-barang{grid-area:brg}
+  #app-root .rb-qty{grid-area:qty}
+  #app-root .rb-status{grid-area:st}
+  #app-root .rb-nilai{grid-area:nil}
+  #app-root .rb-aksi{grid-area:aksi}
+  #app-root .rb-aksi .rc-act{width:auto;height:40px}
+}

@@ -23,7 +23,7 @@ export function installStokMobile(root) {
 
   const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Upload = buka pemilih file; tiga tujuan lain = tab data (tombol .stk-views di halaman).
-  const current = () => root.querySelector('.stk-views [aria-pressed="true"]')?.dataset.go || 'siap';
+  const current = () => root.querySelector('[data-go][aria-pressed="true"]')?.dataset.go || 'siap';
 
   const shell = installMobileShell({
     root,
@@ -32,12 +32,13 @@ export function installStokMobile(root) {
     getActive: current,
     onSelect(id) {
       if (id === 'upload') { root.querySelector('#stok-file')?.click(); return; }
-      root.querySelector(`.stk-views [data-go="${id}"]`)?.click();
-      root.querySelector('.stk-views')?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'nearest' });
+      const btn = root.querySelector(`[data-go="${id}"]`);
+      if (btn?.getAttribute('aria-pressed') !== 'true') btn?.click(); // tombol aktif diklik lagi = kembali
+      root.querySelector('.stk-head')?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'nearest' });
     },
   });
 
-  const views = root.querySelector('.stk-views');
+  const views = root.querySelector('.stk-head');
   const onView = () => shell.sync();
   // Ditunda satu tick: handler tab di index.js dipasang sesudah lapisan ini.
   const onViewClick = () => setTimeout(onView);
