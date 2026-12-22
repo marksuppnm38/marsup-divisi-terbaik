@@ -61,7 +61,7 @@ import { installProsedurDaftar } from './prosedur-daftar.js';
 import { installMobileNav } from './mobile.js';
 import { installGabungPilih } from './gabung-pilih.js';
 import { namaSesiInternal, ringkasIsi } from './sesi-identitas.js';
-import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN } from './cari-permintaan.js';
+import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN, frasaRe } from './cari-permintaan.js';
 // installSph di-lazy-load (dynamic import) -- lihat loadSphLazy() di bawah.
 
 // Independent vendor libs — gak saling bergantung satu sama lain, aman
@@ -4033,7 +4033,9 @@ function riwayatTokens(term) {
 function riwayatHl(text, tokens) {
   const raw = String(text == null ? '' : text);
   if (!tokens || !tokens.length) return S.escapeHtmlAttr(raw);
-  const re = new RegExp('(' + tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  const frasa = frasaRe(tokens, 'gi');
+  const re = frasa && raw.search(frasa) >= 0 ? frasa
+    : new RegExp('(' + tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
   return raw.split(re).map((part, i) => (i % 2 ? `<mark class="riwayat-hl">${S.escapeHtmlAttr(part)}</mark>` : S.escapeHtmlAttr(part))).join('');
 }
 // Copy isi konversi ke clipboard sebagai TSV → tinggal Ctrl+V di Google Sheets/Excel
@@ -4700,6 +4702,7 @@ async function loadRiwayatList(keepPage) {
   S.riwayatListError.style.display = 'none';
   S.riwayatListEmpty.style.display = 'none';
   S.riwayatList.innerHTML = '';
+  document.getElementById('riwayat-aktif')?.remove();
   if (S.riwayatSummary) S.riwayatSummary.style.display = 'none';
   try {
     // Search: scope "transaksi" = header sesi (nama RS/PIC/Sales, perilaku lama),
@@ -4755,6 +4758,31 @@ async function loadRiwayatList(keepPage) {
     const statusFilter = sf === 'menunggu' ? '&hasil_order=is.null'
       : (sf && RIWAYAT_STATUS_LABEL[sf]) ? `&hasil_order=eq.${sf}` : '';
     const anyFilterActive = !!(term || salesVal || range || sf);
+    // Cek semua sesi cocok (berjalan + selesai): pisahkan yang persis dari yang cuma mirip.
+    let aktif = [], nMirip = 0;
+    const re = term ? frasaRe(tokens) : null;
+    if (re) {
+      const r0 = await S.sesiFetch(`${S.SESI_TABLE}?status=in.(berjalan,selesai)${searchFilter}${salesFilter}${dateFilter}&select=id,status,nama_rs,pic_marsup,nama_sales,label&order=updated_at.desc&limit=1000`);
+      if (!r0.ok) throw new Error('Gagal mencari sesi.');
+      const semua = await r0.json();
+      const cocok = (...v) => v.some(x => re.test(String(x || '')));
+      const persis = semua.filter(x => {
+        const id = String(x.id);
+        return cocok(x.nama_rs, x.pic_marsup, x.nama_sales, x.label)
+          || (mintaMatches.get(id) || []).some(m => cocok(m.teks))
+          || (itemMatches.get(id) || []).some(m => cocok(m.kode, m.nama));
+      });
+      [...mintaMatches.values()].forEach(a => a.sort((x, y) => cocok(y.teks) - cocok(x.teks)));
+      [...itemMatches.values()].forEach(a => a.sort((x, y) => cocok(y.kode, y.nama) - cocok(x.kode, x.nama)));
+      const hanyaPersis = persis.length > 0 && S.riwayatMirip !== term;
+      const tampil = hanyaPersis ? persis : semua;
+      if (hanyaPersis) {
+        nMirip = semua.length - persis.length;
+        searchFilter = `&id=in.(${persis.slice(0, 150).map(x => x.id).join(',')})`;
+      }
+      if (!sf) aktif = tampil.filter(x => x.status === 'berjalan');
+    }
+    renderRiwayatAktif(aktif, nMirip, term, tokens, mintaMatches, itemMatches);
     // Kolom konversi_record.sumber (migration-auto-record.sql) belum tentu sudah ada: kalau belum, muat ulang tanpa itu
     // supaya Riwayat TIDAK ikut rusak gara-gara fitur Record otomatis.
     const riwayatQ = (recCols) => `${S.SESI_TABLE}?status=eq.selesai${searchFilter}${salesFilter}${dateFilter}${statusFilter}&select=*,${S.SESI_ITEM_TABLE}(count),contoh:${S.SESI_ITEM_TABLE}(nama_produk),konversi_record(${recCols}),sph_records(count)&contoh.limit=3&order=updated_at.desc&limit=${RIWAYAT_PAGE_SIZE}&offset=${S.riwayatPage * RIWAYAT_PAGE_SIZE}`;
@@ -4939,6 +4967,28 @@ async function loadRiwayatList(keepPage) {
   } finally {
     S.riwayatListLoading.style.display = 'none';
   }
+}
+
+// Grup "Masih berjalan" + tombol hasil mirip, di atas daftar Riwayat. Tidak ikut hitungan ringkasan.
+function renderRiwayatAktif(aktif, nMirip, term, tokens, minta, barang) {
+  document.getElementById('riwayat-aktif')?.remove();
+  if (!aktif.length && !nMirip) return;
+  const box = document.createElement('div');
+  box.id = 'riwayat-aktif';
+  const kartu = aktif.slice(0, 10).map(x => {
+    const id = String(x.id);
+    return `<div class="riwayat-aktif-card">
+      <div class="ra-head"><b>${riwayatHl(x.nama_rs || x.label || 'Tanpa nama RS', tokens)}</b>
+        <button type="button" class="ra-buka" data-id="${S.escapeHtmlAttr(id)}">Buka sesi</button></div>
+      ${renderPermintaanStrip(minta.get(id), tokens)}
+      ${barang.get(id) ? renderRiwayatMatchStrip(barang.get(id), tokens) : ''}
+    </div>`;
+  }).join('');
+  box.innerHTML = (aktif.length ? `<div class="ra-judul">Masih berjalan (${aktif.length}${aktif.length > 10 ? ', tampil 10' : ''})</div>${kartu}<div class="ra-judul">Selesai</div>` : '')
+    + (nMirip ? `<button type="button" class="ra-mirip">Lihat ${nMirip} sesi dengan hasil mirip</button>` : '');
+  S.riwayatList.before(box);
+  box.querySelectorAll('.ra-buka').forEach(b => b.addEventListener('click', () => openSesi(b.dataset.id)));
+  box.querySelector('.ra-mirip')?.addEventListener('click', () => { S.riwayatMirip = term; loadRiwayatList(); });
 }
 
 // Klik tile ringkasan = filter status (klik lagi / klik tile Sesi / "Hapus filter" = lepas).

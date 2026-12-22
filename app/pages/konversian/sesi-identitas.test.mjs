@@ -34,3 +34,10 @@ test('keyword untuk nama file', () => {
   assert.equal(keywordNamaFile('//'), '');
   assert.equal(keywordNamaFile(null), '');
 });
+
+test('frasaRe: persis vs mirip', async () => {
+  const { frasaRe } = await import('./cari-permintaan.js');
+  const re = frasaRe(['s', 'hook']);
+  for (const x of ['S Hook', 's-hook', 'SHook besar']) assert.ok(re.test(x), x);
+  for (const x of ['Serumen hook', 'graefe strabismus hook']) assert.ok(!re.test(x), x);
+});
