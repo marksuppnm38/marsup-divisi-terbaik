@@ -488,10 +488,10 @@ export function installMobileNav(S) {
     const cards = [...(S.sesiList ? S.sesiList.querySelectorAll('.sesi-card') : [])];
     const lastId = String((S.sesiPointer && S.sesiPointer.read && S.sesiPointer.read()) || S.currentSesiId || '');
     const info = c => {
-      const meta = [...c.querySelectorAll('.rcard-meta .mi')].map(m => txt(m));
+      const f = k => txt(c.querySelector(`[data-f=${k}]`));
       return {
         id: c.dataset.id, nama: txt(c.querySelector('.rcard-name')) || '(Nama RS belum diisi)', card: c,
-        sub: [...new Set([(meta.find(m => /^Sales:/.test(m)) || '').replace(/^Sales:\s*/, ''), meta.find(m => /produk$/.test(m)) || '', meta[meta.length - 1] || ''].filter(Boolean))].join(' · '),
+        sub: [f('sales'), f('produk'), f('waktu')].filter(Boolean).join(' · '),
       };
     };
     const items = cards.map(info);

@@ -362,11 +362,12 @@
 
   /* ══ Berjalan ══ */
   #app-root #panel-body-sesi .sesi-toolbar, #app-root .sesi-new-pill:not(.kd-host > *) { display: none; }
-  #app-root .sesi-card { border-radius: var(--r-card); padding-right: 14px; }
-  #app-root .sesi-card::after { content: "Buka ›"; display: inline-flex; align-items: center; min-height: 36px; margin-top: 4px; color: var(--accent-text); font-weight: 600; font-size: 14px; }
-  #app-root .sesi-delete-btn { top: 10px; right: 10px; width: 44px; height: 44px; }
-  #app-root .sesi-wa-btn { top: 10px !important; right: 58px !important; width: 44px !important; height: 44px !important; }
-  #app-root #panel-body-sesi .rcard-top { padding-right: 112px !important; }
+  #app-root .sesi-card { border-radius: var(--r-card); }
+  #app-root #panel-body-sesi .sb-row { padding: 5px 4px 5px 12px; }
+  #app-root #panel-body-sesi .sb-titik { width: 44px; height: 44px; }
+  #app-root #panel-body-sesi .sb-menu .rc-act { min-height: 44px; }
+  #app-root #panel-body-sesi .sb-menu { scroll-margin-bottom: 150px; }
+  #app-root #sesi-list { padding-bottom: 88px; } /* baris terakhir bisa digulir ke atas tombol + */
 
   /* ══ Converter: Cek hasil ══ */
   #app-root .conv-hint { font-size: 13px; color: var(--text-secondary); }
