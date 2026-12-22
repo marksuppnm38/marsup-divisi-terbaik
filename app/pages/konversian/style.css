@@ -881,15 +881,6 @@
   flex:0 0 auto;
   width:132px;
 }
-/* Scope note demoted to a plain caption line under the toolbar instead of
-   sharing a row with the filters -- it's context, not a control,
-   so it no longer competes for the same visual weight as the actions
-   above it. */
-#app-root .riwayat-scope-note{
-  padding:0 0 8px;
-  font-size:11px;
-  color:var(--text-muted);
-}
 /* Summary strip: a quiet inline caption row, not a bordered card -- a
    second boxed block stacked directly under the toolbar's own implicit
    grouping read as one more competing surface rather than a natural
@@ -1005,22 +996,19 @@
 #app-root .riwayat-match-strip{margin-top:10px;padding:8px 10px;border:none;border-left:3px solid var(--accent);border-radius:8px;background:var(--surface-2);cursor:default}
 #app-root .riwayat-peek{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
 
-/* Rekap: tile, bukan baris teks */
-#app-root .riwayat-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 0 12px}
-#app-root .rsum-tile{display:flex;flex-direction:column;gap:2px;padding:9px 11px;background:var(--surface);border:1px solid var(--border);border-radius:10px;min-width:0}
-#app-root .rsum-k{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted)}
-#app-root .rsum-k i{font-size:13px}
-#app-root .rsum-v{font-size:16px;font-weight:600;color:var(--text);line-height:1.25;overflow-wrap:anywhere}
-#app-root .rsum-s{font-size:10.5px;color:var(--text-muted)}
-#app-root .rsum-tile.ok .rsum-k,#app-root .rsum-tile.ok .rsum-v{color:var(--success)}
-#app-root .rsum-tile.warn .rsum-k{color:var(--warning)}
-#app-root .rsum-tile.sph .rsum-k,#app-root .rsum-tile.sph .rsum-v{color:var(--accent-text)}
-#app-root .rsum-tile.wide{grid-column:1 / -1;flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap}
-#app-root .rsum-tile.wide .rsum-s{margin-left:auto}
-#app-root .rsum-note{grid-column:1 / -1;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-secondary)}
+/* Rekap: chip filter status + ringkasan nilai */
+#app-root .riwayat-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px}
+#app-root .rsum-chips{display:flex;flex-wrap:wrap;gap:8px}
+#app-root .rsum-chip{min-height:34px;padding:0 13px;font:inherit;font-size:12.5px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:999px;cursor:pointer}
+#app-root .rsum-chip b{font-weight:600}
+#app-root .rsum-chip:hover{border-color:var(--accent)}
+#app-root .rsum-chip.active{color:var(--accent-text);background:var(--accent-bg);border-color:var(--accent)}
+#app-root .rsum-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app-root .rsum-nilai{margin-left:auto;font-size:12px;color:var(--text-muted)}
+#app-root .rsum-nilai b{color:var(--text)}
+#app-root .rsum-note{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-secondary)}
 #app-root .rsum-note i{font-size:14px;color:var(--accent-text)}
 @media (max-width:768px){
-  #app-root .riwayat-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
   #app-root .rc-time{margin-left:0;flex-basis:100%}
 }
 
@@ -1069,12 +1057,6 @@
 #app-root .rp-gap{font-size:12px;color:var(--text-muted);padding:0 2px}
 #app-root .rp-info{flex-basis:100%;text-align:center;font-size:11px;color:var(--text-muted)}
 
-/* Tile ringkasan Riwayat = filter status */
-#app-root .riwayat-summary{align-items:stretch}
-#app-root .rsum-tile.clickable{cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
-#app-root .rsum-tile.clickable:hover{border-color:var(--accent)}
-#app-root .rsum-tile.clickable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#app-root .rsum-tile.clickable.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--surface-2)}
 #app-root .rsum-clear{margin-left:6px;padding:2px 8px;font:inherit;font-size:11px;color:var(--accent-text);background:transparent;border:1px solid var(--border);border-radius:999px;cursor:pointer}
 #app-root .rsum-clear:hover{border-color:var(--accent)}
 
@@ -4326,7 +4308,6 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 
 /* Riwayat: grup sesi berjalan + hasil mirip */
 /* ===== Riwayat: mode pencarian (satu sesi = satu baris) ===== */
-#app-root #panel-body-riwayat.mencari .riwayat-scope-note{display:none}
 #app-root .riwayat-summary.cari{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #app-root .rb-hitung{margin-left:auto;font-size:12px;color:var(--text-muted)}
 #app-root .riwayat-hl{background:var(--warning-border);color:var(--text)}
@@ -4369,4 +4350,44 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root .rb-nilai{grid-area:nil}
   #app-root .rb-aksi{grid-area:aksi}
   #app-root .rb-aksi .rc-act{width:auto;height:40px}
+}
+
+/* ===== Riwayat: daftar default (baris ringkas + panel isi) ===== */
+#app-root .rd-grup .rb-judul{text-transform:none}
+#app-root .rd-grup:has(.ro-open,.rd-menu-open){position:relative;z-index:6}
+#app-root .riwayat-card.rd .rb-row{grid-template-columns:20px minmax(150px,1.4fr) minmax(180px,2.2fr) 130px 112px 36px;grid-template-areas:"cek rs brg nil st menu"}
+#app-root .rd-cek{grid-area:cek}
+#app-root .rd .rb-rs{grid-area:rs}
+#app-root .rd-barang{grid-area:brg}
+#app-root .rd .rb-nilai{grid-area:nil;font-weight:600;color:var(--text)}
+#app-root .rd-status{grid-area:st}
+#app-root .rd-menu-wrap{grid-area:menu;position:relative}
+#app-root .rb-row>.rd-status,#app-root .rb-row>.rd-menu-wrap{overflow-wrap:normal}
+#app-root .gabung-cek{width:15px;height:15px;cursor:pointer;accent-color:var(--accent)}
+#app-root .rd-isi{display:block;width:100%;padding:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:inherit;color:var(--text-secondary);background:none;border:0;cursor:pointer}
+#app-root .rd-status .ro-pill{height:30px;padding:0 4px;gap:4px;background:transparent;border-color:transparent}
+#app-root .rd-status .ro-pill .ro-ico{display:none}
+#app-root .rd-status .ro-pill::before{content:'\25CF';font-size:11px}
+#app-root .rd-titik{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;font-size:17px;color:var(--text-secondary);background:transparent;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+#app-root .rd-titik:hover,#app-root .rd-menu-open .rd-titik{color:var(--accent-text);border-color:var(--accent)}
+#app-root .rd-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:30;flex-direction:column;gap:2px;width:max-content;min-width:180px;max-width:260px;padding:4px;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+#app-root .rd-menu-open .rd-menu{display:flex}
+#app-root .rd-menu .rc-act{flex:none;justify-content:flex-start;width:100%;height:auto;min-height:34px;background:transparent;border-color:transparent;border-radius:7px}
+#app-root .rd-menu .rc-act:hover{background:var(--surface-2)}
+#app-root .riwayat-card.rd .riwayat-peek{max-width:900px;margin:0 16px 12px 48px;padding:0;cursor:default}
+#app-root .rd .riwayat-peek>div:not([class]){padding:10px 12px}
+#app-root .rd .riwayat-peek-head{margin:0;padding:8px 12px;font-size:12px}
+#app-root .rd .riwayat-peek-tools{flex-wrap:wrap;justify-content:flex-end}
+#app-root .rd .riwayat-peek-copy{color:var(--accent-text);border-color:var(--accent)}
+#app-root .rd .riwayat-peek-wrap{max-height:320px}
+#app-root .rd .riwayat-peek table{font-size:12.5px}
+#app-root .rd .riwayat-peek th{background:var(--surface-2);border-top:1px solid var(--border)}
+#app-root .rd .riwayat-peek th,#app-root .rd .riwayat-peek td{padding:6px 12px}
+#app-root .rd .riwayat-peek tfoot td{position:sticky;bottom:0;font-weight:700;background:var(--surface-2)}
+@container (max-width:760px){
+  #app-root .riwayat-card.rd .rb-row{grid-template-columns:20px auto 1fr 36px;grid-template-areas:"cek rs rs menu" "cek brg brg brg" "cek st nil nil";align-items:start}
+  #app-root .rd-status .ro-menu{left:0;right:auto}
+  #app-root .riwayat-card.rd .riwayat-peek{margin:0 10px 10px}
+  #app-root .rd-menu .rc-act{min-height:44px}
+  #app-root .rd .riwayat-peek table{min-width:600px}
 }
