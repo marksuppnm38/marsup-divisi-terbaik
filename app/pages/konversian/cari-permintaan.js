@@ -18,3 +18,9 @@ export function kelompokkanPermintaan(rows) {
   }
   return map;
 }
+// "Persis" = kata kunci sebagai satu frasa di awal kata: "s hook" kena "S-Hook"/"SHook", bukan "Serumen hook".
+export function frasaRe(tokens, flags = 'i') {
+  const kata = (tokens || []).join(' ').split(/[\s\-./]+/).filter(Boolean)
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return kata.length ? new RegExp('(?<![a-z0-9])(' + kata.join('[\\s\\-./]*') + ')', flags) : null;
+}
