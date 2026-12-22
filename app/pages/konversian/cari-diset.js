@@ -1,4 +1,5 @@
 import { totalQty } from '../../../shared/kartu-produk.js';
+import { unitClipboard } from './search-operator.js';
 // CARI-DISET — jawaban untuk "di SET mana saja sih produk ini ada?" (operator `diset:` di Cari Produk).
 //
 // Fungsi di sini tidak menyentuh DOM / window; semua akses data lewat dua fungsi yang dioper dari search.js:
@@ -65,6 +66,15 @@ async function setPemuat(unit, rpc, rest) {
   return hasil;
 }
 
+// diset:clipboard -> SET paling mirip dengan isi Clipboard. RPC & persennya sama dengan tab Cari SET.
+async function setMirip(kodeClip, batas, rpc) {
+  const { data, error } = await rpc('cari_set_mendekati', { kode_list: kodeClip, batas });
+  if (error) throw new Error(error.message || JSON.stringify(error));
+  return new Map((data || []).map(r => [r.set_id, {
+    skor: Number(r.skor_jaccard) || 0, cocok: r.jumlah_cocok, input: r.total_item_input ?? kodeClip.length, isi: r.total_item_set
+  }]));
+}
+
 // Murni (bisa dites): irisan / pengurangan set dari hasil setPemuat().
 export function gabungSet(positif, negatif) {
   let ids = null;
@@ -107,30 +117,47 @@ async function setTanpa(op, negatif, rpc, rest, catatan) {
  * @param {{diset: {teks:string,frasa?:boolean}[], notDiset?: {teks:string,frasa?:boolean}[], json?: {must:any[], not:any[]}}} op  hasil bacaKetikan()
  * @returns {Promise<{data: object[]|null, error: Error|null, catatan: string[]}>}
  */
-export async function cariSetMemuat(op, { rpc, rest }) {
+export async function cariSetMemuat(op, { rpc, rest, clipboard = [] }) {
   const catatan = [];
   try {
-    const positif = await Promise.all(op.diset.map(u => setPemuat(u, rpc, rest)));
-    const negatif = await Promise.all((op.notDiset || []).map(u => setPemuat(u, rpc, rest)));
+    const pakaiClip = op.diset.some(unitClipboard);
+    // Konvensi kode sama dengan tab Cari SET: kode_asli kalau ada, selain itu kode_produk.
+    const kodeClip = [...new Set(clipboard.map(c => String(c.kode_asli || '').trim() || c.kode_produk).filter(Boolean))];
+    if (pakaiClip && !kodeClip.length) return { data: [], error: null, catatan: ['Clipboard masih kosong. Tambahkan produk dulu.'] };
+    if ((op.notDiset || []).some(unitClipboard)) catatan.push('"-diset:clipboard" tidak didukung, diabaikan.');
+    const units = op.diset.filter(u => !unitClipboard(u));
+    const notUnits = (op.notDiset || []).filter(u => !unitClipboard(u));
+    const positif = await Promise.all(units.map(u => setPemuat(u, rpc, rest)));
+    const negatif = await Promise.all(notUnits.map(u => setPemuat(u, rpc, rest)));
     for (const n of negatif) {
       if (!n.items.length) catatan.push(`"-diset:${n.unit.teks}" tidak cocok dengan produk apa pun — tidak ada set yang dibuang.`);
       else if (n.terpotong) catatan.push(`"-diset:${n.unit.teks}" cocok dengan ${n.total} produk — hanya ${MAKS_ITEM} teratas dipakai.`);
     }
 
-    if (!positif.length) return { data: await setTanpa(op, negatif, rpc, rest, catatan), error: null, catatan };
+    if (!positif.length && !pakaiClip) return { data: await setTanpa(op, negatif, rpc, rest, catatan), error: null, catatan };
     for (const p of positif) {
       if (!p.items.length) return { data: [], error: null, catatan: [...catatan, `Tidak ada produk (bukan set) yang cocok dengan "${p.unit.teks}".`] };
       if (p.terpotong) catatan.push(`"${p.unit.teks}" cocok dengan ${p.total} produk — hanya ${MAKS_ITEM} teratas dipakai, persempit kata kuncinya.`);
     }
 
-    const info = gabungSet(positif, negatif);
+    let info = gabungSet(positif, negatif);
+    let mirip = null;
+    if (pakaiClip) {
+      // Sendirian: 30 teratas (sama dengan tab Cari SET). Digabung filter lain: ambil lebih banyak dulu.
+      const disaring = units.length || notUnits.length || (op.json && (op.json.must.length || op.json.not.length));
+      mirip = await setMirip(kodeClip, disaring ? MAKS_SET : 30, rpc);
+      const dibuang = new Set(negatif.flatMap(n => [...n.sets.keys()]));
+      info = new Map([...mirip.keys()]
+        .filter(id => !dibuang.has(id) && (!units.length || info.has(id)))
+        .map(id => [id, info.get(id) || []]));
+    }
     if (!info.size) return { data: [], error: null, catatan };
 
     let setIds = [...info.keys()];
     if (setIds.length > MAKS_SET) { catatan.push(`${setIds.length} set memuatnya — hanya ${MAKS_SET} pertama dicek.`); setIds = setIds.slice(0, MAKS_SET); }
 
     const setProd = await rest(`produk?id=in.(${setIds.join(',')})&select=id,kode_produk&limit=${MAKS_SET}`);
-    const infoByKode = new Map(setProd.map(s => [kunci(s.kode_produk), info.get(s.id)]));
+    const infoByKode = new Map(setProd.map(s => [kunci(s.kode_produk), { _diset: info.get(s.id), ...(mirip && { _mirip: mirip.get(s.id) }) }]));
     const kodeSet = setProd.map(s => s.kode_produk);
 
     const must = (op.json && op.json.must) || [];
@@ -151,10 +178,10 @@ export async function cariSetMemuat(op, { rpc, rest }) {
         // Pencocokan kode di database berbasis kata → buang yang bukan kode persis dari daftar kita.
         if (!infoByKode.has(k) || seen.has(k)) continue;
         seen.add(k);
-        rows.push(Object.assign({}, r, { _diset: infoByKode.get(k) }));
+        rows.push(Object.assign({}, r, infoByKode.get(k)));
       }
     }
-    rows.sort((a, b) => totalQty(b) - totalQty(a) || String(a.nama_produk).localeCompare(String(b.nama_produk)));
+    rows.sort((a, b) => (b._mirip?.skor || 0) - (a._mirip?.skor || 0) || totalQty(b) - totalQty(a) || String(a.nama_produk).localeCompare(String(b.nama_produk)));
     return { data: rows, error: null, catatan };
   } catch (e) {
     return { data: null, error: e, catatan };

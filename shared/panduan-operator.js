@@ -73,6 +73,7 @@ export const PANDUAN_CARI = {
     'Kata dicocokkan dari awal kata: “vagin” menemukan “VAGINAL”. Kata 1 huruf diabaikan.',
     'Kode produk (RB999-KE921-B99-U02) dan ukuran inci (6") aman: tanda - di tengah kode dan kutip di ujung ukuran tidak dianggap operator.',
     'diset: memakai maksimal 25 produk teratas yang cocok. Kalau kena batas, ada catatan di baris jumlah hasil. Tulis kode produk lengkap supaya tepat satu.',
+    'diset:clipboard menampilkan SET yang isinya paling mirip dengan Clipboard, urut persen kemiripan.',
     '-diset: tidak bisa dipakai sendirian. Tambahkan satu kata, mis. set -diset:pediatric.',
     'Label “Memuat ×N” di kartu SET = jumlah (qty) produk itu di dalam set.',
     'Saat operator dipakai, hasilnya ketat: koreksi typo dan Dictionary tidak ikut. Terjemahan pencarian tampil di baris jumlah hasil.'

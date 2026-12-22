@@ -428,6 +428,7 @@ async function runSearch(opts) {
       // `diset:` = "di SET mana saja produk ini ada?" — jalur sendiri (lihat cari-diset.js). Hasil tetap baris SET
       // dengan kolom yang sama seperti pencarian biasa, jadi seluruh kode di bawah (filter, kartu, paginasi) tidak berubah.
       const r = await cariSetMemuat(op, {
+        clipboard: S.clipboard,
         rpc: (nama, params) => S.rpc(nama, params, { signal }),
         rest: async (path) => {
           const res = await S.sesiFetch(path, { signal });
@@ -624,6 +625,7 @@ function applySort() {
   const useLinkPriority = S.prioritizeLink && !S.modeSwasta;
 
   if (S.sortMode === 'relevance') {
+    if (S.lastResults.some(r => r._mirip)) return; // diset:clipboard: urutan kemiripan jangan diacak prioritas link
     if (useLinkPriority) {
       S.lastResults = [...S.lastResults].sort((a, b) => {
         return S.katalogRank(a) - S.katalogRank(b); // verified > link bersih > lainnya; stable sort: urutan relevansi asli tetap terjaga di tiap grup

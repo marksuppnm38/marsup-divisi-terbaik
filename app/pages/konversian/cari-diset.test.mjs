@@ -181,3 +181,18 @@ test('kode lengkap yang kebetulan awalan kode lain: hanya yang persis dipakai', 
   const sebagian = await cariSetMemuat({ diset: [{ teks: 'X-A' }], notDiset: [], json: { must: [], not: [] } }, { rpc, rest });
   assert.deepEqual(sebagian.data.map(r => r.kode_produk).sort(), ['SET-A', 'SET-B']); // bukan kode persis -> awalan tetap jalan
 });
+
+test('diset:clipboard -> urut kemiripan, bisa digabung -diset:', async () => {
+  const db = dbPalsu();
+  const rpc = async (fn, p) => fn === 'cari_set_mendekati'
+    ? { data: [{ set_id: 11, skor_jaccard: 0.9, jumlah_cocok: 2 }, { set_id: 10, skor_jaccard: 0.5, jumlah_cocok: 1 }], error: null }
+    : db.rpc(fn, p);
+  const clipboard = [{ kode_produk: 'RB-GUN-A' }];
+  const r = await cariSetMemuat(op(['clipboard']), { rpc, rest: db.rest, clipboard });
+  assert.deepEqual(kodeHasil(r), ['SET-2', 'SET-1']);
+  assert.equal(r.data[0]._mirip.skor, 0.9);
+  const tanpa = await cariSetMemuat(op(['clip'], { notDiset: [{ teks: 'RB-PEN-C' }] }), { rpc, rest: db.rest, clipboard });
+  assert.deepEqual(kodeHasil(tanpa), ['SET-1']);
+  const kosong = await cariSetMemuat(op(['clipboard']), { rpc, rest: db.rest });
+  assert.deepEqual(kosong.data, []);
+});

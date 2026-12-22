@@ -96,6 +96,7 @@ export function kartuProdukHtml(S, r, { tipeCampur = false, ctaHtml = '', inClip
       (r.tipe && tipeCampur) ? `<span class="rcard-flag" title="Jenis produk">${tipeLabel}</span>` : '',
       punyaGrubSet(r.tipe) ? grubSetChipHtml(r.grub_set, S.escapeHtmlAttr) : '', // REG/PRO/MIK/... untuk SET & UNIT; kosong (set ADLER / lama) = tanpa chip
       (!S.modeSwasta && !S.isProdukFirm(r)) ? `<span class="rcard-flag is-warn" title="Link V6 masih ada catatan — tidak dipakai buat konversi">Belum firm</span>` : '',
+      r._mirip ? `<span class="rcard-flag" title="${r._mirip.cocok} dari ${r._mirip.input} item Clipboard ada persis di SET ini. SET berisi ${r._mirip.isi} item.">Mirip ${Math.round(r._mirip.skor * 100)}% · ${r._mirip.cocok}/${r._mirip.input}</span>` : '',
       (r._diset && r._diset.length) ? `<span class="rcard-flag" title="${S.escapeHtmlAttr(r._diset.map(x => x.itemKode.join(', ') + ' ×' + x.qty).join(' · '))}">Memuat ×${totalQty(r)}</span>` : '',
       r.dict_istilah ? `<span class="rcard-flag is-dict" title="Cocok dengan istilah di Dictionary: ${S.escapeHtmlAttr(r.dict_istilah)}"><i class="ti ti-book-2"></i>Dictionary</span>` : ''
     ].join('');
