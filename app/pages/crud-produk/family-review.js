@@ -87,20 +87,20 @@ export function kartuReviewHtml(S, p, lawan = { kata: new Set(), berat: new Set(
   return `<article class="fc" data-kode="${kode}">
     <div class="fc-top">
       <span class="fc-nama" data-copy="${nama}" data-copy-label="Nama produk" title="${nama} — klik untuk salin">${nama || '—'}</span>
-      <span class="fc-tools">
+      ${p.kode_produk ? `<span class="fc-tools">
         <button type="button" class="fc-tool btn-lihat-gambar" data-kode="${kode}" title="Lihat gambar" aria-label="Lihat gambar"><i class="ti ti-eye"></i></button>
         <button type="button" class="fc-tool btn-copy-produk" data-kode="${kode}" title="Salin info produk" aria-label="Salin info produk"><i class="ti ti-copy"></i></button>
         <button type="button" class="fc-tool btn-edit-produk" data-kode="${kode}" title="Edit produk ini" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button>
-      </span>
+      </span>` : ''}
     </div>
     <div class="fc-kode">
       ${chip(adaAsli ? asli : (p.kode_produk || ''), adaAsli ? 'Kode asli' : 'Kode', 'fc-asli', adaAsli ? 'Kode asli' : 'Kode produk')}
-      ${adaAsli && !(p.varian?.length > 1) ? chip(p.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk') : ''}
+      ${adaAsli && p.kode_produk && !(p.varian?.length > 1) ? chip(p.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk') : ''}
       ${p.no_akd && !(p.varian?.length > 1) ? chip(p.no_akd, 'No. AKD', 'fc-akd', 'No. AKD') : ''}
     </div>
     ${spekHtml}
     ${p.varian?.length > 1 ? `<details class="fc-varian"><summary>${p.varian.length} kode produk</summary>${p.varian.map((v) => `<div>${chip(v.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk')} ${e(v.brand || '')} ${v.no_akd ? 'AKD ' + e(v.no_akd) : ''} ${v.harga_ekat ? e(S.rupiah(Number(v.harga_ekat))) : ''} <button type="button" class="fc-tool btn-edit-produk" data-kode="${e(v.kode_produk || '')}" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button></div>`).join('')}</details>` : ''}
-    <footer class="fc-meta"><span class="fc-stok${stokKelas}">Stok ${stok}</span><span>${harga}</span>${ekat}</footer>
+    <footer class="fc-meta">${p.kode_produk ? `<span class="fc-stok${stokKelas}">Stok ${stok}</span><span>${harga}</span>${ekat}` : '<span>Belum ada di tabel produk</span>'}</footer>
   </article>`;
 }
 
@@ -116,7 +116,7 @@ export function familyPerKode(pasangan, produk, master) {
   for (const r of pasangan) { const x = akar(r.kode_aesculap), y = akar(r.kode_kls); if (x !== y) induk.set(y, x); }
   const per = new Map();
   for (const r of pasangan) {
-    if (!varian.has(r.kode_kls) || !varian.has(r.kode_aesculap)) continue;
+    if (![r.kode_kls, r.kode_aesculap].every((k) => varian.has(k) || nama.get(k))) continue;
     const id = akar(r.kode_aesculap);
     const f = per.get(id) || per.set(id, { id, peringkat: 'A', anggota: [], kls: new Set(), aes: new Set(), catatan: new Map() }).get(id);
     if (r.peringkat > f.peringkat) f.peringkat = r.peringkat;
@@ -125,6 +125,8 @@ export function familyPerKode(pasangan, produk, master) {
   }
   const barang = (kode) => {
     const v = varian.get(kode);
+    // ada di master tapi belum ada produknya: tetap tampil, tanpa harga/stok
+    if (!v) return { kode_asli: kode, kode_produk: '', nama_produk: nama.get(kode), spesifikasi: null, harga_ekat: null, varian: [] };
     return { ...v[0], nama_produk: nama.get(kode) || v[0].nama_produk, spesifikasi: v.map((p) => p.spesifikasi).find(Boolean) || null, varian: v };
   };
   return [...per.values()].map((f) => {
