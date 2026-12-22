@@ -85,14 +85,14 @@ export function kartuReviewHtml(S, p, lawan = { kata: new Set(), berat: new Set(
   const ekat = S.parseLinkV6(p.link_v6).state === 'bersih' ? '<span title="Ada di e-Katalog v6">e-Kat</span>' : '';
 
   return `<article class="fc" data-kode="${kode}">
-    <header class="fc-top">
+    <div class="fc-top">
       <span class="fc-nama" data-copy="${nama}" data-copy-label="Nama produk" title="${nama} — klik untuk salin">${nama || '—'}</span>
       <span class="fc-tools">
         <button type="button" class="fc-tool btn-lihat-gambar" data-kode="${kode}" title="Lihat gambar" aria-label="Lihat gambar"><i class="ti ti-eye"></i></button>
         <button type="button" class="fc-tool btn-copy-produk" data-kode="${kode}" title="Salin info produk" aria-label="Salin info produk"><i class="ti ti-copy"></i></button>
         <button type="button" class="fc-tool btn-edit-produk" data-kode="${kode}" title="Edit produk ini" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button>
       </span>
-    </header>
+    </div>
     <div class="fc-kode">
       ${chip(adaAsli ? asli : (p.kode_produk || ''), adaAsli ? 'Kode asli' : 'Kode', 'fc-asli', adaAsli ? 'Kode asli' : 'Kode produk')}
       ${adaAsli ? chip(p.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk') : ''}
