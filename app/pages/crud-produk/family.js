@@ -222,11 +222,10 @@ export function installFamily(S) {
 
   // satu family mencakup beberapa model 'map:', jadi keputusan disimpan ke tiap model
   async function tulis(f, status, daftar) {
-    for (const { kunci, ids, status: s } of daftar) {
-      const { error } = await S.sb.rpc('putuskan_model', { p_kunci: kunci, p_nama: f.nama, p_ids: ids, p_status: s ?? status });
-      if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
-      ids.forEach((id) => st.status.set(kunci + '#' + id, s ?? status));
-    }
+    const baris = daftar.map((d) => ({ kunci: d.kunci, ids: d.ids, status: d.status ?? status }));
+    const { error } = await S.sb.rpc('putuskan_family', { p_baris: baris });
+    if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
+    baris.forEach((d) => d.ids.forEach((id) => st.status.set(d.kunci + '#' + id, d.status)));
     return true;
   }
   const putuskan = (f, status) => {
