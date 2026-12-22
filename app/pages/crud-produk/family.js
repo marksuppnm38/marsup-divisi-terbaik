@@ -196,7 +196,7 @@ export function installFamily(S) {
       ]);
       const [produk, master] = await Promise.all([
         semua(() => S.sb.rpc('produk_family').select('id, kode_produk, kode_asli, brand, tipe, nama_produk, spesifikasi, berat_gram, no_akd, link_v6, status_inaproc').order('id')),
-        semua(() => S.sb.rpc('master_family').select('kode_asli, deskripsi_vendor').order('id')),
+        semua(() => S.sb.rpc('master_family').select('id, kode_asli, deskripsi_vendor').order('id')),
       ]);
       K.verified = new Set(verified.data || []);
       st.tampil = TAMPIL_AWAL; st.baru.clear(); st.lipat.clear(); st.fokus = null; // masuk tab lagi = antrean baru
@@ -212,6 +212,7 @@ export function installFamily(S) {
       });
       st.family.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
       render();
+      return true;
     } catch (e) {
       el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Gagal memuat family: ${esc(e.message)}</div>`;
     }
@@ -452,8 +453,7 @@ export function installFamily(S) {
       if (ya) {
         const { error } = await S.sb.rpc('usulkan_kode', { p_baris: usulan });
         if (error) throw error;
-        await load();
-        return lengkapi();
+        return (await load()) ? lengkapi() : undefined;
       }
     } catch (e) { showToast('Gagal mencocokkan: ' + e.message, 'error'); }
     render();
@@ -520,5 +520,5 @@ export function installFamily(S) {
     st.baru.clear();
     lengkapi();
   });
-  S.loadFamily = async () => { await load(); lengkapi(); };
+  S.loadFamily = async () => { if (await load()) lengkapi(); };
 }
