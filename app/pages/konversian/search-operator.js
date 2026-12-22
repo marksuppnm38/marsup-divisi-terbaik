@@ -34,6 +34,9 @@ const KOLOM = { kode: 'A', nama: 'B', spek: 'C', spesifikasi: 'C' };
 const AWALAN_DISET = ['diset', 'dalamset'];
 const NAMA_BOBOT = { A: 'kode', B: 'nama', C: 'spesifikasi' };
 
+// diset:clipboard / diset:clip = kata khusus "SET yang isinya mirip Clipboard" (pakai kutip = cari produk biasa).
+export const unitClipboard = (u) => !u.frasa && /^clip(board)?$/i.test(u.teks);
+
 // Sama dengan yang dilakukan database (normalize_search + translate tanda tsquery): pecah jadi kata.
 function pecahKata(teks) {
   return String(teks).toLowerCase()
@@ -48,7 +51,9 @@ function unitBermakna(teks) {
 }
 
 export function bacaKetikan(ketikan) {
-  const s = String(ketikan == null ? '' : ketikan);
+  // "diset: clipboard" (pakai spasi) dibaca sama dengan "diset:clipboard".
+  const s = String(ketikan == null ? '' : ketikan)
+    .replace(/(^|\s)(-?(?:diset|dalamset):)\s+(?=clip(?:board)?(?:\s|$))/gi, '$1$2');
   const n = s.length;
   const spasi = (c) => /\s/.test(c);
   const items = [];
@@ -163,7 +168,9 @@ function terjemahkan(must, not, disetList = [], notDisetList = []) {
   if (bagian.length) out = `Mencari: ${bagian.join(' DAN ')}`;
   else out = disetList.length ? 'Mencari: SET' : 'Mencari: —';
   if (not.length) out += ` · tanpa: ${not.map(fmt).join(', ')}`;
-  if (disetList.length) out += ` · isi set memuat: ${disetList.map(fmtIsi).join(' DAN ')}`;
+  const isi = disetList.filter(u => !unitClipboard(u));
+  if (isi.length !== disetList.length) out += ' · isi set mirip Clipboard';
+  if (isi.length) out += ` · isi set memuat: ${isi.map(fmtIsi).join(' DAN ')}`;
   if (notDisetList.length) out += ` · isi set tanpa: ${notDisetList.map(fmtIsi).join(', ')}`;
   return out;
 }
