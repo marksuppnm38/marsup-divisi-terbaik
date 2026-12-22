@@ -4777,7 +4777,7 @@ function renderRiwayatPager(total, rowsOnPage) {
       if (!b || b.disabled) return;
       S.riwayatPage = Number(b.dataset.page);
       S.riwayatFocusFirst = true;
-      (S.riwayatSummary || S.riwayatList).scrollIntoView({ block: 'start', behavior: 'smooth' });
+      S.riwayatList.scrollIntoView({ block: 'start', behavior: 'smooth' });
       loadRiwayatList(true);
     });
   }
@@ -4820,7 +4820,13 @@ async function loadRiwayatList(keepPage) {
   S.riwayatListEmpty.style.display = 'none';
   S.riwayatList.innerHTML = '';
   S.riwayatCari = null;
-  if (S.riwayatSummary) S.riwayatSummary.style.display = 'none';
+  // Baris filter ada di atas daftar: biarkan tampil selama memuat, sembunyikan hanya saat ganti mode (cari <-> status).
+  const panel = document.getElementById('panel-body-riwayat');
+  const adaKata = !!S.riwayatSearchInput?.value.trim();
+  if (S.riwayatSummary && panel?.classList.contains('ada-kata') !== adaKata) S.riwayatSummary.style.display = 'none';
+  panel?.classList.toggle('ada-kata', adaKata);
+  // "Cari di" tersembunyi saat kotak cari kosong: kembalikan ke Semua supaya tidak ada pilihan tersembunyi yang tertinggal.
+  if (!adaKata && S.riwayatScopeVal && S.riwayatScopeVal !== 'semua') S.riwayatScope.querySelector('[data-scope="semua"]').click();
   try {
     // Search: scope "transaksi" = header sesi (nama RS/PIC/Sales, perilaku lama),
     // "barang" = isi konversi (kode/nama produk), "semua" = gabungan (OR).

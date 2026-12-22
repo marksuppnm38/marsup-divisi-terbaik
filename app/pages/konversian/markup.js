@@ -219,15 +219,19 @@ export const KONVERSIAN_MARKUP = `
       <!-- Scope pencarian: "Barang" nyari ke isi konversi (kode/nama produk di
            konversi_item + sesi_konversi_item), "RS · PIC · Sales" nyari ke
            header sesinya aja (perilaku lama), "Semua" gabungan keduanya. -->
+      <!-- Satu tempat untuk dua baris: tanpa kata pencarian = chip status (#riwayat-summary), saat mencari = "Cari di". -->
+      <div class="riwayat-saring">
       <div class="riwayat-scope" id="riwayat-scope" role="group" aria-label="Cari berdasarkan">
+        <span class="riwayat-scope-label">Cari di</span>
         <button type="button" class="riwayat-scope-btn active" data-scope="semua">Semua</button>
-        <button type="button" class="riwayat-scope-btn" data-scope="barang"><i class="ti ti-package"></i> Barang</button>
-        <button type="button" class="riwayat-scope-btn" data-scope="permintaan"><i class="ti ti-clipboard-text"></i> Permintaan RS</button>
-        <button type="button" class="riwayat-scope-btn" data-scope="transaksi"><i class="ti ti-building-hospital"></i> RS · PIC · Sales</button>
+        <button type="button" class="riwayat-scope-btn" data-scope="barang">Barang</button>
+        <button type="button" class="riwayat-scope-btn" data-scope="permintaan">Permintaan RS</button>
+        <button type="button" class="riwayat-scope-btn" data-scope="transaksi">RS · PIC · Sales</button>
+      </div>
+      <div id="riwayat-summary" class="riwayat-summary" style="display:none"></div>
       </div>
       </div>
       <div class="pane-scroll">
-      <div id="riwayat-summary" class="riwayat-summary" style="display:none"></div>
       <div id="riwayat-list-loading" style="display:none;text-align:center;padding:24px;color:var(--text-muted)"><i class="ti ti-loader-2"></i> Memuat riwayat…</div>
       <div id="riwayat-list-error" style="display:none;color:var(--danger);font-size:12px;padding:8px 2px;line-height:1.5"></div>
       <div class="clip-empty" id="riwayat-list-empty" style="display:none">
