@@ -4,7 +4,7 @@ export const BATAS_PERMINTAAN = 800;
 
 export function queryPermintaan(tokens) {
   const cond = '(' + tokens.map((t) => `raw_text.ilike.*${t}*`).join(',') + ')';
-  return `permintaan_item?and=${encodeURIComponent(cond)}&select=raw_text,qty,permintaan_rs!inner(sesi_id)&permintaan_rs.sesi_id=not.is.null&limit=${BATAS_PERMINTAAN}`;
+  return `permintaan_item?and=${encodeURIComponent(cond)}&select=raw_text,qty:qty_diminta,permintaan_rs!inner(sesi_id)&permintaan_rs.sesi_id=not.is.null&limit=${BATAS_PERMINTAAN}`;
 }
 
 export function kelompokkanPermintaan(rows) {
