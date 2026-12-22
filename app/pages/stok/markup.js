@@ -1,5 +1,5 @@
 // stok page markup (template string). Memakai pw-topbar dari shared nav; tema diatur
-// global oleh shared nav. Class card/dropzone/activity-table/confirm-* berasal dari
+// global oleh shared nav. Class card/activity-table/confirm-* berasal dari
 // pnm-universal.css; semua override halaman ini ada di style.css (scoped #app-root).
 //
 // Tidak ada inline onclick/onchange/oninput (semua wiring addEventListener di
@@ -9,27 +9,31 @@
 // `el.hidden = true/false`. Aturan `[hidden]` di style.css memastikan atribut ini
 // menang atas `display:flex/grid` milik class.
 //
-// Satu judul halaman saja: breadcrumb topbar. Status sinkron terakhir adalah satu
-// baris teks (bukan kartu) karena isinya sama dengan baris pertama riwayat upload.
+// Header satu baris: waktu update terakhir, kode dilewati, tombol tampilan, dan upload.
+// Upload lewat tombol atau drag-drop di seluruh halaman.
 
 export const STOK_MARKUP = `
 <div id="app-root">
 <div class="pw-topbar">
   <div class="pw-topbar-crumb"><strong>Stock Inventory</strong></div>
-  <div class="pw-topbar-actions"><button class="stk-top-upload" id="topbar-upload" type="button">Upload stok</button></div>
 </div>
 <main>
-  <!-- UPLOAD: selalu paling atas. File juga bisa dijatuhkan di mana saja di halaman. -->
+  <div class="stk-head">
+    <h1>Stok</h1>
+    <span class="stk-info" id="last-status-body" role="status">Memuat status terakhir…</span>
+    <button type="button" class="stk-btn stk-warn" id="skip-last-btn" hidden></button>
+    <span class="stk-head-actions">
+      <button type="button" class="stk-btn" data-go="siap" aria-pressed="true" hidden>‹ Daftar stok</button>
+      <button type="button" class="stk-btn" data-go="kelengkapan" aria-pressed="false">Kelengkapan set</button>
+      <button type="button" class="stk-btn" data-go="riwayat" aria-pressed="false">Riwayat upload</button>
+      <button type="button" class="stk-top-upload" id="topbar-upload">Upload stok</button>
+    </span>
+  </div>
+  <input type="file" id="stok-file" accept=".xlsx,.xls" aria-label="Pilih file stok Excel" hidden/>
+
+  <!-- UPLOAD: hanya tampil setelah file dipilih / dijatuhkan (lihat .stk-upload di style.css). -->
   <section class="card stk-upload" aria-labelledby="upload-title">
-    <div class="sync-line" id="last-status-body" role="status">Memuat status terakhir…</div>
-    <label class="dropzone" id="dropzone">
-      <span class="stk-drop-text">
-        <h2 class="dropzone-title" id="upload-title">Upload file stok terbaru</h2>
-        <span class="dropzone-sub">Excel dengan kolom KODEASLI dan QTY, maks. 50 MB. Isinya menggantikan seluruh data stok.</span>
-      </span>
-      <span class="stk-pick" aria-hidden="true">Pilih file</span>
-      <input type="file" id="stok-file" accept=".xlsx,.xls" aria-label="Pilih file stok Excel"/>
-    </label>
+    <h2 class="sr-only" id="upload-title">Periksa file stok</h2>
     <div class="file-row" id="file-chip" hidden>
       <div class="finfo">
         <div class="fname" id="file-chip-name"></div>
@@ -76,13 +80,7 @@ export const STOK_MARKUP = `
     <div id="stok-status-msg" role="status" aria-live="polite"></div>
   </section>
 
-  <!-- TAMPILAN DATA: satu tabel sekaligus (dipilih di index.js) -->
-  <nav class="stk-views" aria-label="Data stok">
-    <button type="button" data-go="siap" aria-pressed="true">Siap tayang</button>
-    <button type="button" data-go="kelengkapan" aria-pressed="false">Kelengkapan set</button>
-    <button type="button" data-go="riwayat" aria-pressed="false">Riwayat upload</button>
-  </nav>
-
+  <!-- TAMPILAN DATA: satu bagian sekaligus, dipilih lewat tombol di header. -->
   <!-- KELENGKAPAN STOK SET (diisi kelengkapan.js) -->
   <section class="card" id="kelengkapan-card" data-view="kelengkapan" hidden aria-labelledby="kel-title"></section>
 
@@ -115,6 +113,16 @@ export const STOK_MARKUP = `
     <p class="local-note" id="local-note-text">Memuat riwayat…</p>
   </section>
 </main>
+<dialog class="stk-skip-dialog" id="last-skip-dialog" aria-labelledby="last-skip-title">
+  <h3 id="last-skip-title">Kode dilewati pada upload terakhir</h3>
+  <p id="last-skip-note"></p>
+  <pre id="last-skip-list" tabindex="0"></pre>
+  <div class="confirm-actions">
+    <button type="button" class="mini-btn" id="last-skip-copy">Salin</button>
+    <button type="button" class="mini-btn" id="last-skip-csv">Unduh CSV</button>
+    <button type="button" class="mini-btn" id="last-skip-close">Tutup</button>
+  </div>
+</dialog>
 <!-- Dialog konfirmasi: pakai .confirm-overlay/.confirm-card/.confirm-actions dari
      pnm-universal.css. Judul/pesan/tombol diisi dinamis lewat stokConfirm() di
      index.js. role=alertdialog karena ini konfirmasi aksi destruktif; fokus, Esc,

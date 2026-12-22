@@ -290,23 +290,61 @@ export async function mount(container) {
       ? 'Riwayat bersama belum aktif (tabel stok_upload_log belum ada) — sementara pakai riwayat lokal di browser ini saja.'
       : 'Riwayat ini dibagikan ke semua user divisi, diambil dari tabel stok_upload_log.';
   }
+  let lastUpload = null;
   async function renderLastStatus() {
     const body = document.getElementById('last-status-body');
+    const skipBtn = document.getElementById('skip-last-btn');
     const hist = await getHistory(1);
     updateLocalNote();
-    if (hist.length === 0) {
+    lastUpload = hist[0] || null;
+    skipBtn.hidden = !(lastUpload && lastUpload.skipped > 0);
+    if (!lastUpload) {
       body.textContent = 'Belum pernah upload stok.';
       return;
     }
-    const last = hist[0];
-    const w = fmtWhen(last.at);
-    body.innerHTML = `
-      <span>Stok terakhir diperbarui <b>${w.date}, ${w.time}</b> oleh ${escapeHtml(last.email) || 'pengguna tidak diketahui'}</span>
-      <span class="nums">
-        <span class="status ok">${last.total.toLocaleString('id-ID')} diperbarui</span>
-        <span class="status warn">${last.skipped.toLocaleString('id-ID')} dilewati</span>
-      </span>`;
+    const at = new Date(lastUpload.at);
+    const hari = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+    const tgl = at.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    body.textContent = `Diperbarui ${tgl}, ${fmtWhen(lastUpload.at).time} · ${hari <= 0 ? 'hari ini' : hari === 1 ? 'kemarin' : hari + ' hari lalu'} · ${lastUpload.total.toLocaleString('id-ID')} kode`;
+    body.title = 'Diupload oleh ' + (lastUpload.email || 'pengguna tidak diketahui');
+    skipBtn.textContent = `${lastUpload.skipped.toLocaleString('id-ID')} kode dilewati · Lihat`;
   }
+  // Daftar kode dilewati milik upload terakhir.
+  const skipDialog = document.getElementById('last-skip-dialog');
+  let lastCodes = [];
+  document.getElementById('skip-last-btn').addEventListener('click', async () => {
+    const note = document.getElementById('last-skip-note');
+    const list = document.getElementById('last-skip-list');
+    lastCodes = [];
+    list.textContent = '';
+    note.textContent = 'Memuat…';
+    skipDialog.showModal();
+    try {
+      lastCodes = lastUpload.id ? await fetchSkippedCodesForRow(lastUpload.id) : (lastUpload.skippedCodes || []);
+      list.textContent = lastCodes.join('\n');
+      note.textContent = `Kode ini ada di file tetapi belum terdaftar di master_produk.`
+        + (lastUpload.skipped > lastCodes.length ? ` Yang tersimpan di log ${lastCodes.length} dari ${lastUpload.skipped}.` : '');
+    } catch {
+      note.textContent = 'Gagal memuat daftar kode. Tutup lalu coba lagi.';
+    }
+  });
+  document.getElementById('last-skip-close').addEventListener('click', () => skipDialog.close());
+  document.getElementById('last-skip-copy').addEventListener('click', async (e) => {
+    if (!lastCodes.length) return;
+    const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(lastCodes.join('\n')); btn.textContent = 'Tersalin'; }
+    catch { btn.textContent = 'Gagal menyalin'; }
+    setTimeout(() => { btn.textContent = 'Salin'; }, 1500);
+  });
+  document.getElementById('last-skip-csv').addEventListener('click', () => {
+    if (!lastCodes.length) return;
+    const url = URL.createObjectURL(new Blob([['kode_asli', ...lastCodes].join('\n')], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'stok-dilewati-upload-terakhir.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
   async function renderHistory() {
     const tbody = document.getElementById('history-tbody');
     const emptyEl = document.getElementById('history-empty');
@@ -380,7 +418,6 @@ export async function mount(container) {
   // ══════════════════════════════════════════
   // PARSE FILE
   // ══════════════════════════════════════════
-  const dropzone = document.getElementById('dropzone');
   const stokFile = document.getElementById('stok-file');
   const fileChip = document.getElementById('file-chip');
   const fileChipName = document.getElementById('file-chip-name');
@@ -479,7 +516,6 @@ export async function mount(container) {
   const UPLOAD_BTN_HTML = 'Upload stok';
   function resetUploadUI() {
     stokParsedRows = null; stokMatchedRows = null; stokSkippedRows = null; currentFileName = null;
-    dropzone.hidden = false;
     fileChip.hidden = true;
     checkingRow.hidden = true;
     progressTrack.hidden = true;
@@ -515,11 +551,13 @@ export async function mount(container) {
   const topbarUpload = document.getElementById('topbar-upload');
   topbarUpload.addEventListener('click', () => stokFile.click());
 
-  // Tab data: hanya satu bagian yang tampil.
-  const viewBtns = [...page.querySelectorAll('.stk-views [data-go]')];
+  // Tampilan data: hanya satu bagian yang tampil. Klik tombol aktif lagi = kembali ke daftar stok.
+  const viewBtns = [...page.querySelectorAll('.stk-head [data-go]')];
   viewBtns.forEach(btn => btn.addEventListener('click', () => {
-    viewBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-    page.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== btn.dataset.go; });
+    const go = btn.dataset.go !== 'siap' && btn.getAttribute('aria-pressed') === 'true' ? 'siap' : btn.dataset.go;
+    viewBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.go === go)));
+    viewBtns.find(b => b.dataset.go === 'siap').hidden = go === 'siap';
+    page.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== go; });
   }));
   stokFile.addEventListener('change', () => {
     const file = stokFile.files[0];
@@ -534,10 +572,10 @@ export async function mount(container) {
 
   let uploading = false;
   async function handleFile(file) {
-    if (uploading) return; // jangan ganti file saat data sedang ditimpa
+    if (uploading || stokConfirmResolve) return; // jangan ganti file saat data sedang dikonfirmasi/ditimpa
     resetUploadUI();
-    dropzone.hidden = true;
-    dropzone.closest('section').scrollIntoView({ block: 'nearest' });
+    fileChip.hidden = false;
+    fileChip.closest('section').scrollIntoView({ block: 'nearest' });
     if (file.size > MAX_XLSX_SIZE_BYTES) {
       fileChip.hidden = false;
       fileChipName.textContent = file.name;
