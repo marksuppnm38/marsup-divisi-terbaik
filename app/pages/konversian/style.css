@@ -997,11 +997,11 @@
 #app-root .riwayat-peek{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
 
 /* Rekap: chip filter status + ringkasan nilai */
-#app-root .riwayat-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px}
+#app-root .riwayat-summary{display:flex;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;padding:0}
 #app-root .rsum-chips{display:flex;flex-wrap:wrap;gap:8px}
 #app-root .rsum-chip{min-height:34px;padding:0 13px;font:inherit;font-size:12.5px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:999px;cursor:pointer}
 #app-root .rsum-chip b{font-weight:600}
-#app-root .rsum-chip:hover{border-color:var(--accent)}
+#app-root .rsum-chip:hover:not(.active){background:var(--surface-2)}
 #app-root .rsum-chip.active{color:var(--accent-text);background:var(--accent-bg);border-color:var(--accent)}
 #app-root .rsum-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #app-root .rsum-nilai{margin-left:auto;font-size:12px;color:var(--text-muted)}
@@ -4397,3 +4397,12 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 @media (min-width:641px){
   #app-root .pane-scroll>.gp-bar{top:-12px;z-index:10;margin:0 calc(-1 * var(--pane-inset)) 12px;padding:10px var(--pane-inset);border-width:1px 0;border-radius:0}
 }
+
+/* Baris kedua toolbar Riwayat: chip status ATAU "Cari di" + hitungan hasil. */
+#app-root .riwayat-saring{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:0 0 10px}
+#app-root .riwayat-saring .riwayat-scope{align-items:center;gap:4px;padding:0}
+#app-root #panel-body-riwayat:not(.ada-kata) .riwayat-scope{display:none}
+#app-root .riwayat-scope-label{margin-right:4px;font-size:12px;color:var(--text-muted)}
+#app-root .riwayat-saring .riwayat-scope-btn{background:transparent;border-color:transparent}
+#app-root .riwayat-saring .riwayat-scope-btn:hover{background:var(--surface-2)}
+#app-root .riwayat-saring .riwayat-scope-btn.active{color:var(--text);background:var(--surface-2);border-color:var(--border)}
