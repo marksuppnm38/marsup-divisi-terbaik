@@ -2,6 +2,8 @@
 // 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
 // lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+import { bukanSet } from './cari-diset.js';
+
 export function installSetMendekati(S) {
 // ══════════════════════════════════════════
 // CARI SET MENDEKATI: dulu tool HTML terpisah (kode_produk ditempel manual ke
@@ -18,7 +20,7 @@ export function installSetMendekati(S) {
 function setcariClipboardKodeList() {
   const seen = new Set();
   const out = [];
-  S.clipboard.forEach(c => {
+  S.clipboard.filter(bukanSet).forEach(c => {
     const kode = (c.kode_asli && c.kode_asli.trim()) ? c.kode_asli.trim() : c.kode_produk;
     if (kode && !seen.has(kode)) { seen.add(kode); out.push(kode); }
   });

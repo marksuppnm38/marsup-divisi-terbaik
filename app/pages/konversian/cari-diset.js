@@ -1,5 +1,6 @@
 import { totalQty } from '../../../shared/kartu-produk.js';
 import { unitClipboard } from './search-operator.js';
+import { setMirip, MAKS_CEK } from './set-mirip.js';
 // CARI-DISET — jawaban untuk "di SET mana saja sih produk ini ada?" (operator `diset:` di Cari Produk).
 //
 // Fungsi di sini tidak menyentuh DOM / window; semua akses data lewat dua fungsi yang dioper dari search.js:
@@ -66,14 +67,8 @@ async function setPemuat(unit, rpc, rest) {
   return hasil;
 }
 
-// diset:clipboard -> SET paling mirip dengan isi Clipboard. RPC & persennya sama dengan tab Cari SET.
-async function setMirip(kodeClip, batas, rpc) {
-  const { data, error } = await rpc('cari_set_mendekati', { kode_list: kodeClip, batas });
-  if (error) throw new Error(error.message || JSON.stringify(error));
-  return new Map((data || []).map(r => [r.set_id, {
-    skor: Number(r.skor_jaccard) || 0, cocok: r.jumlah_cocok, input: r.total_item_input ?? kodeClip.length, isi: r.total_item_set
-  }]));
-}
+// Item Clipboard yang berupa SET tidak ikut dibandingkan: tidak ada SET di dalam SET.
+export const bukanSet = (c) => !c.is_set && String(c.tipe || '').toUpperCase() !== 'SET';
 
 // Murni (bisa dites): irisan / pengurangan set dari hasil setPemuat().
 export function gabungSet(positif, negatif) {
@@ -121,9 +116,8 @@ export async function cariSetMemuat(op, { rpc, rest, clipboard = [] }) {
   const catatan = [];
   try {
     const pakaiClip = op.diset.some(unitClipboard);
-    // Konvensi kode sama dengan tab Cari SET: kode_asli kalau ada, selain itu kode_produk.
-    const kodeClip = [...new Set(clipboard.map(c => String(c.kode_asli || '').trim() || c.kode_produk).filter(Boolean))];
-    if (pakaiClip && !kodeClip.length) return { data: [], error: null, catatan: ['Clipboard masih kosong. Tambahkan produk dulu.'] };
+    const clip = clipboard.filter(bukanSet);
+    if (pakaiClip && !clip.length) return { data: [], error: null, catatan: ['Clipboard belum berisi produk selain SET. Tambahkan produk dulu.'] };
     if ((op.notDiset || []).some(unitClipboard)) catatan.push('"-diset:clipboard" tidak didukung, diabaikan.');
     const units = op.diset.filter(u => !unitClipboard(u));
     const notUnits = (op.notDiset || []).filter(u => !unitClipboard(u));
@@ -145,7 +139,7 @@ export async function cariSetMemuat(op, { rpc, rest, clipboard = [] }) {
     if (pakaiClip) {
       // Sendirian: 30 teratas (sama dengan tab Cari SET). Digabung filter lain: ambil lebih banyak dulu.
       const disaring = units.length || notUnits.length || (op.json && (op.json.must.length || op.json.not.length));
-      mirip = await setMirip(kodeClip, disaring ? MAKS_SET : 30, rpc);
+      mirip = await setMirip(clip, { rpc, rest, batas: disaring ? MAKS_CEK : 30, catatan });
       const dibuang = new Set(negatif.flatMap(n => [...n.sets.keys()]));
       info = new Map([...mirip.keys()]
         .filter(id => !dibuang.has(id) && (!units.length || info.has(id)))
