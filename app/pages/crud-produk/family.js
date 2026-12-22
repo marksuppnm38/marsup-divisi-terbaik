@@ -206,7 +206,7 @@ export function installFamily(S) {
       st.family.forEach((f) => {
         const barang = [...f.kls, ...f.aesculap];
         barang.forEach((b) => b.varian.forEach((p) => st.produk.set(p.kode_produk, p)));
-        barang.forEach((b) => st.produk.set(b.kode_produk, b));
+        barang.forEach((b) => { if (b.kode_produk) st.produk.set(b.kode_produk, b); });
         f.nama = (f.aesculap[0] || f.kls[0]).nama_produk;
         f.cari = barang.flatMap((b) => [b.nama_produk, b.kode_asli, ...b.varian.map((p) => p.kode_produk)]).join(' ').toUpperCase();
       });
@@ -395,7 +395,7 @@ export function installFamily(S) {
     tombol.disabled = true;
     try {
       await stok([...new Set(putus.flatMap((f) => [...f.kls, ...f.aesculap].flatMap((b) => b.varian)))]);
-      await exportGudang(putus.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), catatan: f.catatanList, produk: [...f.aesculap, ...f.kls].flatMap((b) => b.varian) })),
+      await exportGudang(putus.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), catatan: f.catatanList, produk: [...f.aesculap, ...f.kls].flatMap((b) => (b.varian.length ? b.varian : [b])) })),
         { denganGambar: st.gambar }, (n, total) => { tombol.textContent = `Menyiapkan gambar ${n}/${total}`; });
     } catch (e) {
       showToast('Export gagal: ' + e.message, 'error');
@@ -405,7 +405,7 @@ export function installFamily(S) {
 
   // Bandingkan di tingkat family: produk pertama tiap sisi (kalau satu sisi kosong, dua produk pertama yang ada)
   async function bandingkanFamily(f) {
-    const p = [f.kls[0], f.aesculap[0], ...f.kls.slice(1), ...f.aesculap.slice(1)].filter(Boolean);
+    const p = [f.kls[0], f.aesculap[0], ...f.kls.slice(1), ...f.aesculap.slice(1)].filter((x) => x?.kode_produk);
     if (p.length < 2) { showToast('Family ini hanya punya satu produk', 'info'); return; }
     if (K.cmpPin) await K.klikBanding(K.cmpPin); // lepas pilihan A lama
     await K.klikBanding(p[0].kode_produk);
@@ -440,13 +440,8 @@ export function installFamily(S) {
     tombol.disabled = true;
     tombol.textContent = 'Mencocokkan…';
     try {
-      const [master, produk] = await Promise.all([
-        semua(() => S.sb.from('master_produk').select('kode_asli, deskripsi_vendor').order('id')),
-        semua(() => S.sb.from('produk').select('kode_asli').eq('tipe', 'INSTRUMENT').eq('is_active', true).order('id')),
-      ]);
-      const rapi = (k) => String(k || '').trim().toUpperCase();
-      const dijual = new Set(produk.map((p) => rapi(p.kode_asli)));
-      const usulan = cocokkan(master.filter((m) => dijual.has(rapi(m.kode_asli))));
+      const master = await semua(() => S.sb.from('master_produk').select('kode_asli, deskripsi_vendor').order('id'));
+      const usulan = cocokkan(master);
       const n = (x) => usulan.filter((u) => u.peringkat === x).length;
       const ya = await crudConfirm(`Ditemukan ${usulan.length} usulan (A ${n('A')}, B ${n('B')}, C ${n('C')}).\nSemua usulan lama yang belum diputuskan akan diganti. Keputusan yang sudah ada tetap.`,
         { title: 'Ganti usulan', okLabel: 'Ganti usulan', danger: true });
