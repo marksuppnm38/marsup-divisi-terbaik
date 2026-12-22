@@ -1,9 +1,8 @@
 // Tab "Family": kode asli KLS & Aesculap yang berpasangan, per brand. PM yang memutuskan setara atau bukan.
 // Kartu dan modal Bandingkan memakai modul yang sama dengan Konversian (shared/kartu-produk.js, konversian/set-banding.js).
 import { showToast, crudConfirm } from './ui-utils.js';
-import { familyPerBrand } from './model-setara.js';
 import { exportGudang } from './family-gudang.js';
-import { statusFamily as statusPura, progres as hitungProgres, potret, kumpulanKata, barisSisi, kartuReviewHtml } from './family-review.js';
+import { familyPerKode, statusFamily as statusPura, progres as hitungProgres, potret, kumpulanKata, barisSisi, kartuReviewHtml } from './family-review.js';
 import { stokBadgeHtml, parseLinkV6 } from '../../../shared/kartu-produk.js';
 import { muatCssKartu } from '../konversian/css-kartu.js';
 import { installSetBanding } from '../konversian/set-banding.js';
@@ -89,6 +88,7 @@ const CSS = `
 #viewFamily .fc-nol{color:var(--text-muted);font-style:italic}
 #viewFamily .fc-berat{color:var(--text-secondary);white-space:nowrap}
 #viewFamily mark.df{background:var(--warning-bg,#fff0c2);color:inherit;border-radius:3px;padding:0 2px;box-shadow:inset 0 -2px 0 var(--warning-border,#fcd34d)}
+#viewFamily .fc-varian{font-size:11.5px;color:var(--text-muted)}
 #viewFamily .fc-meta{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:auto;font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 #viewFamily .fc-meta>*+*::before{content:"·";margin-right:10px}
 #viewFamily .fc-stok.is-ada{color:var(--success-text,#1b7f4b)}
@@ -188,23 +188,26 @@ export function installFamily(S) {
   async function load() {
     el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Memuat family…</div>`;
     try {
-      const [anggota, verified] = await Promise.all([
-        semua(() => S.sb.from('produk_model_anggota')
-          .select('model_id, produk_id, status, model:model_id!inner(kunci, peringkat, catatan), produk:produk_id(id, kode_produk, kode_asli, brand, tipe, nama_produk, spesifikasi, berat_gram, no_akd, link_v6, status_inaproc)')
-          .like('model.kunci', 'map:%').order('model_id').order('produk_id')),
+      const [pasangan, verified] = await Promise.all([
+        semua(() => S.sb.from('kode_setara').select('kode_kls, kode_aesculap, status, peringkat, catatan').order('kode_kls').order('kode_aesculap')),
         S.sb.rpc('get_verified_kode_produk'),
         muatCssKartu(),
       ]);
+      const [produk, master] = await Promise.all([
+        semua(() => S.sb.rpc('produk_family').select('id, kode_produk, kode_asli, brand, tipe, nama_produk, spesifikasi, berat_gram, no_akd, link_v6, status_inaproc').order('id')),
+        semua(() => S.sb.rpc('master_family').select('kode_asli, deskripsi_vendor').order('id')),
+      ]);
       K.verified = new Set(verified.data || []);
       st.tampil = TAMPIL_AWAL; st.baru.clear(); st.lipat.clear(); st.fokus = null; // masuk tab lagi = antrean baru
-      st.status = new Map(anggota.map((a) => [a.model.kunci + '#' + a.produk_id, a.status]));
-      st.family = familyPerBrand(anggota);
+      st.status = new Map(pasangan.map((r) => [r.kode_kls + '#' + r.kode_aesculap, r.status]));
+      st.family = familyPerKode(pasangan, produk, master);
       st.produk = new Map();
       st.family.forEach((f) => {
-        // satu objek per produk supaya harga & stok terisi di semua family yang memuatnya
-        for (const sisi of ['kls', 'aesculap']) f[sisi] = f[sisi].map((p) => st.produk.get(p.kode_produk) || (st.produk.set(p.kode_produk, p), p));
+        const barang = [...f.kls, ...f.aesculap];
+        barang.forEach((b) => b.varian.forEach((p) => st.produk.set(p.kode_produk, p)));
+        barang.forEach((b) => st.produk.set(b.kode_produk, b));
         f.nama = (f.aesculap[0] || f.kls[0]).nama_produk;
-        f.cari = [...f.kls, ...f.aesculap].map((p) => `${p.kode_produk} ${p.kode_asli} ${p.nama_produk}`).join(' ').toUpperCase();
+        f.cari = barang.flatMap((b) => [b.nama_produk, b.kode_asli, ...b.varian.map((p) => p.kode_produk)]).join(' ').toUpperCase();
       });
       st.family.sort((x, y) => x.peringkat.localeCompare(y.peringkat) || x.nama.localeCompare(y.nama) || x.brand.localeCompare(y.brand));
       render();
@@ -223,7 +226,7 @@ export function installFamily(S) {
   // satu family mencakup beberapa model 'map:', jadi keputusan disimpan ke tiap model
   async function tulis(f, status, daftar) {
     const baris = daftar.map((d) => ({ kunci: d.kunci, ids: d.ids, status: d.status ?? status }));
-    const { error } = await S.sb.rpc('putuskan_family', { p_baris: baris });
+    const { error } = await S.sb.rpc('putuskan_kode', { p_baris: baris });
     if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
     baris.forEach((d) => d.ids.forEach((id) => st.status.set(d.kunci + '#' + id, d.status)));
     return true;
@@ -252,7 +255,7 @@ export function installFamily(S) {
     return `<section class="fam-grup${s !== 'belum' ? ' st-' + s : ''}${lipat ? ' lipat' : ''}${st.fokus === f.id ? ' is-fokus' : ''}" data-f="${esc(f.id)}">
       <header class="fam-head">
         <button type="button" class="fam-lipat" data-lipat="${esc(f.id)}" aria-expanded="${!lipat}" aria-label="${lipat ? 'Buka' : 'Ciutkan'} family"><i class="ti ti-chevron-right"></i></button>
-        <div class="fam-judul"><b>${esc(f.nama)} (${esc(f.brand || 'tanpa brand')})</b><small>Peringkat ${esc(f.peringkat)}</small></div>
+        <div class="fam-judul"><b>${esc(f.nama)}</b><small>Peringkat ${esc(f.peringkat)}</small></div>
         ${s !== 'belum' ? `<span class="fam-tanda is-${s}">${s === 'setuju' ? 'Setara' : 'Bukan barang sama'}</span>` : ''}
         <button type="button" class="fam-btn" data-banding="${esc(f.id)}" title="Bandingkan sisi KLS dan Aesculap"><i class="ti ti-columns-2"></i> Bandingkan</button>
         <button type="button" class="fam-btn is-setuju${s === 'setuju' ? ' on' : ''}" data-k="${esc(f.id)}" data-s="setuju">Setara</button>
@@ -317,7 +320,7 @@ export function installFamily(S) {
   // harga & stok diambil untuk family yang tampil, lalu kartu digambar ulang
   async function lengkapi() {
     render();
-    const rows = tampilkan().flatMap((f) => [...f.kls, ...f.aesculap]).filter((p) => p.harga_ekat === undefined);
+    const rows = tampilkan().flatMap((f) => [...f.kls, ...f.aesculap]).flatMap((b) => [b, ...b.varian]).filter((p) => p.harga_ekat === undefined);
     if (!rows.length) return;
     try { await Promise.all([harga(rows), stok(rows)]); } catch (e) { showToast('Harga/stok gagal dimuat: ' + e.message, 'error'); }
     render();
@@ -388,8 +391,8 @@ export function installFamily(S) {
     const putus = putusSemua();
     tombol.disabled = true;
     try {
-      await stok([...new Set(putus.flatMap((f) => [...f.kls, ...f.aesculap]))]);
-      await exportGudang(putus.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), catatan: f.catatanList, produk: [...f.aesculap, ...f.kls] })),
+      await stok([...new Set(putus.flatMap((f) => [...f.kls, ...f.aesculap].flatMap((b) => b.varian)))]);
+      await exportGudang(putus.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), catatan: f.catatanList, produk: [...f.aesculap, ...f.kls].flatMap((b) => b.varian) })),
         { denganGambar: st.gambar }, (n, total) => { tombol.textContent = `Menyiapkan gambar ${n}/${total}`; });
     } catch (e) {
       showToast('Export gagal: ' + e.message, 'error');

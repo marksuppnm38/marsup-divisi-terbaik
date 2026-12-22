@@ -95,10 +95,41 @@ export function kartuReviewHtml(S, p, lawan = { kata: new Set(), berat: new Set(
     </div>
     <div class="fc-kode">
       ${chip(adaAsli ? asli : (p.kode_produk || ''), adaAsli ? 'Kode asli' : 'Kode', 'fc-asli', adaAsli ? 'Kode asli' : 'Kode produk')}
-      ${adaAsli ? chip(p.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk') : ''}
-      ${p.no_akd ? chip(p.no_akd, 'No. AKD', 'fc-akd', 'No. AKD') : ''}
+      ${adaAsli && !(p.varian?.length > 1) ? chip(p.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk') : ''}
+      ${p.no_akd && !(p.varian?.length > 1) ? chip(p.no_akd, 'No. AKD', 'fc-akd', 'No. AKD') : ''}
     </div>
     ${spekHtml}
+    ${p.varian?.length > 1 ? `<details class="fc-varian"><summary>${p.varian.length} kode produk</summary>${p.varian.map((v) => `<div>${chip(v.kode_produk || '', 'Kode produk', 'fc-kp', 'Kode produk')} ${e(v.brand || '')} ${v.no_akd ? 'AKD ' + e(v.no_akd) : ''} ${v.harga_ekat ? e(S.rupiah(Number(v.harga_ekat))) : ''} <button type="button" class="fc-tool btn-edit-produk" data-kode="${e(v.kode_produk || '')}" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button></div>`).join('')}</details>` : ''}
     <footer class="fc-meta"><span class="fc-stok${stokKelas}">Stok ${stok}</span><span>${harga}</span>${ekat}</footer>
   </article>`;
+}
+
+const rapiKode = (s) => String(s || '').trim().toUpperCase();
+
+/** pasangan kode_setara + produk + master -> family; tiap sisi berisi SATU entri per kode asli (varian = semua produknya). */
+export function familyPerKode(pasangan, produk, master) {
+  const varian = new Map();
+  for (const p of produk) { const k = rapiKode(p.kode_asli); (varian.get(k) || varian.set(k, []).get(k)).push(p); }
+  const nama = new Map(master.map((m) => [rapiKode(m.kode_asli), m.deskripsi_vendor]));
+  const induk = new Map();
+  const akar = (k) => { while (induk.has(k)) k = induk.get(k); return k; };
+  for (const r of pasangan) { const x = akar(r.kode_aesculap), y = akar(r.kode_kls); if (x !== y) induk.set(y, x); }
+  const per = new Map();
+  for (const r of pasangan) {
+    if (!varian.has(r.kode_kls) || !varian.has(r.kode_aesculap)) continue;
+    const id = akar(r.kode_aesculap);
+    const f = per.get(id) || per.set(id, { id, peringkat: 'A', anggota: [], kls: new Set(), aes: new Set(), catatan: new Map() }).get(id);
+    if (r.peringkat > f.peringkat) f.peringkat = r.peringkat;
+    if (r.catatan) f.catatan.set(r.kode_aesculap, r.catatan);
+    f.anggota.push([r.kode_kls, r.kode_aesculap]); f.kls.add(r.kode_kls); f.aes.add(r.kode_aesculap);
+  }
+  const barang = (kode) => {
+    const v = varian.get(kode);
+    return { ...v[0], nama_produk: nama.get(kode) || v[0].nama_produk, spesifikasi: v.map((p) => p.spesifikasi).find(Boolean) || null, varian: v };
+  };
+  return [...per.values()].map((f) => {
+    const kls = [...f.kls].map(barang), aesculap = [...f.aes].map(barang);
+    const brand = [...new Set([...kls, ...aesculap].flatMap((b) => b.varian.map((p) => p.brand)).filter(Boolean))].join(', ');
+    return { ...f, kls, aesculap, brand, catatan: [...f.catatan].map(([k, v]) => `${k}: ${v}`).join(' | '), catatanList: [...f.catatan] };
+  });
 }
