@@ -4391,3 +4391,9 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root .rd-menu .rc-act{min-height:44px}
   #app-root .rd .riwayat-peek table{min-width:600px}
 }
+
+/* Bar "Gabung sesi" di dalam area scroll: menempel rata ke tepi atas, selebar panel, tanpa celah.
+   top negatif = padding atas .pane-scroll (12px). Di HP (<=640px) yang scroll panelnya, jadi tidak perlu. */
+@media (min-width:641px){
+  #app-root .pane-scroll>.gp-bar{top:-12px;z-index:10;margin:0 calc(-1 * var(--pane-inset)) 12px;padding:10px var(--pane-inset);border-width:1px 0;border-radius:0}
+}
