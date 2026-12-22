@@ -4,6 +4,7 @@ import { showToast, crudConfirm } from './ui-utils.js';
 import { exportGudang } from './family-gudang.js';
 import { familyPerKode, statusFamily as statusPura, progres as hitungProgres, potret, kumpulanKata, barisSisi, kartuReviewHtml } from './family-review.js';
 import { stokBadgeHtml, parseLinkV6 } from '../../../shared/kartu-produk.js';
+import { cocokkan } from './pencocok.js';
 import { muatCssKartu } from '../konversian/css-kartu.js';
 import { installSetBanding } from '../konversian/set-banding.js';
 
@@ -287,6 +288,7 @@ export function installFamily(S) {
           <details class="fam-more"><summary aria-label="Aksi lainnya" title="Aksi lainnya"><i class="ti ti-dots"></i></summary>
             <div class="fam-menu">
               <label class="fam-gambar"><input type="checkbox" id="famGambar"${st.gambar ? ' checked' : ''}> Sertakan gambar di Excel</label>
+              <button type="button" class="fam-btn" data-cocok>Cari pasangan dari master</button>
               <button type="button" class="fam-btn" data-massal${massalBisa ? '' : ' disabled'} title="${st.peringkat === 'A' ? '' : 'Hanya tersedia di peringkat A'}">Setarakan semua yang tampil${massalBisa ? ` (${belumTampil.length})` : ''}</button>
             </div></details></div>
         <div class="fam-row">${seg('filter', FILTER, st.filter, (v) => st.family.filter((f) => cocok(f, v)).length)}${seg('tingkat', TINGKAT, st.peringkat, null, TIP_TINGKAT)}
@@ -433,6 +435,30 @@ export function installFamily(S) {
     setTimeout(() => tombol.classList.remove('ok'), 1000);
   }
 
+  async function cariPasangan(tombol) {
+    tombol.disabled = true;
+    tombol.textContent = 'Mencocokkan…';
+    try {
+      const [master, produk] = await Promise.all([
+        semua(() => S.sb.from('master_produk').select('kode_asli, deskripsi_vendor').order('id')),
+        semua(() => S.sb.from('produk').select('kode_asli').eq('tipe', 'INSTRUMENT').eq('is_active', true).order('id')),
+      ]);
+      const rapi = (k) => String(k || '').trim().toUpperCase();
+      const dijual = new Set(produk.map((p) => rapi(p.kode_asli)));
+      const usulan = cocokkan(master.filter((m) => dijual.has(rapi(m.kode_asli))));
+      const n = (x) => usulan.filter((u) => u.peringkat === x).length;
+      const ya = await crudConfirm(`Ditemukan ${usulan.length} usulan (A ${n('A')}, B ${n('B')}, C ${n('C')}).\nSemua usulan lama yang belum diputuskan akan diganti. Keputusan yang sudah ada tetap.`,
+        { title: 'Ganti usulan', okLabel: 'Ganti usulan', danger: true });
+      if (ya) {
+        const { error } = await S.sb.rpc('usulkan_kode', { p_baris: usulan });
+        if (error) throw error;
+        await load();
+        return lengkapi();
+      }
+    } catch (e) { showToast('Gagal mencocokkan: ' + e.message, 'error'); }
+    render();
+  }
+
   async function klik(e) {
     const salinan = e.target.closest('[data-copy]');
     if (salinan) {
@@ -457,6 +483,7 @@ export function installFamily(S) {
     if (d.tingkat) { st.peringkat = d.tingkat; st.tampil = TAMPIL_AWAL; st.baru.clear(); return lengkapi(); }
     if (d.lagi !== undefined) return tambah();
     if (d.export !== undefined) return ekspor(b);
+    if (d.cocok !== undefined) return cariPasangan(b);
     if (d.massal !== undefined) {
       const target = tampilkan().filter((f) => statusFamily(f) === 'belum');
       el().querySelector('.fam-more')?.removeAttribute('open');
