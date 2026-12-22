@@ -8,7 +8,7 @@ import { cocokkan } from './pencocok.js';
 import { muatCssKartu } from '../konversian/css-kartu.js';
 import { installSetBanding } from '../konversian/set-banding.js';
 
-const TAMPIL_AWAL = 12; // family yang digambar pertama kali; sisanya menyusul saat scroll (antrean review, bukan katalog berhalaman)
+const TAMPIL_AWAL = 12; // jumlah family per halaman
 const UNDO_MS = 8000;
 const FILTER = [['belum', 'Belum diputuskan'], ['setuju', 'Setara'], ['tolak', 'Bukan barang sama'], ['semua', 'Semua']];
 const TINGKAT = [['A', 'A · Item sama'], ['B', 'B · Sangat mirip'], ['C', 'C · Perlu cek'], ['semua', 'Semua']];
@@ -104,13 +104,12 @@ const CSS = `
 export function installFamily(S) {
   const st = {
     family: [], status: new Map(), produk: new Map(), q: '', filter: 'belum', peringkat: 'A', sibuk: false,
-    tampil: TAMPIL_AWAL,
+    hal: 0,
     fokus: null,          // id family yang sedang direview (sasaran pintasan S / B)
     baru: new Set(),      // family yang baru diputuskan di sesi ini: tetap tampil (mengerut) walau tak lagi cocok filter, supaya daftar tidak melompat
     lipat: new Set(),     // family yang mengerut
-    undo: null, undoTimer: null, gambar: false, memuat: false,
+    undo: null, undoTimer: null, gambar: false,
   };
-  let pengamat = null;
   // Semua gaya kartu & modal Bandingkan di style.css Konversian diawali `#app-root` (1800+ aturan), dan modul Bandingkan
   // menempelkan overlay/lightbox ke #app-root. Di Product Manager id itu tidak ada, jadi kartu tampil polos. Maka isi tab ini
   // dibungkus akar bernama sama. Aman: Konversian diparkir sebagai fragmen lepas (keepalive), tidak pernah satu dokumen
@@ -199,7 +198,7 @@ export function installFamily(S) {
         semua(() => S.sb.rpc('master_family').select('id, kode_asli, deskripsi_vendor').order('id')),
       ]);
       K.verified = new Set(verified.data || []);
-      st.tampil = TAMPIL_AWAL; st.baru.clear(); st.lipat.clear(); st.fokus = null; // masuk tab lagi = antrean baru
+      st.hal = 0; st.baru.clear(); st.lipat.clear(); st.fokus = null; // masuk tab lagi = antrean baru
       st.status = new Map(pasangan.map((r) => [r.kode_kls + '#' + r.kode_aesculap, r.status]));
       st.family = familyPerKode(pasangan, produk, master);
       st.produk = new Map();
@@ -222,7 +221,8 @@ export function installFamily(S) {
   const cocokLain = (f) => (st.peringkat === 'semua' || f.peringkat === st.peringkat) && f.cari.includes(st.q.toUpperCase());
   const cocok = (f, filter = st.filter) => (filter === 'semua' || statusFamily(f) === filter) && cocokLain(f);
   const tersaring = () => st.family.filter((f) => cocok(f) || (st.baru.has(f.id) && cocokLain(f)));
-  const tampilkan = () => tersaring().slice(0, st.tampil);
+  const jumlahHal = () => Math.max(1, Math.ceil(tersaring().length / TAMPIL_AWAL));
+  const tampilkan = () => tersaring().slice(st.hal * TAMPIL_AWAL, (st.hal + 1) * TAMPIL_AWAL);
   const cariFamily = (id) => st.family.find((f) => f.id === id);
 
   // satu family mencakup beberapa model 'map:', jadi keputusan disimpan ke tiap model
@@ -272,7 +272,8 @@ export function installFamily(S) {
 
   function render() {
     const list = tersaring();
-    const hal = list.slice(0, st.tampil);
+    st.hal = Math.min(st.hal, jumlahHal() - 1); // daftar bisa menyusut setelah diputuskan / difilter
+    const hal = tampilkan();
     if (!hal.some((f) => f.id === st.fokus)) st.fokus = (hal.find((f) => statusFamily(f) === 'belum') || hal[0] || {}).id || null;
     const gulir = host().scrollTop;
     const { total, putus } = hitungProgres(st.family, st.status);
@@ -296,28 +297,19 @@ export function installFamily(S) {
           <span class="fam-info">${list.length} family</span></div>
       </div>
       <div class="fam-list">${hal.map(grupHtml).join('') || '<div class="fam-kosong">Tidak ada family untuk filter ini.</div>'}</div>
-      ${list.length > hal.length ? `<div class="fam-lagi" id="famLagi">${list.length - hal.length} family lagi · <button type="button" class="fam-btn" data-lagi>Tampilkan lebih banyak</button></div>` : ''}
+      ${jumlahHal() > 1 ? `<nav class="fam-lagi" aria-label="Halaman"><button type="button" class="fam-btn" data-hal="${st.hal - 1}"${st.hal ? '' : ' disabled'}>Sebelumnya</button> <span>Halaman ${st.hal + 1} dari ${jumlahHal()}</span> <button type="button" class="fam-btn" data-hal="${st.hal + 1}"${st.hal + 1 < jumlahHal() ? '' : ' disabled'}>Berikutnya</button></nav>` : ''}
       ${st.undo ? undoHtml() : ''}`;
     host().scrollTop = gulir;
     host().style.setProperty('--fam-bar-h', (el().querySelector('.fam-bar')?.offsetHeight || 0) + 'px');
-    pasangPengamat();
   }
 
   const undoHtml = () => `<div class="fam-undo" role="status"><span>${esc(st.undo.pesan)}</span><button type="button" data-undo>Urungkan</button></div>`;
 
-  // scroll tak terbatas: sentinel di dasar daftar menambah family yang digambar
-  function pasangPengamat() {
-    pengamat?.disconnect();
-    const lagi = el().querySelector('#famLagi');
-    if (!lagi || !('IntersectionObserver' in window)) return;
-    pengamat = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) tambah(); }, { root: host(), rootMargin: '400px' });
-    pengamat.observe(lagi);
-  }
-  async function tambah() {
-    if (st.memuat) return;
-    st.memuat = true;
-    st.tampil += TAMPIL_AWAL;
-    try { await lengkapi(); } finally { st.memuat = false; }
+  async function keHalaman(n) {
+    st.hal = Math.min(Math.max(n, 0), jumlahHal() - 1);
+    st.baru.clear(); st.fokus = null;
+    host().scrollTop = 0;
+    await lengkapi();
   }
 
   // harga & stok diambil untuk family yang tampil, lalu kartu digambar ulang
@@ -338,9 +330,13 @@ export function installFamily(S) {
     if (gulir) g.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   async function geser(langkah) {
-    const hal = tampilkan();
+    let hal = tampilkan();
     let i = hal.findIndex((f) => f.id === st.fokus) + langkah;
-    if (i >= hal.length && tersaring().length > hal.length) { await tambah(); return geser(langkah); }
+    if ((i >= hal.length && st.hal + 1 < jumlahHal()) || (i < 0 && st.hal > 0)) {
+      await keHalaman(st.hal + langkah);
+      hal = tampilkan();
+      i = langkah > 0 ? 0 : hal.length - 1;
+    }
     i = Math.min(Math.max(i, 0), hal.length - 1);
     if (hal[i]) setFokus(hal[i].id);
   }
@@ -386,6 +382,8 @@ export function installFamily(S) {
     }
     st.sibuk = false;
     st.fokus = u.selesai[0].f.id;
+    const posisi = tersaring().findIndex((f) => f.id === st.fokus);
+    if (posisi >= 0) st.hal = Math.floor(posisi / TAMPIL_AWAL);
     render();
     if (!gagal) { setFokus(st.fokus); showToast('Keputusan dikembalikan', 'info'); }
   }
@@ -474,9 +472,9 @@ export function installFamily(S) {
     if (d.lipat) { st.lipat.has(d.lipat) ? st.lipat.delete(d.lipat) : st.lipat.add(d.lipat); return render(); }
     if (d.banding) return bandingkanFamily(cariFamily(d.banding));
     if (st.sibuk) return;
-    if (d.filter) { st.filter = d.filter; st.tampil = TAMPIL_AWAL; st.baru.clear(); return lengkapi(); }
-    if (d.tingkat) { st.peringkat = d.tingkat; st.tampil = TAMPIL_AWAL; st.baru.clear(); return lengkapi(); }
-    if (d.lagi !== undefined) return tambah();
+    if (d.filter) { st.filter = d.filter; st.hal = 0; st.baru.clear(); return lengkapi(); }
+    if (d.tingkat) { st.peringkat = d.tingkat; st.hal = 0; st.baru.clear(); return lengkapi(); }
+    if (d.hal !== undefined) return keHalaman(Number(d.hal));
     if (d.export !== undefined) return ekspor(b);
     if (d.cocok !== undefined) return cariPasangan(b);
     if (d.massal !== undefined) {
@@ -511,7 +509,7 @@ export function installFamily(S) {
     if (e.target.id === 'famGambar') { st.gambar = e.target.checked; return; }
     if (e.target.id !== 'famQ') return;
     st.q = e.target.value.trim();
-    st.tampil = TAMPIL_AWAL;
+    st.hal = 0;
     st.baru.clear();
     lengkapi();
   });
