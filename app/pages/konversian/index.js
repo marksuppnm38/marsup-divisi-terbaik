@@ -3435,6 +3435,7 @@ S.btnConvCopyGambar = btnConvCopyGambar;
 S.convRows = [];
 
   installSesiMachine(S); // WAJIB sebelum installClipboard: S.currentSesiId jadi accessor milik mesin ini
+  S.sesi.on(tandaiSesiAktif); // buka / pulihkan / sesi baru / Keluar / Selesaikan / Hapus: sorotan daftar ikut
 
   // ── Pointer sesi (lapis 2 keep-alive, lihat sesi-pointer.js) ─────────────────────────────────
   // Tulis ?sesi=<id> ke URL (replaceState: bukan navigasi baru, gak memicu render() router, path/hash
@@ -3760,6 +3761,16 @@ async function sweepSesiMandek(rows) {
   if (closed) S.showToast(`${closed} sesi mandek otomatis ditutup`, 'info', { detail: `Tidak aktif lebih dari ${SESI_STALE_DAYS} hari. Lihat di Riwayat.` });
   if (tanpaRecordBrand.length) S.showToast(`${tanpaRecordBrand.length} sesi mandek tidak dibuatkan Record`, 'warning', { detail: 'Isinya campur brand atau brand belum terbaca, jadi perlu keputusan manual. Buka dari Riwayat lalu Record.' });
   return closed > 0;
+}
+
+// Sorot kartu sesi yang lagi dipegang panel clipboard (daftar tidak selalu dimuat ulang saat ganti sesi).
+function tandaiSesiAktif() {
+  const aktif = String(S.currentSesiId || '');
+  S.sesiList.querySelectorAll('.sesi-card').forEach((card) => {
+    const on = !!aktif && card.dataset.id === aktif;
+    card.classList.toggle('is-active', on);
+    if (on) card.setAttribute('aria-current', 'true'); else card.removeAttribute('aria-current');
+  });
 }
 
 function renderSesiCard(s) {
@@ -5543,6 +5554,7 @@ async function loadSesiList() {
     if (data.length === 0) { S.sesiListEmpty.style.display = 'block'; return; }
     await attachPermintaanSummary(data);
     S.sesiList.innerHTML = data.map(renderSesiCard).join('');
+    tandaiSesiAktif();
     S.sesiList.querySelectorAll('.sesi-card').forEach(card => {
       card.addEventListener('click', () => openSesi(card.dataset.id));
       // Sama seperti kartu Riwayat: Enter / Spasi di kartu yang difokus = buka (tombol di dalam kartu tidak ikut).

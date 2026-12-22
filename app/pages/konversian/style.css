@@ -1066,6 +1066,8 @@
 /* Fokus keyboard Konversi Berjalan + baris hasil Converter (j/k) */
 #app-root .sesi-card:focus,#app-root .conv-row:focus{outline:none}
 #app-root .sesi-card:focus-visible,#app-root .conv-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Sesi yang lagi terbuka di panel clipboard. Fokus keyboard tetap outline di luar kartu. */
+#app-root #panel-body-sesi .sesi-card.is-active{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}
 #app-root .rp-btn:focus-visible,
 #app-root .ro-pill:focus-visible,
 #app-root .ro-item:focus-visible,
