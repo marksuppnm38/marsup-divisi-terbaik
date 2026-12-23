@@ -1665,9 +1665,13 @@
 #app-root:is([data-clip-size="sm"],[data-clip-size="md"]) .clip-header-edit-btn .cheb-label{display:none}
 #app-root[data-clip-size="sm"] .sesi-save-status{display:none}
 /* label tab ditentukan lebar PANEL (bukan lebar layar seperti media query lama) */
-#app-root[data-clip-size="sm"] .clip-tab-label{display:none}
 #app-root:not([data-clip-size="sm"]) .clip-tab-label{display:inline}
-#app-root[data-clip-size="sm"] .clip-tab-btn i{font-size:16px}
+/* panel sempit: label pendek tanpa ikon (HP punya gaya tab sendiri) */
+@media (min-width:641px){
+  #app-root[data-clip-size="sm"] .clip-tab-label{display:inline}
+  #app-root[data-clip-size="sm"] .clip-tab-extra,
+  #app-root[data-clip-size="sm"] .clip-tab-btn>i{display:none}
+}
 /* footer: label langkah boleh dipotong, angka/ikon tidak */
 #app-root .clip-foot-actions .conv-step{min-width:0}
 #app-root .clip-foot-actions .btn-record{flex:1 1 140px;min-width:0;white-space:nowrap}
@@ -3878,6 +3882,16 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .clip-stok-chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-text)}
 #app-root .clip-stok-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #app-root #clip-list.only-stok-warn .clip-item:not([data-stok="warn"]){display:none}
+/* Item clipboard: baris datar; baris 1 nama + subtotal, baris 2 kode/tag/stok + stepper. HP diatur mobile.css. */
+@media (min-width:641px){
+  #app-root #clip-list .clip-item{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nama harga" "meta ctrl";align-items:center;gap:4px 10px;margin:0;padding:9px 4px;background:transparent;border-width:0 0 1px;border-color:var(--border);border-radius:0}
+  #app-root #clip-list :is(.clip-item-info,.clip-item-right){display:contents}
+  #app-root #clip-list .clip-item-name{grid-area:nama;display:flex;align-items:flex-start;margin:0}
+  #app-root #clip-list .clip-item-name-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+  #app-root #clip-list .clip-item-meta{grid-area:meta;min-width:0}
+  #app-root #clip-list .clip-item-harga{grid-area:harga;align-self:start;justify-self:end}
+  #app-root #clip-list .qty-ctrl{grid-area:ctrl;justify-self:end}
+}
 /* panel sempit (data-clip-size, bukan lebar layar): harga + stepper pindah ke baris sendiri */
 #app-root[data-clip-size="sm"] .clip-item{flex-wrap:wrap}
 #app-root[data-clip-size="sm"] .clip-item-right{width:100%;justify-content:space-between}
