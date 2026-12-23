@@ -9,7 +9,7 @@
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kartuProdukHtml, lampiranCardLabel, totalQty } from '../../../shared/kartu-produk.js';
-import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub } from '../../../shared/grub-set.js';
+import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub, muatGrubSet, kodeButuhGrubSet } from '../../../shared/grub-set.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat } from './cari-diset.js';
 import { createTerbaruSaja, isAbort } from './terbaru-saja.js';
@@ -448,7 +448,19 @@ async function runSearch(opts) {
       if (isAbort(err) || mySeq !== searchSeq) return;
       throw err;
     }
-    if (!error) S.rawCache = { q, data: dataRaw, catatan: disetCatatan };
+    // Hasil operator (termasuk diset:) tidak membawa grub_set, padahal chip + filter Grub dipakai operator konversi untuk
+    // memutuskan produk boleh dikeluarkan atau tidak. Lengkapi SEBELUM render, supaya set non-reguler tidak sempat tampil.
+    if (modeOp && !error && dataRaw) {
+      await muatGrubSet(dataRaw, async (path) => {
+        const res = await S.sesiFetch(path, { signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      });
+      if (mySeq !== searchSeq) return;
+    }
+    const grubGagal = modeOp && !error && kodeButuhGrubSet(dataRaw).length > 0;
+    if (grubGagal) disetCatatan = [...disetCatatan, 'PERHATIAN: info Grub produk gagal dimuat, cari ulang sebelum mengeluarkan produk.'];
+    if (!error && !grubGagal) S.rawCache = { q, data: dataRaw, catatan: disetCatatan };
     if (S.showNotFirmQ !== q) S.showNotFirmQ = null; // kata kunci baru -> belum firm disembunyikan lagi
   }
   // Produk belum firm (link_v6 ada catatan) disembunyikan dari hasil — lihat S.filterFirm —
