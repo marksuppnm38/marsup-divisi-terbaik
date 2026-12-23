@@ -4499,3 +4499,4 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root[data-clip-overlay] .panel-search:not(.collapsed) ~ .panel-clip{position:absolute;top:0;right:0;bottom:0;z-index:40;max-width:calc(100% - 48px);background:var(--surface);border-left:1px solid var(--border-strong);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
   #app-root[data-clip-overlay] .panel-search:not(.collapsed) ~ .clip-resize-handle{display:none !important}
 }
+#app-root .teks-hp{display:none} /* HP: mobile.css menukarnya */

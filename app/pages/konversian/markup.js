@@ -178,7 +178,7 @@ export const KONVERSIAN_MARKUP = `
       <div id="sesi-list-error" style="display:none;color:var(--danger);font-size:12px;padding:8px 2px;line-height:1.5"></div>
       <div class="clip-empty" id="sesi-list-empty" style="display:none">
         <i class="ti ti-list-details"></i>
-        <p>Belum ada konversi yang berjalan.<br>Klik “Mulai Sesi Baru” di atas, sesinya muncul di sini.</p>
+        <p>Belum ada konversi yang berjalan.<br><span class="teks-desktop">Klik “Mulai Sesi Baru” di atas</span><span class="teks-hp">Ketuk tombol + lalu “Sesi baru”</span>, sesinya muncul di sini.</p>
       </div>
       <!-- Kotak "Perlu tindakan" (auto-record.js): sembunyi sendiri kalau gak ada yang perlu dikerjain. -->
       <div id="todo-inbox" style="display:none"></div>

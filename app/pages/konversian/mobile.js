@@ -44,7 +44,7 @@ const HEAD = {
 };
 // layar -> bar aksi di atas dock
 const BAR_OF = {
-  cari: 'cari', sesi: 'sesi', riwayat: 'riwayat', project: 'project', converter: 'conv', setcari: 'setcari', dictionary: 'dict',
+  cari: 'cari', riwayat: 'riwayat', project: 'project', converter: 'conv', setcari: 'setcari', dictionary: 'dict',
   'clip-list': 'clip', 'clip-kb': 'kb', 'clip-sph': 'sph',
 };
 const SWIPE_OPEN = 104;   // px: lebar area "Hapus" yang terbuka
@@ -117,7 +117,6 @@ export function installMobileNav(S) {
           <div class="kd-bar kd-host" data-bar="cari" hidden></div>
           <div class="kd-bar kd-host" data-bar="riwayat" hidden></div>
           <div class="kd-bar kd-host" data-bar="dict" hidden></div>
-          <div class="kd-bar kd-host" data-bar="sesi" hidden></div>
           <div class="kd-bar kd-host" data-bar="setcari" hidden></div>
           <div class="kd-bar kd-host" data-bar="project" hidden>
             <button type="button" class="kd-btn is-primary kd-wide" data-act="prj-new"><i class="ti ti-folder-plus"></i> Project Baru</button>
@@ -132,7 +131,7 @@ export function installMobileNav(S) {
           </button>`).join('')}
         </nav>
       </div>
-      <button type="button" id="konv-fab" class="kd-fab" aria-label="Tempel kode" aria-pressed="false"><i class="ti ti-plus"></i></button>
+      <button type="button" id="konv-fab" class="kd-fab" aria-label="Tempel kode atau mulai sesi baru" aria-pressed="false"><i class="ti ti-plus"></i></button>
     </div>`;
   const bars = {};
   dock.querySelectorAll('.kd-bar').forEach(b => { bars[b.dataset.bar] = b; });
@@ -217,6 +216,7 @@ export function installMobileNav(S) {
   tempel.innerHTML = `
     <button type="button" class="kt-paste" data-act="tempel"><i class="ti ti-clipboard-text"></i><b>Tempel dari clipboard</b><small>Salin kode dari WA, lalu ketuk di sini</small></button>
     <button type="button" class="kd-btn kd-wide" data-act="manual"><i class="ti ti-keyboard"></i> Ketik manual</button>
+    <button type="button" class="kd-btn kd-wide" data-act="sesi-baru"><i class="ti ti-plus"></i> Sesi baru</button>
     <div class="kt-sec" data-f="last-h" hidden>Lanjutkan yang tadi</div>
     <div class="kt-list" data-f="last"></div>
     <div class="kt-sec" data-f="other-h" hidden>Sesi lain</div>
@@ -370,7 +370,6 @@ export function installMobileNav(S) {
     adopt(q('search-input')?.closest('.search-wrap'), bars.cari);
     adopt(q('riwayat-search-input')?.closest('.search-wrap'), bars.riwayat);
     adopt(q('dict-search-input')?.closest('.search-wrap'), bars.dict);
-    adopt(q('btn-sesi-baru'), bars.sesi);
     adopt(q('setcari-search-btn'), bars.setcari);
     adopt(q('sph-generate-btn'), bars.sph);
     adopt(q('rt-live'), tLive);
@@ -516,6 +515,7 @@ export function installMobileNav(S) {
     tempel._cards = new Map([...(last ? [last] : []), ...items].map(i => [i.id, i.card]));
   }
   tempel.addEventListener('click', async e => {
+    if (e.target.closest('[data-act=sesi-baru]')) { await dismiss('tempel'); q('btn-sesi-baru')?.click(); return; } // tombol asli (toolbar, tersembunyi di HP)
     const open = e.target.closest('[data-open]');
     if (open) { const card = tempel._cards && tempel._cards.get(open.dataset.open); await dismiss('tempel'); card?.click(); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
