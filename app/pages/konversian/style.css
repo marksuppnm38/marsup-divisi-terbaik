@@ -4460,3 +4460,15 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root #panel-body-sesi .sb-grid{grid-template-columns:minmax(0,1fr)}
   #app-root #panel-body-sesi .sb-nilai{text-align:left}
 }
+
+/* Daftar sesi tidak patah di layar sempit (batas lebar clipboard: clipSearchMin di index.js) */
+#app-root #panel-body-sesi .pane-scroll>*{min-width:0}
+#app-root #panel-body-sesi .sesi-toolbar,
+#app-root .todo-head{flex-wrap:wrap}
+#app-root[data-subtab="sesi"] .subtab-row{flex-wrap:wrap}
+/* Workspace < 680px: clipboard jadi panel di atas daftar; tutup lewat tombol X atau Alt+Shift+K. */
+@media (min-width:641px){
+  #app-root[data-clip-overlay] .workspace{position:relative}
+  #app-root[data-clip-overlay] .panel-search:not(.collapsed) ~ .panel-clip{position:absolute;top:0;right:0;bottom:0;z-index:40;max-width:calc(100% - 48px);background:var(--surface);border-left:1px solid var(--border-strong);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+  #app-root[data-clip-overlay] .panel-search:not(.collapsed) ~ .clip-resize-handle{display:none !important}
+}

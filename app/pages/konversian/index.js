@@ -3025,6 +3025,8 @@ const CLIP_WIDTH_MIN = 320;
 const CLIP_WIDTH_HARD_MAX = 720;
 const CLIP_SEARCH_MIN = 520;
 const CLIP_KEY_STEP = 16;
+const CLIP_LIST_MIN = 360;    // lebar minimum daftar sesi (tab Konversi Berjalan)
+const CLIP_OVERLAY_BELOW = 680; // workspace lebih sempit: clipboard menimpa daftar, bukan berdampingan
 const clipResizeHandle = document.getElementById('clip-resize-handle');
 const clipWorkspaceEl = document.getElementById('workspace');
 const clipRootEl = document.getElementById('app-root');
@@ -3043,7 +3045,9 @@ function clipDefaultWidth() {
 // Ruang minimum panel cari: 520px di layar lega, tapi maksimal separuh workspace di layar sempit
 // (kalau tidak, di split-screen batas ini lebih besar dari ruang yang ada).
 function clipSearchMin() {
-  return Math.min(CLIP_SEARCH_MIN, Math.round(clipWorkspaceWidth() * 0.5));
+  const min = Math.min(CLIP_SEARCH_MIN, Math.round(clipWorkspaceWidth() * 0.5));
+  if (clipRootEl?.dataset.subtab !== 'sesi') return min;
+  return Math.max(min, CLIP_LIST_MIN + (clipResizeHandle?.offsetWidth || 0));
 }
 function clipWorkspaceWidth() {
   const w = clipWorkspaceEl ? clipWorkspaceEl.getBoundingClientRect().width : 0;
@@ -3061,7 +3065,10 @@ function clipSizeBucket(w) { return w < 380 ? 'sm' : w < 480 ? 'md' : 'lg'; }
 function paintClipWidth(px) {
   const w = clampClipWidth(px);
   document.documentElement.style.setProperty('--clip-width', w + 'px');
-  if (clipRootEl) clipRootEl.dataset.clipSize = clipSizeBucket(w);
+  if (clipRootEl) {
+    clipRootEl.dataset.clipSize = clipSizeBucket(w);
+    clipRootEl.toggleAttribute('data-clip-overlay', clipRootEl.dataset.subtab === 'sesi' && clipWorkspaceWidth() < CLIP_OVERLAY_BELOW);
+  }
   if (clipResizeHandle) {
     clipResizeHandle.setAttribute('aria-valuenow', String(w));
     clipResizeHandle.setAttribute('aria-valuemin', String(CLIP_WIDTH_MIN));
@@ -3116,9 +3123,11 @@ if (clipWorkspaceEl && typeof ResizeObserver === 'function') {
 // (bukan window.innerWidth, supaya akurat walau ada scrollbar/sidebar).
 let clipDragRaf = 0;
 let clipDragX = 0;
+let clipDragMoved = false; // klik tanpa geser tidak boleh menyimpan lebar hasil clamp
 function onClipResizeMove(e) {
   if (clipDragPointerId === null || e.pointerId !== clipDragPointerId) return;
   clipDragX = e.clientX;
+  clipDragMoved = true;
   if (clipDragRaf) return;
   clipDragRaf = requestAnimationFrame(() => {
     clipDragRaf = 0;
@@ -3142,7 +3151,7 @@ function endClipResize(e) {
   // persist SEKALI di akhir gesture (bukan tiap pixel). Kalau gesture dibatalin
   // (pointercancel), tetap simpan lebar terakhir yang kelihatan — bukan lompat balik.
   const current = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--clip-width'), 10);
-  setClipWidth(Number.isFinite(current) ? current : clipDefaultWidth(), true);
+  if (clipDragMoved) setClipWidth(Number.isFinite(current) ? current : clipDefaultWidth(), true);
 }
 // Dipanggil suspend(): gesture drag yang masih berjalan dihentikan (lebar terakhir tetap disimpan), supaya
 // listener pointermove/up di document tidak tinggal hidup di modul lain.
@@ -3156,6 +3165,7 @@ if (clipResizeHandle) {
     if (e.button !== undefined && e.button !== 0) return; // klik kanan/tengah bukan resize
     e.preventDefault();
     clipDragPointerId = e.pointerId;
+    clipDragMoved = false;
     clipResizeHandle.classList.add('dragging');
     clipRootEl?.classList.add('clip-resizing');
     document.body.style.userSelect = 'none';
@@ -3570,6 +3580,7 @@ function switchSubTab(tab) {
   activeSubTab = tab;
   const rootEl = document.getElementById('app-root');
   if (rootEl) rootEl.dataset.subtab = tab; // dipakai CSS: "Mulai sesi baru" cuma tampil di Cari Produk
+  applyClipLayout(); // batas lebar clipboard beda di tab Konversi Berjalan
   // Project = tab baca/analisis kayak Riwayat -> clipboard ikut ditutup otomatis.
   if (tab === 'riwayat' || tab === 'project') {
     if (rootEl && !rootEl.classList.contains('clip-closed')) setClipClosed(true, true);
