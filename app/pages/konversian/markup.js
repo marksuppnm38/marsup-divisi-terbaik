@@ -733,26 +733,22 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
 
     <div class="clip-footer">
       <div class="clip-budget" id="clip-budget"></div>
+      <!-- ZONA C — OUTPUT BAR. Total di baris sendiri, lalu Hitung nego + mode harga, lalu langkah kerja
+           Export → Drive → Record (tombol solid mengikuti langkah, diatur CSS). ID tombol TETAP SAMA. -->
+      <div class="clip-summary">
+        <span><span id="clip-total">0</span> produk</span>
+        <span id="clip-total-harga"></span>
+      </div>
       <div class="clip-nego-row">
         <button type="button" class="clip-nego-btn" id="btn-hitung-nego" disabled title="Tambahkan produk ke Clipboard dulu"><i class="ti ti-percentage" aria-hidden="true"></i> Hitung nego</button>
-      </div>
-      <!-- ZONA C — OUTPUT BAR. Baris 1: total + hapus semua + mode harga output (dulu baris sendiri di atas
-           panel). Baris 2: Export → Drive (stepper tetap, hint cuma muncul kalau udah selesai) + Record Konversi
-           (aksi utama). Footer cuma berisi aksi OUTPUT; Keluar dari Sesi & Selesaikan Sesi ada berdampingan di strip header.
-           Semua ID tombol TETAP SAMA — logic JS gak disentuh. -->
-      <div class="clip-utility-row">
-        <div class="clip-summary">
-          <span>Total: <span id="clip-total">0</span> produk dipilih</span>
-          <span id="clip-total-harga"></span>
+        <div class="clip-output-mode-row" id="clip-output-mode-row" title="Nentuin harga & kolom link e-Katalog yang dipakai di Clipboard, Record, Export Excel, dan SPH">
+          <span class="clip-output-mode-label">Harga</span>
+          <div class="clip-output-mode-toggle">
+            <span class="com-slider" aria-hidden="true"></span>
+            <button type="button" class="com-btn active" id="com-ekat" data-mode="ekat">e-Katalog</button>
+            <button type="button" class="com-btn" id="com-swasta" data-mode="swasta">Swasta</button>
+          </div>
         </div>
-    <div class="clip-output-mode-row" id="clip-output-mode-row" title="Nentuin harga & kolom link e-Katalog yang dipakai di Clipboard, Record, Export Excel, dan SPH">
-      <span class="clip-output-mode-label"><i class="ti ti-receipt"></i> Mode harga output:</span>
-      <div class="clip-output-mode-toggle">
-        <span class="com-slider" aria-hidden="true"></span>
-        <button type="button" class="com-btn active" id="com-ekat" data-mode="ekat">e-Katalog</button>
-        <button type="button" class="com-btn" id="com-swasta" data-mode="swasta">Swasta</button>
-      </div>
-    </div>
       </div>
 
       <div class="clip-foot-actions">
