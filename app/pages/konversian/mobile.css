@@ -104,6 +104,10 @@
   /* Bar aksi: polos di dalam .kd-panel (tanpa kaca, bayangan, atau radius sendiri) */
   .kd-bar { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 6px 4px 18px; }
   .kd-bar[hidden] { display: none; }
+  .kd-info > .kd-main { white-space: normal; overflow: visible; line-height: 1.25; overflow-wrap: anywhere; } /* ringkasan boleh dua baris */
+  .kd-bar[data-bar="kb"] { padding-left: 14px; }
+  .kd-bar[data-bar="kb"] .kd-info > .kd-main { font-size: 13px; }
+  .kd-bar[data-bar="kb"] > .kd-btn { padding: 0 10px; }
   .kd-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .kd-main { font-size: 18px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .kd-sub { font-size: 12px; color: var(--text-secondary); }
@@ -369,7 +373,9 @@
   #app-root #panel-body-sesi .sb-titik { width: 44px; height: 44px; }
   #app-root #panel-body-sesi .sb-menu .rc-act { min-height: 44px; }
   #app-root #panel-body-sesi .sb-menu { scroll-margin-bottom: 150px; }
-  #app-root #sesi-list { padding-bottom: 88px; } /* baris terakhir bisa digulir ke atas tombol + */
+  #app-root #sesi-list { padding-bottom: var(--dock-space); }
+  #app-root .teks-desktop { display: none; }
+  #app-root .teks-hp { display: inline; } /* baris terakhir bisa digulir ke atas tombol + */
 
   /* ══ Converter: Cek hasil ══ */
   #app-root .conv-hint { font-size: 13px; color: var(--text-secondary); }
