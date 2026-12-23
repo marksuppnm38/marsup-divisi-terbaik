@@ -534,13 +534,13 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
          dikerjakan dapat tinggi penuh, bukan diciutkan ke sebagian kecil layar. -->
     <div class="clip-tab-row" id="clip-tab-row">
       <button class="clip-tab-btn" id="clip-tab-btn-kb" type="button" data-tab="kb" title="Kebutuhan RS">
-        <i class="ti ti-clipboard-text"></i> <span class="clip-tab-label">Kebutuhan RS</span> <span class="clip-tab-badge" id="clip-tab-badge-kb" style="display:none">0</span>
+        <i class="ti ti-clipboard-text"></i> <span class="clip-tab-label">Kebutuhan<span class="clip-tab-extra"> RS</span></span> <span class="clip-tab-badge" id="clip-tab-badge-kb" style="display:none">0</span>
       </button>
       <button class="clip-tab-btn active" id="clip-tab-btn-list" type="button" data-tab="list" title="Clipboard">
         <i class="ti ti-clipboard"></i> <span class="clip-tab-label">Clipboard</span> <span class="clip-tab-badge" id="clip-tab-badge-list" style="display:none">0</span>
       </button>
       <button class="clip-tab-btn" id="clip-tab-btn-sph" type="button" data-tab="sph" title="Buat SPH">
-        <i class="ti ti-file-text"></i> <span class="clip-tab-label">Buat SPH</span>
+        <i class="ti ti-file-text"></i> <span class="clip-tab-label"><span class="clip-tab-extra">Buat </span>SPH</span>
       </button>
     </div>
     <!-- Label tahap: satu baris kecil yang bilang "lagi di tahap apa" — diisi

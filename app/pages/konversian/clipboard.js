@@ -1801,12 +1801,13 @@ function renderClipItemHtml(item) {
   }
   return `<div class="clip-item" data-kode="${kodeEsc}" data-stok="${stokKelas(item)}">
       <div class="clip-item-info">
-        <div class="clip-item-name"><span class="clip-item-name-t">${S.escapeHtmlAttr(item.nama_produk)}</span>${S.isVerified(item) ? '<i class="ti ti-rosette-discount-check-filled clip-verified-ic" title="Verified Product — tayang di INAPROC" role="img" aria-label="Verified Product"></i>' : ''}${stokIkonHtml(item)}</div>
+        <div class="clip-item-name"><span class="clip-item-name-t">${S.escapeHtmlAttr(item.nama_produk)}</span>${S.isVerified(item) ? '<i class="ti ti-rosette-discount-check-filled clip-verified-ic" title="Verified Product — tayang di INAPROC" role="img" aria-label="Verified Product"></i>' : ''}</div>
         <div class="clip-item-meta">
           <span class="clip-item-code">${kodeEsc}</span>
           ${rsBadge}
           <span class="clip-item-tipe" style="${tipeColor}">${tipeEsc}</span>
           ${itemPunyaGrubSet(item) ? grubSetChipHtml(item.grub_set, S.escapeHtmlAttr) : ''}
+          ${stokIkonHtml(item)}
         </div>
       </div>
       <div class="clip-item-right">
@@ -1862,6 +1863,7 @@ function bindClipItemEvents(scopeEl) {
   scopeEl.querySelectorAll('.qty-input').forEach(input => {
     // update saat user selesai ngetik (blur) atau tekan Enter
     const commit = () => {
+      if (input.dataset.gambarUlang) return; // blur karena node diganti, bukan selesai mengetik
       const item = S.clipboard.find(c => c.kode_produk === input.dataset.kode);
       if (!item) return;
       let val = parseInt(input.value, 10);
@@ -1885,10 +1887,26 @@ function bindClipItemEvents(scopeEl) {
 function clipUrut() { return urutkanClipboard(S.clipboard, S.checklistItems, S.checklistSections); }
 S.clipUrut = clipUrut;
 
+// Gambar ulang mengganti node: fokus (dan angka yang belum di-commit) di kolom qty dipindah ke node baru.
+function jagaFokusQty(gambar) {
+  const lama = document.activeElement;
+  if (!lama || !lama.classList.contains('qty-input') || !S.clipList.contains(lama)) return gambar();
+  const { value, defaultValue, dataset: { kode } } = lama;
+  lama.dataset.gambarUlang = '1';
+  gambar();
+  if (lama.isConnected) { delete lama.dataset.gambarUlang; return; }
+  const baru = S.clipList.querySelector(`.qty-input[data-kode="${CSS.escape(kode)}"]`);
+  if (!baru) return;
+  if (value !== defaultValue) baru.value = value;
+  baru.focus({ preventScroll: true });
+}
+
 function updateClipboard() {
   updateClipAggregates();
-  S.clipList.innerHTML = clipUrut().map(renderClipItemHtml).join('');
-  bindClipItemEvents(S.clipList);
+  jagaFokusQty(() => {
+    S.clipList.innerHTML = clipUrut().map(renderClipItemHtml).join('');
+    bindClipItemEvents(S.clipList);
+  });
 }
 S.updateClipboard = updateClipboard;
 
@@ -1906,8 +1924,7 @@ function patchClipItem(kode, changes) {
     temp.innerHTML = renderClipItemHtml(item);
     const newNode = temp.firstElementChild;
     newNode.classList.add('rt-pulse');
-    node.replaceWith(newNode);
-    bindClipItemEvents(newNode);
+    jagaFokusQty(() => { bindClipItemEvents(newNode); node.replaceWith(newNode); });
   }
   updateClipAggregates();
 }
