@@ -3836,8 +3836,9 @@ function renderSesiCard(s) {
   </div>`;
 }
 
-function tutupMenuSesi(kembalikanFokus) {
-  S.sesiList.querySelectorAll('.sesi-card.sb-buka-menu').forEach((card) => {
+// Menu ⋯ dipakai daftar sesi dan kotak "Perlu tindakan" (.todo-row).
+function tutupMenuSesi(list, kembalikanFokus) {
+  list.querySelectorAll('.sb-buka-menu').forEach((card) => {
     const titik = card.querySelector('.sb-titik');
     const diDalam = card.querySelector('.sb-menu').contains(document.activeElement);
     card.classList.remove('sb-buka-menu', 'sb-naik');
@@ -3860,39 +3861,38 @@ function bukaMenuSesi(card, lewatKeyboard) {
 }
 
 // Dipasang sekali per daftar. Capture di document: jalan sebelum listener gabung-pilih (yang stopPropagation).
-function pasangMenuSesi() {
-  const list = S.sesiList;
+function pasangMenuSesi(list = S.sesiList) {
   if (list.dataset.menuSiap) return;
   list.dataset.menuSiap = '1';
   const klik = (ev) => {
     if (!list.isConnected) return document.removeEventListener('click', klik, true);
     const wrap = ev.target.closest('.sb-menu-wrap');
-    if (!wrap || !list.contains(wrap)) return tutupMenuSesi();
+    if (!wrap || !list.contains(wrap)) return tutupMenuSesi(list);
     const titik = ev.target.closest('.sb-titik');
     if (titik) {
-      const card = titik.closest('.sesi-card'), buka = !card.classList.contains('sb-buka-menu');
-      tutupMenuSesi();
+      const card = titik.closest('.sesi-card, .todo-row'), buka = !card.classList.contains('sb-buka-menu');
+      tutupMenuSesi(list);
       if (buka) bukaMenuSesi(card, ev.detail === 0);
     } else {
       const it = ev.target.closest('.rc-act');
-      if (it && !it.matches('.sesi-copy-btn')) tutupMenuSesi(); // Copy: menu tetap terbuka buat status "tersalin"
+      if (it && !it.matches('.sesi-copy-btn')) tutupMenuSesi(list); // Copy: menu tetap terbuka buat status "tersalin"
     }
   };
   document.addEventListener('click', klik, true);
   const tombol = (ev) => {
     if (!list.isConnected) return document.removeEventListener('keydown', tombol, true);
-    const card = list.querySelector('.sesi-card.sb-buka-menu');
+    const card = list.querySelector('.sb-buka-menu');
     if (!card || !['Escape', 'ArrowDown', 'ArrowUp'].includes(ev.key)) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (ev.key === 'Escape') return tutupMenuSesi(true);
+    if (ev.key === 'Escape') return tutupMenuSesi(list, true);
     const its = [...card.querySelectorAll('.sb-menu .rc-act')], i = its.indexOf(document.activeElement);
     its[i < 0 ? 0 : Math.min(Math.max(i + (ev.key === 'ArrowDown' ? 1 : -1), 0), its.length - 1)].focus();
   };
   document.addEventListener('keydown', tombol, true);
   list.addEventListener('focusout', (ev) => {
     const wrap = ev.target.closest('.sb-menu-wrap');
-    if (wrap && ev.relatedTarget && !wrap.contains(ev.relatedTarget)) tutupMenuSesi();
+    if (wrap && ev.relatedTarget && !wrap.contains(ev.relatedTarget)) tutupMenuSesi(list);
   });
 }
 
@@ -5670,6 +5670,7 @@ S.loadSesiList = loadSesiList;
 // Dipakai auto-record.js (kotak "Perlu tindakan" + Record cepat) — 2026-10-13.
 S.openSesi = openSesi;
 S.deleteSesi = deleteSesi;
+S.pasangMenuBaris = pasangMenuSesi;
 S.loadRiwayatList = loadRiwayatList;
 
 // Hapus sesi konversi secara permanen.

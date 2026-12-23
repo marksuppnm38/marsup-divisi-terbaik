@@ -363,6 +363,8 @@
   /* ══ Berjalan ══ */
   #app-root #panel-body-sesi .sesi-toolbar, #app-root .sesi-new-pill:not(.kd-host > *) { display: none; }
   #app-root .sesi-card { border-radius: var(--r-card); }
+  #app-root .todo-bar { height: 48px; }
+  #app-root #todo-inbox .rc-act { min-height: 44px; }
   #app-root #panel-body-sesi .sb-row { padding: 5px 4px 5px 12px; }
   #app-root #panel-body-sesi .sb-titik { width: 44px; height: 44px; }
   #app-root #panel-body-sesi .sb-menu .rc-act { min-height: 44px; }

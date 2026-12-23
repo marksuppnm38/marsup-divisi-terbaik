@@ -325,7 +325,7 @@ export function installAutoRecord(S) {
   S.quickRecord = quickRecord;
 
   // ── Kotak "Perlu tindakan" ────────────────────────────────────────────
-  const st = { last: 0, view: null, data: null, open: {}, warn: [] };
+  const st = { last: 0, view: null, data: null, open: {}, warn: [], expanded: false };
   const MANDEK_MIN = 2, MANDEK_MAX = 7; // >= 7 hari ditutup sweep, jadi bukan "perlu tindakan" lagi
   // Punyaku = PIC dari akun login + nama lama yang dulu diketik manual (localStorage), supaya record lama tidak hilang dari filter.
   const myNames = () => { let lama = ''; try { lama = localStorage.getItem('pic_marsup_name') || ''; } catch { /* abaikan */ } return namaPicSaya(S.currentUser && S.currentUser.email, lama); };
@@ -415,8 +415,10 @@ export function installAutoRecord(S) {
     if (!allTotal && !warnHtml) { el.innerHTML = ''; el.style.display = 'none'; return; }
     el.style.display = 'block';
     const meta = (x) => [x.sales, x.pic ? 'PIC ' + x.pic : '', x.days != null ? x.days + ' hari lalu' : ''].filter(Boolean).map(esc).join(' · ');
-    const row = (x, actions, extra) => `<div class="todo-row"><div class="todo-main"><div class="todo-name">${esc(x.nama || '(Nama RS belum diisi)')}${extra || ''}</div><div class="todo-sub">${meta(x)}</div></div><div class="todo-acts">${actions}</div></div>`;
     const btn = (act, id, label, icon, extra) => `<button type="button" class="rc-act" data-todo="${act}" data-id="${esc(id)}" ${extra || ''}><i class="ti ${icon}"></i><span>${label}</span></button>`;
+    // Satu aksi terlihat per baris; sisanya di menu ⋯ (pola menu baris sesi, dipasang lewat S.pasangMenuBaris).
+    const item = (list) => list.map((h) => h.replace('<button ', '<button role="menuitem" ')).join('');
+    const row = (x, [utama, ...lain], extra) => `<div class="todo-row"><div class="todo-main"><div class="todo-name">${esc(x.nama || '(Nama RS belum diisi)')}${extra || ''}</div><div class="todo-sub">${meta(x)}</div></div><div class="todo-acts">${utama.replace('class="rc-act"', 'class="rc-act todo-utama"')}${lain.length ? `<div class="sb-menu-wrap"><button type="button" class="sb-titik" aria-haspopup="menu" aria-expanded="false" aria-label="Aksi lain" title="Aksi lain"><i class="ti ti-dots"></i></button><div class="sb-menu" role="menu">${item(lain)}</div></div>` : ''}</div></div>`;
     const group = (key, title, hint, list, mk) => {
       if (!list.length) return '';
       const shown = st.open[key] ? list : list.slice(0, 5);
@@ -424,18 +426,24 @@ export function installAutoRecord(S) {
         ${shown.map(mk).join('')}
         ${list.length > 5 ? `<button type="button" class="toggle-btn" data-todo="more" data-key="${key}">${st.open[key] ? 'Sembunyikan' : `Lihat ${list.length - 5} lagi`}</button>` : ''}</div>`;
     };
-    el.innerHTML = `<div class="todo-box">
-      <div class="todo-head"><b><i class="ti ti-bell-ringing"></i> Perlu tindakan</b>
-        <span style="flex:1"></span>
-        ${mine ? `<button type="button" class="toggle-btn ${v === 'mine' ? 'on' : ''}" data-todo="view" data-v="mine">Punyaku</button><button type="button" class="toggle-btn ${v === 'all' ? 'on' : ''}" data-todo="view" data-v="all">Semua</button>` : ''}
+    const rincian = [
+      [G.klik, 'klik belum di-Record'], [G.sheet, 'belum ke Sheet'], [G.mandek, 'mandek'], [G.kosong, 'kosong']
+    ].filter(([l]) => l.length).map(([l, t]) => `${l.length} ${t}`).join(' · ') || `${allTotal} milik orang lain`;
+    // Peringatan gagal muat di luar bagian yang dilipat: harus selalu terlihat.
+    el.innerHTML = warnHtml + (!allTotal ? '' : `<div class="todo-box">
+      <button type="button" class="todo-bar" data-todo="toggle" aria-expanded="${st.expanded}" aria-controls="todo-isi">
+        <span class="todo-dot${total ? '' : ' nol'}"></span><b>${total} perlu tindakan</b><span class="todo-rincian" title="${rincian}">${rincian}</span><i class="ti ti-chevron-down"></i>
+      </button>
+      <div class="todo-isi" id="todo-isi"${st.expanded ? '' : ' hidden'}>
+        ${mine ? `<div class="todo-head"><button type="button" class="toggle-btn ${v === 'mine' ? 'on' : ''}" data-todo="view" data-v="mine">Punyaku</button><button type="button" class="toggle-btn ${v === 'all' ? 'on' : ''}" data-todo="view" data-v="all">Semua</button></div>` : ''}
+        ${total ? '' : `<div class="prj-hint todo-kosong">Tidak ada yang perlu kamu tindak lanjuti. ${allTotal} item milik orang lain — pilih "Semua" untuk melihat.</div>`}
+        ${group('klik', 'Klik e-Kat tapi belum di-Record', 'konversi ini sudah terbukti jadi — prioritas', G.klik, x => row(x, [btn('qrec', x.id, 'Record cepat', 'ti-file-check'), btn('qrec-sheet', x.id, '+ Sheet', 'ti-cloud-upload'), btn('open', x.id, 'Buka', 'ti-external-link')]))}
+        ${group('sheet', 'Record belum dikirim ke Sheet', '', G.sheet, x => row(x, [btn('sheet', x.id, 'Kirim ke Sheet', 'ti-cloud-upload'), ...(x.auto ? [btn('discard', x.id, 'Bukan transaksi', 'ti-trash', 'title="Hapus Record otomatis ini; sesinya tetap ada"')] : []), ...(x.sesiId ? [btn('open', x.sesiId, 'Buka', 'ti-external-link')] : [])], (x.auto ? ' <span class="prj-st prj-st-amb">otomatis</span>' : '') + (x.rev ? ' <span class="prj-hint">REV' + esc(x.rev) + '</span>' : '')))}
+        ${group('mandek', `Mandek ${MANDEK_MIN}+ hari`, `ditutup otomatis di hari ke-${MANDEK_MAX}`, G.mandek, x => row(x, [btn('open', x.id, 'Buka', 'ti-external-link')]))}
+        ${group('kosong', `Sesi kosong ${MANDEK_MAX}+ hari`, 'tidak ada produk', G.kosong, x => row(x, [btn('delete', x.id, 'Hapus', 'ti-trash', `data-nama="${esc(x.nama || '')}"`)]))}
       </div>
-      ${warnHtml}
-      ${(total || !allTotal) ? '' : `<div class="prj-hint" style="padding:6px 2px">Tidak ada yang perlu kamu tindak lanjuti. ${allTotal} item milik orang lain — pilih "Semua" untuk melihat.</div>`}
-      ${group('klik', 'Klik e-Kat tapi belum di-Record', 'konversi ini sudah terbukti jadi — prioritas', G.klik, x => row(x, btn('qrec', x.id, 'Record cepat', 'ti-file-check') + btn('qrec-sheet', x.id, '+ Sheet', 'ti-cloud-upload') + btn('open', x.id, 'Buka', 'ti-external-link')))}
-      ${group('sheet', 'Record belum dikirim ke Sheet', '', G.sheet, x => row(x, btn('sheet', x.id, 'Kirim ke Sheet', 'ti-cloud-upload') + (x.auto ? btn('discard', x.id, 'Bukan transaksi', 'ti-trash', 'title="Hapus Record otomatis ini; sesinya tetap ada"') : '') + (x.sesiId ? btn('open', x.sesiId, 'Buka', 'ti-external-link') : ''), (x.auto ? ' <span class="prj-st prj-st-amb">otomatis</span>' : '') + (x.rev ? ' <span class="prj-hint">REV' + esc(x.rev) + '</span>' : '')))}
-      ${group('mandek', `Mandek ${MANDEK_MIN}+ hari`, `ditutup otomatis di hari ke-${MANDEK_MAX}`, G.mandek, x => row(x, btn('open', x.id, 'Buka', 'ti-external-link')))}
-      ${group('kosong', `Sesi kosong ${MANDEK_MAX}+ hari`, 'tidak ada produk', G.kosong, x => row(x, btn('delete', x.id, 'Hapus', 'ti-trash', `data-nama="${esc(x.nama || '')}"`)))}
-    </div>`;
+    </div>`);
+    if (S.pasangMenuBaris) S.pasangMenuBaris(el);
   }
 
   const todoBox = document.getElementById('todo-inbox');
@@ -443,12 +451,24 @@ export function installAutoRecord(S) {
     const b = ev.target.closest('[data-todo]'); if (!b) return;
     const act = b.dataset.todo, id = b.dataset.id;
     try {
+      if (act === 'toggle') { // tanpa gambar ulang: tombol yang lagi sibuk tetap utuh
+        st.expanded = !st.expanded;
+        b.setAttribute('aria-expanded', String(st.expanded));
+        document.getElementById('todo-isi').hidden = !st.expanded;
+        return;
+      }
       if (act === 'view') { st.view = b.dataset.v; return renderTodo(); }
       if (act === 'more') { st.open[b.dataset.key] = !st.open[b.dataset.key]; return renderTodo(); }
       if (act === 'open') return S.openSesi(id);
       if (act === 'delete') return S.deleteSesi(id, b.dataset.nama || '', b);
       const withSheet = act === 'qrec-sheet' || act === 'sheet';
-      const restore = btnBusy(b, withSheet ? 'Mengirim ke Sheet…' : 'Menyimpan…');
+      if (act === 'discard' && !(await S.showConfirmModal({ title: 'Bukan transaksi', text: 'Hapus Record otomatis ini? Sesinya tetap ada, hanya Record-nya yang dibuang.', okText: 'Ya, hapus Record' }))) return;
+      // Aksi dari menu ⋯: status sibuk ditaruh di tombol baris yang terlihat, dan seluruh baris dikunci.
+      const baris = b.closest('.todo-row');
+      const busy = btnBusy(baris.querySelector('.todo-utama'), withSheet ? 'Mengirim ke Sheet…' : act === 'discard' ? 'Menghapus…' : 'Menyimpan…');
+      const kunci = baris.querySelectorAll('button:not(.todo-utama)');
+      kunci.forEach((k) => { k.disabled = true; });
+      const restore = () => { busy(); kunci.forEach((k) => { k.disabled = false; }); };
       if (withSheet) S.showToast('Mengirim ke Sheet… (bisa beberapa detik)');
       b._restore = restore;
       if (act === 'qrec' || act === 'qrec-sheet') {
@@ -459,7 +479,6 @@ export function installAutoRecord(S) {
         await sendRecordToSheetById(id);
         S.showToast('Terkirim ke Sheet ✓');
       } else if (act === 'discard') {
-        if (!(await S.showConfirmModal({ title: 'Bukan transaksi', text: 'Hapus Record otomatis ini? Sesinya tetap ada, hanya Record-nya yang dibuang.', okText: 'Ya, hapus Record' }))) { restore(); return; }
         await discardAutoRecord(id);
         S.showToast('Record otomatis dihapus.');
       }
