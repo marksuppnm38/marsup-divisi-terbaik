@@ -105,10 +105,8 @@ html[data-theme="dark"] #pw-gate{--g-panel:#101112;--g-tray:#17191b;--g-steel:#6
 #pw-gate .pwg-tray{height:min(88vh,760px);aspect-ratio:3/4;max-width:100%;display:block}
 #pw-gate .pwg-main{display:flex;align-items:center;justify-content:center;padding:32px 24px;min-width:0}
 #pw-gate .pwg-card{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:stretch;text-align:left}
-#pw-gate .pwg-logo{height:30px;width:auto;align-self:flex-start;margin:0 0 44px;object-fit:contain}
-#pw-gate .pwg-logo-dark{display:none}
-html[data-theme="dark"] #pw-gate .pwg-logo-light{display:none}
-html[data-theme="dark"] #pw-gate .pwg-logo-dark{display:block}
+#pw-gate .pwg-logo{box-sizing:border-box;width:240px;height:auto;align-self:flex-start;margin:0 0 32px}
+html[data-theme="dark"] #pw-gate .pwg-logo{background:#fff;padding:12px;border-radius:8px}
 #pw-gate .pwg-title{margin:0;font-family:'Bricolage Grotesque','Inter',system-ui,sans-serif;font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.025em;text-align:left}
 #pw-gate .pwg-sub{margin:12px 0 28px;font-size:14px;line-height:1.5;color:var(--text-muted);text-align:left}
 #pw-gate .pwg-field{margin:0 0 16px}
@@ -140,7 +138,6 @@ html[data-theme="dark"] #pw-gate .pwg-logo-dark{display:block}
 @media (max-width:860px){
   #pw-gate .pwg-shell{grid-template-columns:minmax(0,1fr)}
   #pw-gate .pwg-panel{display:none}
-  #pw-gate .pwg-logo{margin-bottom:32px}
   #pw-gate .pwg-main{padding:24px 20px}
   #pw-gate .pwg-field input{font-size:16px}  /* cegah auto-zoom Brave/Chrome Android saat fokus */
   #pw-gate .pwg-title{font-size:30px}
@@ -204,8 +201,7 @@ const GATE_MARKUP = `
     </aside>
     <main class="pwg-main">
       <div class="pwg-card">
-        <img src="/assets/logo-mark-pnm-sidebar.png" alt="PNM" class="pwg-logo pwg-logo-light"/>
-        <img src="/assets/logo-mark-pnm-sidebar-dark.png" alt="PNM" class="pwg-logo pwg-logo-dark"/>
+        <img src="/assets/logo-pnm-full.png" alt="PT. Pionir Nusantara Manufacturing" class="pwg-logo"/>
         <h1 class="pwg-title">Pionir Workspaces</h1>
         <p class="pwg-sub">Masuk dengan email tim yang sudah terdaftar.</p>
         <div class="pwg-field">

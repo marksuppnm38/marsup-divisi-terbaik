@@ -41,25 +41,24 @@ export const KONVERSIAN_MARKUP = `
      string, same pattern CRUD Produk's crumb uses. -->
   <div class="pw-topbar-crumb">Conversion Workspace <span class="pw-topbar-crumb-sep">/</span> <strong id="pw-topbar-crumb-text">Cari Produk</strong></div>
   <div class="pw-topbar-actions">
+    <button class="session-indicator empty" id="session-indicator" type="button" title="Mulai sesi konversi baru">
+      <span class="session-indicator-dot" id="session-indicator-dot"></span>
+      <i class="ti ti-plus"></i>
+      <span id="session-indicator-text">Mulai sesi baru</span>
+    </button>
+    <!-- Gabungan status koneksi + siapa aja yang online, satu badge aja (dulu 2
+         terpisah, kerasa penuh) — dot warna = status koneksi, avatar = presence.
+         Detail (nama, status online/away, teks koneksi) muncul di tooltip. -->
+    <div class="rt-live" id="rt-live" style="display:none" title="">
+      <span class="rt-status-dot" id="rt-status-dot"></span>
+      <div class="rt-avatar-cluster" id="rt-avatar-cluster"></div>
+    </div>
+    <div class="header-right">
+      <span class="clip-count" id="hdr-clip-count-wrap" role="button" tabindex="0" title="Tutup clipboard" aria-label="Buka/tutup clipboard"><span class="hdr-clip-label">Clipboard: <span id="hdr-count">0</span> item</span><i class="ti ti-layout-sidebar-right-collapse" id="hdr-clip-toggle-ic"></i></span>
+      <button class="toggle-btn" id="btn-permintaan" type="button" title="Catat Permintaan RS untuk sesi ini"><i class="ti ti-clipboard-text"></i> <span class="toggle-btn-label">Permintaan RS</span><span class="toggle-btn-count" id="btn-permintaan-count" hidden></span></button>
+    </div>
+    <button class="panel-collapse-btn" id="panel-search-collapse-btn" type="button" title="Ciutkan panel pencarian"><i class="ti ti-chevron-left"></i></button>
     <button class="toggle-btn" id="settings-toggle" title="Preferensi" aria-label="Preferensi"><i class="ti ti-settings"></i></button>
-  </div>
-</div>
-<div class="konv-toolbar" id="konv-toolbar">
-  <button class="session-indicator empty" id="session-indicator" type="button" title="Mulai sesi konversi baru">
-    <span class="session-indicator-dot" id="session-indicator-dot"></span>
-    <i class="ti ti-plus"></i>
-    <span id="session-indicator-text">Mulai sesi baru</span>
-  </button>
-  <!-- Gabungan status koneksi + siapa aja yang online, satu badge aja (dulu 2
-       terpisah, kerasa penuh) — dot warna = status koneksi, avatar = presence.
-       Detail (nama, status online/away, teks koneksi) muncul di tooltip. -->
-  <div class="rt-live" id="rt-live" style="display:none" title="">
-    <span class="rt-status-dot" id="rt-status-dot"></span>
-    <div class="rt-avatar-cluster" id="rt-avatar-cluster"></div>
-  </div>
-  <div class="header-right">
-    <span class="clip-count" id="hdr-clip-count-wrap" role="button" tabindex="0" title="Tutup clipboard" aria-label="Buka/tutup clipboard"><span class="hdr-clip-label">Clipboard: <span id="hdr-count">0</span> item</span><i class="ti ti-layout-sidebar-right-collapse" id="hdr-clip-toggle-ic"></i></span>
-    <button class="toggle-btn" id="btn-permintaan" type="button" title="Catat Permintaan RS untuk sesi ini"><i class="ti ti-clipboard-text"></i> <span class="toggle-btn-label">Permintaan RS</span><span class="toggle-btn-count" id="btn-permintaan-count" hidden></span></button>
   </div>
 </div>
 <!-- The Cari Cepat / Konversi door-switch pills that used to live here are
@@ -114,7 +113,6 @@ export const KONVERSIAN_MARKUP = `
         <button class="subtab-btn" id="subtab-converter" type="button"><i class="ti ti-clipboard-copy"></i> Converter</button>
         <button class="subtab-btn" id="subtab-setcari" type="button"><i class="ti ti-box-multiple"></i> Cari SET <span class="subtab-badge" id="setcari-badge" style="display:none">0</span></button>
         <button class="subtab-btn" id="subtab-dictionary" type="button"><i class="ti ti-book-2"></i> Dictionary</button>
-        <button class="panel-collapse-btn" id="panel-search-collapse-btn" type="button" title="Ciutkan panel pencarian"><i class="ti ti-chevron-left"></i></button>
       </div>
       <div id="cari-controls">
         <div class="search-wrap">

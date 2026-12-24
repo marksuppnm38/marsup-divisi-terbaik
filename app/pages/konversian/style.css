@@ -36,16 +36,6 @@
    dengan garis bawah brand sidebar, jadi keduanya menyambung lurus di seam sidebar|konten,
    seperti di modul lain. Toolbar di bawahnya tidak punya garis sendiri: dulu garisnya jatuh di
    y=104px, tidak sejajar dengan garis logo PNM (y=52px), dan menempel tepat di atas searchbar. */
-#app-root .konv-toolbar{
-  background:var(--surface);
-  border-bottom:none;
-  padding:10px 24px;
-  display:flex;
-  align-items:center;
-  gap:16px;
-  flex-shrink:0;
-  z-index:10;
-}
 
 /* Door switch overrides removed along with the buttons themselves (see
    pnm-universal.css for the base-rule removal note) -- this file's own
@@ -822,7 +812,6 @@
    ============================================================ */
 @media (max-width:768px){
   #app-root{--pane-inset:14px}
-  #app-root .konv-toolbar{padding:10px 14px}
   #app-root .panel-header{padding:12px 14px 10px}
   #app-root .panel-body{padding:12px 14px}
   #app-root #search-input{height:42px;font-size:14px}
@@ -4500,3 +4489,29 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
   #app-root[data-clip-overlay] .panel-search:not(.collapsed) ~ .clip-resize-handle{display:none !important}
 }
 #app-root .teks-hp{display:none} /* HP: mobile.css menukarnya */
+
+/* ── Topbar menampung sesi, presence, clipboard, Permintaan RS (2026-12-24; dulu baris .konv-toolbar). ── */
+#app-root .pw-topbar{gap:16px}
+#app-root .pw-topbar-crumb{min-width:0;white-space:nowrap;overflow:hidden}
+#app-root .pw-topbar-actions{min-width:0;gap:8px}
+#app-root .pw-topbar-actions .header-right{margin-left:0}
+#app-root.clip-closed #panel-search-collapse-btn,
+#app-root:has(.panel-search.collapsed) #panel-search-collapse-btn{display:none}
+
+/* ── Skala spasi 4/8 px: Cari Produk + Riwayat, desktop. ── */
+@media (min-width:769px){
+  #app-root .panel-header{grid-template-columns:minmax(0,1fr);column-gap:0}
+  #app-root .panel-header:has(#subtab-cari:not(.active)){padding:0}
+  #app-root .filters{gap:8px}
+  #app-root .filters .toggle-btn{height:28px;padding:0 12px;gap:4px}
+  #app-root :is(#results,.rhasil){gap:8px}
+  #app-root :is(#results,.rhasil) .rcard{gap:4px;padding:8px 12px}
+  #app-root .riwayat-saring{gap:8px 12px;padding-bottom:12px}
+  #app-root #riwayat-list{gap:12px;padding-bottom:16px}
+  #app-root .rb-judul{padding:8px 16px}
+  #app-root .rb-row{padding:12px 16px}
+}
+/* Di topbar tombol ciutkan seukuran ikon lain (aturan lamanya 40px, setinggi kolom cari). */
+#app-root .pw-topbar-actions #panel-search-collapse-btn{width:32px;height:32px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+#app-root.clip-closed .pw-topbar-actions #panel-search-collapse-btn,
+#app-root:has(.panel-search.collapsed) .pw-topbar-actions #panel-search-collapse-btn{display:none}

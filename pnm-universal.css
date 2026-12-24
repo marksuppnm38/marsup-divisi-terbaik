@@ -385,12 +385,14 @@ html[data-theme="light"] td{
    Tanpa atribut (script hint gagal dimuat) tidak ada aturan di sini yang cocok = perilaku lama. */
 html[data-auth="checking"] #pw-gate{display:none !important}
 html[data-auth="checking"] body::before,
-html[data-auth="checking"] body::after{content:"";position:fixed;inset:0;pointer-events:none}
+html[data-auth="checking"] body::after,
+html[data-auth="checking"]::after{content:"";position:fixed;inset:0;pointer-events:none}
 html[data-auth="checking"] body::before{background:var(--bg);z-index:1001}
-html[data-auth="checking"] body::after{z-index:1002;background:url(/assets/logo-mark-pnm-sidebar.png) center / 118px 44px no-repeat;animation:pwSplashPulse 1.6s ease-in-out infinite}
-html[data-auth="checking"][data-theme="dark"] body::after{background-image:url(/assets/logo-mark-pnm-sidebar-dark.png)}
+/* Logo (warna asli) berdenyut di html::after; di tema gelap alas putihnya (body::after) diam. */
+html[data-auth="checking"]::after{z-index:1003;background:url(/assets/logo-pnm-full.png) center / 240px auto no-repeat;animation:pwSplashPulse 1.6s ease-in-out infinite}
+html[data-auth="checking"][data-theme="dark"] body::after{z-index:1002;width:264px;height:128px;margin:auto;background:#fff;border-radius:12px}
 @keyframes pwSplashPulse{0%,100%{opacity:.45}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){html[data-auth="checking"] body::after{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){html[data-auth="checking"]::after{animation:none;opacity:1}}
 
 /* NOTE: a duplicate `header{}` rule (padding:10px 16px + a second set of
    .logo/.logo-text/.logo-sub/.header-right/.toggle-btn/.last-update decls)
@@ -579,6 +581,10 @@ tr.row-active td{background:var(--accent-bg)!important}
 
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .spinner{animation:spin 1s linear infinite;display:inline-block}
+/* Ikon loader selalu berputar. Dulu hanya yang diberi class spin tambahan, sisanya diam
+   (mis. "Memuat riwayat..."). display perlu: transform tidak berlaku pada elemen inline. */
+.ti.ti-loader-2{display:inline-block}
+.ti-loader-2{animation:spin 1s linear infinite}
 .skeleton{background:linear-gradient(90deg,var(--surface-2) 25%,var(--border) 50%,var(--surface-2) 75%);background-size:200% 100%;animation:shimmer 1.3s ease-in-out infinite;border-radius:4px;height:11px}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
