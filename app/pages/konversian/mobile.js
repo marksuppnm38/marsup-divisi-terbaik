@@ -209,6 +209,11 @@ export function installMobileNav(S) {
       <div class="ks-note" data-f="brand" hidden></div>
       <div class="ks-note" data-f="record-hint"></div>`, 'Kirim penawaran');
 
+  // Sheet pilihan generik (dipakai section & filter Kebutuhan RS): S.pilihHp(judul, [{v,label,icon,desc,on,danger}]) -> v | null
+  const pickSheet = makeSheet('konv-pick-sheet', 'Pilihan', '<div data-list></div>', '');
+  let pickDone = null;
+  const escPick = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
   // Layar Tempel (overlay penuh di bawah header)
   const tempel = document.createElement('section');
   tempel.id = 'konv-tempel'; tempel.className = 'konv-tempel'; tempel.hidden = true;
@@ -229,7 +234,7 @@ export function installMobileNav(S) {
   snack.setAttribute('role', 'status'); snack.setAttribute('aria-live', 'polite');
   snack.innerHTML = '<span class="ksn-t"></span><button type="button" class="ksn-undo">Urungkan</button>';
 
-  [dock, moreSheet, moduleSheet, ctxSheet, dataSheet, sendSheet, tempel, snack].forEach(el => root.appendChild(el));
+  [dock, moreSheet, moduleSheet, ctxSheet, dataSheet, sendSheet, pickSheet, tempel, snack].forEach(el => root.appendChild(el));
 
   // ══ Tumpukan layer + tombol Back ══
   // Tiap layer (sheet / Tempel) mendorong satu entri history (URL sama). Back (tombol Android / gestur) menutup layer teratas
@@ -280,9 +285,9 @@ export function installMobileNav(S) {
   cleanups.push(on(window, 'popstate', onPop, { capture: true }));
 
   // ══ Sheet: buka/tutup ══
-  const sheetEls = { more: moreSheet, module: moduleSheet, ctx: ctxSheet, data: dataSheet, send: sendSheet };
+  const sheetEls = { more: moreSheet, module: moduleSheet, ctx: ctxSheet, data: dataSheet, send: sendSheet, pick: pickSheet };
   const anySheetOpen = () => Object.values(sheetEls).some(s => !s.hidden);
-  function hideSheet(id) { sheetEls[id].hidden = true; if (id === 'data') releaseForm(); root.classList.toggle('konv-sheet-open', anySheetOpen()); schedule(); }
+  function hideSheet(id) { sheetEls[id].hidden = true; if (id === 'data') releaseForm(); if (id === 'pick' && pickDone) { const f = pickDone; pickDone = null; f(null); } root.classList.toggle('konv-sheet-open', anySheetOpen()); schedule(); }
   async function openSheet(id) {
     for (const k of Object.keys(sheetEls)) if (k !== id && !sheetEls[k].hidden) await dismiss('sheet-' + k);
     if (id === 'ctx') fillCtx();
@@ -294,6 +299,25 @@ export function installMobileNav(S) {
     root.classList.add('konv-sheet-open');
     schedule();
   }
+
+  let pickOpsi = [];
+  S.pilihHp = async (judul, opsi) => {
+    pickOpsi = opsi;
+    pickSheet.querySelector('.konv-sheet-title span').textContent = judul;
+    pickSheet.querySelector('[data-list]').innerHTML = opsi.map((o, i) => `
+      <button type="button" class="konv-sheet-item${o.danger ? ' is-danger' : ''}" data-pick="${i}"${o.on ? ' aria-current="true"' : ''}>
+        <i class="ti ${o.on ? 'ti-check' : (o.icon || 'ti-point')}"></i><span class="ksi-t"><span>${escPick(o.label)}</span>${o.desc ? `<small>${escPick(o.desc)}</small>` : ''}</span></button>`).join('');
+    await openSheet('pick');
+    return new Promise(res => { pickDone = res; });
+  };
+  pickSheet.addEventListener('click', async e => {
+    if (e.target.closest('[data-close]')) return dismiss('sheet-pick');
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    const done = pickDone; pickDone = null;
+    const v = pickOpsi[+b.dataset.pick].v;
+    await dismiss('sheet-pick'); // tunggu history bersih sebelum modal / render berikutnya
+    done?.(v);
+  });
 
   // ══ Layar & state ══
   let tempelOpen = false;
@@ -652,11 +676,14 @@ export function installMobileNav(S) {
   const kbList = q('kb-list');
   const kbChips = document.createElement('div');
   kbChips.className = 'konv-kbchips'; kbChips.setAttribute('role', 'group'); kbChips.setAttribute('aria-label', 'Filter kebutuhan');
-  kbChips.innerHTML = [['semua', 'Semua'], ['belum', 'Belum cocok'], ['cocok', 'Cocok']].map(([k, l], i) => `<button type="button" data-kbf="${k}" aria-pressed="${i === 0}">${l}</button>`).join('');
-  kbChips.addEventListener('click', e => {
-    const b = e.target.closest('[data-kbf]'); if (!b) return;
-    kbList?.setAttribute('data-kbf', b.dataset.kbf);
-    kbChips.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const FILTER = [['semua', 'Semua item'], ['belum', 'Belum cocok'], ['cocok', 'Cocok']];
+  kbChips.innerHTML = '<button type="button" aria-haspopup="dialog"><span>Semua item</span><i class="ti ti-chevron-down"></i></button>';
+  kbChips.addEventListener('click', async () => {
+    const now = kbList?.getAttribute('data-kbf') || 'semua';
+    const v = await S.pilihHp('Tampilkan', FILTER.map(([k, l]) => ({ v: k, label: l, on: k === now })));
+    if (!v) return;
+    kbList?.setAttribute('data-kbf', v);
+    kbChips.querySelector('span').textContent = FILTER.find(f => f[0] === v)[1];
   });
   if (kbList) { kbList.setAttribute('data-kbf', 'semua'); kbList.parentNode.insertBefore(kbChips, kbList); }
 
@@ -832,6 +859,6 @@ export function installMobileNav(S) {
     if (brandEl) { ['data-chip', 'role', 'tabindex', 'aria-expanded'].forEach(a => brandEl.removeAttribute(a)); brandEl.classList.remove('is-open'); }
     clipListEl?.querySelectorAll('.clip-item.is-open').forEach(o => o.classList.remove('is-open'));
     S.resultsEl?.querySelectorAll('.konv-step').forEach(s => s.remove());
-    [menuBtn, titleBox, ctxBtn, dock, moreSheet, moduleSheet, ctxSheet, dataSheet, sendSheet, tempel, snack].forEach(el => el.remove());
+    [menuBtn, titleBox, ctxBtn, dock, moreSheet, moduleSheet, ctxSheet, dataSheet, sendSheet, pickSheet, tempel, snack].forEach(el => el.remove());
   };
 }

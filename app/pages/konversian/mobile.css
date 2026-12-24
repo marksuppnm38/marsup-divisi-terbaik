@@ -11,7 +11,7 @@
    warna dari token pnm-universal.css (terang + gelap), fallback reduced-transparency / forced-colors, hormati reduced-motion.
    ══════════════════════════════════════════════════════════════════════ */
 
-.konv-dock, .konv-sheet, .konv-tempel, .konv-snack, .konv-menu-btn, .konv-ctx-btn, .konv-title, .konv-kbchips { display: none; }
+.konv-dock, .konv-sheet, .konv-tempel, .konv-snack, .konv-menu-btn, .konv-ctx-btn, .konv-title, .konv-kbchips, .kb-picker-head, .kb-sec-btn, .kb-tab-more { display: none; }
 
 @media (max-width: 640px) {
   /* Warna tombol utama / bahaya / WhatsApp: teks putih >=4.5:1 di tema terang DAN gelap (token --accent biru terang tidak cukup). */
@@ -301,9 +301,8 @@
   #app-root .kb-add-section-btn { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
   #app-root .kb-add-section-btn i { font-size: 18px; }
   #app-root .kb-head-btns .kb-collapse-btn { width: var(--tap); height: var(--tap); }
-  #app-root .konv-kbchips { display: flex; gap: 8px; padding: 4px 12px 8px; }
-  #app-root .konv-kbchips button { flex: 1 1 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-  #app-root .konv-kbchips button[aria-pressed="true"] { background: var(--kp); color: #fff; }
+  #app-root .konv-kbchips { display: flex; padding: 6px 12px; }
+  #app-root .konv-kbchips button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   #app-root .kb-list[data-kbf="belum"] .kb-item.terpenuhi, #app-root .kb-list[data-kbf="cocok"] .kb-item:not(.terpenuhi) { display: none; }
   #app-root .kb-list { padding: 0 12px var(--dock-space); display: flex; flex-direction: column; gap: 10px; }
   #app-root .kb-item { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--border); }
@@ -457,4 +456,47 @@
   #app-root .pr-modal-box .pr-active-del { width: 44px; height: 44px; font-size: 18px; }
   #app-root .pr-modal-box .pr-active-row.is-confirming { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
   #app-root .pr-modal-box .pr-row-del-btns button { min-height: 44px; padding: 0 18px; }
+}
+
+/* Kebutuhan RS di HP: (1) seluruh tab menggulir sebagai satu halaman, bukan jendela kecil di bawah header;
+   (2) mode pilih produk jadi layar penuh, Batal / Konfirmasi selalu terlihat. */
+@media (max-width: 640px) {
+  #app-root #kb-real-content { overflow-y: auto !important; overscroll-behavior: contain; }
+  #app-root #kb-real-content > * { flex-shrink: 0; }
+  #app-root #kb-collapsible, #app-root #kb-collapsible .kb-collapsible-content { flex: none; overflow: visible; }
+  #app-root #kb-collapsible .kb-collapsible-inner { display: block; flex: none; }
+  #app-root #kb-list.kb-list { flex: none; overflow: visible; }
+
+  #app-root:has(#panel-clip.active #clip-tab-panel-kb:not([style*="none"]) .kb-picker) .konv-dock { display: none; }
+  #app-root .kb-picker {
+    position: fixed; top: 0; left: 0; right: 0; bottom: var(--konv-kb, 0px); z-index: 45; margin: 0; border: 0; border-radius: 0;
+    display: flex; flex-direction: column; background: var(--surface); animation: none;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  #app-root .kb-picker-head { display: block; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
+  #app-root .kb-picker-head b { display: block; font-size: 16px; color: var(--text); }
+  #app-root .kb-picker-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #app-root .kb-picker-wrap > * { flex-shrink: 0; }
+  #app-root .kb-picker-chips { max-height: 15dvh; overflow-y: auto; }
+  #app-root .kb-picker-filter { min-height: 44px; font-size: 16px; }
+  #app-root .kb-picker-tip { display: none; }
+  #app-root .kb-picker-wrap > .kb-picker-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; margin: 0; }
+  #app-root .kb-picker-list > *, #app-root .kb-picker-more > * { flex-shrink: 0; }
+  #app-root .kb-picker-row { flex-wrap: wrap; min-height: 52px; font-size: 13px; }
+  #app-root .kb-picker-name { flex: 1 1 100%; white-space: normal; }
+  #app-root .kb-picker-qty { width: 84px; height: 40px; min-height: 40px; margin-left: auto; font-size: 16px; }
+  #app-root .kb-picker-actions { flex: 0 0 auto; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  #app-root .kb-picker-actions button { min-height: 48px; font-size: 15px; border-radius: 999px; }
+}
+
+/* Section Kebutuhan RS di HP: baris chip menempel & geser samping; pindah / kelola lewat sheet. */
+@media (max-width: 640px) {
+  #app-root #kb-section-tabs { position: sticky; top: 0; z-index: 4; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px 12px; background: var(--surface); scrollbar-width: none; }
+  #app-root #kb-section-tabs .kb-tab { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-secondary); font-size: 13px; }
+  #app-root #kb-section-tabs .kb-tab.active { background: var(--kp); color: #fff; }
+  #app-root #kb-section-tabs .kb-tab.active .kb-tab-count { background: transparent; color: #fff; }
+  #app-root #kb-section-tabs .kb-tab-delete { display: none; }
+  #app-root #kb-section-tabs .kb-tab-more { display: inline-flex; font-size: 18px; }
+  #app-root .kb-sec-btn { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; max-width: calc(100% - 24px); min-height: 40px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 600; }
+  #app-root .kb-sec-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

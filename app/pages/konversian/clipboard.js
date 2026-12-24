@@ -1622,7 +1622,7 @@ async function kirimDaftarProduk(aksi) {
     if (!S.clipboard.length) { showToast('Clipboard masih kosong', 'warning', { detail: 'Tambahkan produk dulu.' }); return false; }
     const snap = await ambilSnapshotKeluar(label);
     if (!snap) return false; // dibatalkan / diblokir (user sudah diberi tahu alasannya)
-    const { teks, tanpaHarga } = buatTeksDaftar({ namaRs: S.inpRs ? S.inpRs.value : '', items: snap, modeSwasta: !!S.modeSwastaOutput });
+    const { teks, tanpaHarga } = buatTeksDaftar({ namaRs: S.inpRs ? S.inpRs.value : '', items: snap, modeSwasta: !!S.modeSwastaOutput, link: it => S.cleanLinkV6?.(it.link_v6) });
     const salin = async () => {
       try { await navigator.clipboard.writeText(teks); return true; } catch (_) { return false; }
     };
@@ -1631,24 +1631,20 @@ async function kirimDaftarProduk(aksi) {
       showToast('Gagal menyalin teks', 'error', { detail: 'Izin clipboard ditolak browser.' });
       return false;
     }
-    const url = buatUrlWhatsApp(teks);
-    if (urlTerlaluPanjang(url)) {
-      // wa.me memotong / menolak link yang terlalu panjang: salin saja, user menempel sendiri di WhatsApp.
-      const ok = await salin();
-      showToast(ok ? 'Daftar terlalu panjang untuk link WhatsApp — teks disalin' : 'Daftar terlalu panjang untuk link WhatsApp', ok ? 'warning' : 'error',
-        { detail: ok ? 'Buka WhatsApp lalu tempel.' : 'Gunakan Salin teks.' });
-      return ok;
-    }
-    // Tanpa fitur 'noopener': window.open lalu mengembalikan null walau berhasil, jadi tidak bisa dibedakan dari diblokir.
-    const w = window.open(url, '_blank');
-    if (w) { try { w.opener = null; } catch (_) { /* lintas-origin: abaikan */ } }
-    else {
-      const ok = await salin(); // pop-up diblokir (gestur ketukan sudah lewat saat menunggu pemeriksaan): jangan hilangkan hasil kerjanya
-      showToast('Browser memblokir WhatsApp' + (ok ? ' — teks disalin' : ''), 'warning', { detail: ok ? 'Buka WhatsApp lalu tempel.' : 'Izinkan pop-up untuk situs ini, lalu coba lagi.' });
-      return ok;
-    }
-    if (tanpaHarga) showToast(`${tanpaHarga} produk belum punya harga di mode ini`, 'warning', { detail: 'Ditulis "harga belum ada" dan tidak masuk total.' });
-    return true;
+    // Salin DULU, baru minta satu ketukan lagi untuk membuka WhatsApp: window.open sesudah await di atas sudah kehilangan
+    // gestur ketukan, jadi diam-diam tidak membuka apa pun di sebagian HP.
+    const tersalin = await salin();
+    let url = buatUrlWhatsApp(teks);
+    const panjang = urlTerlaluPanjang(url);
+    if (panjang) url = 'https://wa.me/';
+    const catatan = [
+      tersalin ? 'Teks sudah disalin ke clipboard.' : 'Teks gagal disalin otomatis, pakai tombol Salin teks.',
+      panjang ? 'Daftarnya terlalu panjang untuk diisikan otomatis, tempel manual di chat.' : 'Pilih chat tujuan di WhatsApp, teksnya sudah terisi.',
+      tanpaHarga ? `${tanpaHarga} produk belum punya harga di mode ini.` : '',
+    ].filter(Boolean).join('\n');
+    const buka = await S.showConfirmModal({ title: 'Kirim ke WhatsApp', text: catatan, okText: 'Buka WhatsApp', cancelText: 'Tutup', multiline: true });
+    if (buka && !window.open(url, '_blank')) window.location.href = url;
+    return tersalin || buka;
   } finally {
     kirimDaftarBusy = false;
   }
