@@ -22,8 +22,8 @@
 // been declared" dan SELURUH app berhenti jalan. IIFE ini mencegah itu:
 // yang bocor ke luar cuma lewat window.* di bagian bawah.
 (function () {
-  const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a2tic2VtaWhjeW5kaXNqb29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0Njc4MzgsImV4cCI6MjA5ODA0MzgzOH0.QsCqmcqQcXvz1f8bLkagvMbAGUBbBP-3Wa5Aore5OMo';
+  const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
+  const SUPABASE_ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 
   // Key TUNGGAL untuk semua modul. Sengaja disamain dengan key lama
   // (`pnm_auth_session`) yang sudah dipakai konversian.js/stok.html, supaya

@@ -8,6 +8,8 @@
      sudah benar sebelum paint pertama dan sebelum halaman manapun mount(). File eksternal
      karena CSP tidak mengizinkan inline script. Lihat shared/theme-init.js. -->
 <meta name="color-scheme" content="light dark">
+<!-- Alamat backend (window.PNM_CONFIG). Harus sebelum router.js dan supabase-client.js. -->
+<script src="/config.js"></script>
 <script src="/shared/theme-init.js"></script>
 <!-- BOOT HINT: sinkron, tepat setelah theme-init. Menandai <html data-auth="checking|guest"> dari ada/tidaknya
      cookie sesi supaya login form tidak sempat berkedip saat refresh. Lihat shared/boot-hint.js. -->
@@ -20,7 +22,7 @@
 <!-- shell-audit "font loading/layout shifts" fix, and its follow-up "jaggy
      zoom on navigation" fix for pnm-universal.css -- see the various
      `SHARED_LINKS` comments across app/pages/*/index.js for the full story. -->
-<link rel="preconnect" href="https://ptkkbsemihcyndisjoor.supabase.co" crossorigin>
+<link id="pnm-supabase-preconnect" rel="preconnect" href="https://ptkkbsemihcyndisjoor.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

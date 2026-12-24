@@ -95,6 +95,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { syncConfig } from './sync-config.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist');
@@ -392,6 +393,10 @@ async function copyStaticFiles(routerPublicUrl, jsMap) {
 }
 
 async function main() {
+  // Gagalkan build kalau CSP/preconnect belum disamakan dengan config.js (kalau lolos, browser memblokir backend).
+  const basi = syncConfig({ check: true });
+  if (basi.length) throw new Error(`${basi.join(', ')} tidak sinkron dengan config.js -- jalankan \`npm run config\` lalu commit.`);
+
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.mkdir(OUT, { recursive: true });
 

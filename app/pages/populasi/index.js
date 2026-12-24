@@ -98,10 +98,10 @@ function ensureStyle() {
   ]).then(() => loadLink('page-populasi-mobile', new URL('./mobile.css', import.meta.url).href)); // sesudah style.css
 }
 
-const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
+const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
 const RPC_TIMEOUT_MS = 25000;
 const EXPORT_TIMEOUT_MS = 60000;
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a2tic2VtaWhjeW5kaXNqb29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0Njc4MzgsImV4cCI6MjA5ODA0MzgzOH0.QsCqmcqQcXvz1f8bLkagvMbAGUBbBP-3Wa5Aore5OMo';
+const ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 const LS_PROV = 'pnm_populasi_set_provinsi';
 const LS_PAGE = 'pnm_populasi_set_page_size';
 const LS_MODE = 'pnm_populasi_mode';          // 'populasi' | 'progress' (mode terakhir dipakai)

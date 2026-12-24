@@ -43,9 +43,9 @@ import { mountLampiran } from './lampiran-ui.js';
 import { mountMockAkd } from './mock-akd-ui.js';
 import { mountBulk } from './bulk-ui.js';
 
-const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
+const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
 // anon key publik, sama dengan yang sudah ada di konversian/index.js
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a2tic2VtaWhjeW5kaXNqb29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0Njc4MzgsImV4cCI6MjA5ODA0MzgzOH0.QsCqmcqQcXvz1f8bLkagvMbAGUBbBP-3Wa5Aore5OMo';
+const ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 
 const DESC_FIELD = 'nama_produk'; // atau 'spesifikasi'
 const MAX_CODES = 50;

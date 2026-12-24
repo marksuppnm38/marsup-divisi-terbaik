@@ -1001,9 +1001,9 @@ export async function mount(container, initialSub) {
 // 2026-08-12: shared auth layer + navigasi konversian<->crud-produk + theme-fix (single <html data-theme>) + cache-busting — Claude (sesi arsitektur)
 // Kalau kamu Claude/sesi lain yang mau edit file ini: tambahin baris baru di atas (jangan hapus riwayatnya), ringkas 1 baris apa yang berubah + tanggal.
 // ═══════════════════════════════════════════════════════════════════════════
-const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
+const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
 S.SUPABASE_URL = SUPABASE_URL;
-const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a2tic2VtaWhjeW5kaXNqb29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0Njc4MzgsImV4cCI6MjA5ODA0MzgzOH0.QsCqmcqQcXvz1f8bLkagvMbAGUBbBP-3Wa5Aore5OMo';
+const ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 S.ANON_KEY = ANON_KEY;
 
 // ── AUTO-UPLOAD KE GOOGLE DRIVE (via Edge Function proxy, BUKAN langsung ke
@@ -1298,7 +1298,7 @@ initAuth();
 // URL non-lampiran-unit (mis. link eksternal yang diisi manual di crud-produk)
 // dikembalikan apa adanya, gak disentuh.
 const LAMPIRAN_BUCKET = 'lampiran-unit';
-const LAMPIRAN_BASE = 'https://ptkkbsemihcyndisjoor.supabase.co/storage/v1/object/public/lampiran-unit/';
+const LAMPIRAN_BASE = SUPABASE_URL + '/storage/v1/object/public/lampiran-unit/';
 
 function lampiranPath(fileOrUrl) {
   const v = String(fileOrUrl || '');
