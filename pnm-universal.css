@@ -384,15 +384,22 @@ html[data-theme="light"] td{
      ready    = sesi terverifikasi + whitelist lolos -> aplikasi
    Tanpa atribut (script hint gagal dimuat) tidak ada aturan di sini yang cocok = perilaku lama. */
 html[data-auth="checking"] #pw-gate{display:none !important}
+html[data-auth="checking"]::before,
+html[data-auth="checking"]::after,
 html[data-auth="checking"] body::before,
-html[data-auth="checking"] body::after,
-html[data-auth="checking"]::after{content:"";position:fixed;inset:0;pointer-events:none}
-html[data-auth="checking"] body::before{background:var(--bg);z-index:1001}
-/* Logo (warna asli) berdenyut di html::after; di tema gelap alas putihnya (body::after) diam. */
-html[data-auth="checking"]::after{z-index:1003;background:url(/assets/logo-pnm-full.png) center / 240px auto no-repeat;animation:pwSplashPulse 1.6s ease-in-out infinite}
-html[data-auth="checking"][data-theme="dark"] body::after{z-index:1002;width:264px;height:128px;margin:auto;background:#fff;border-radius:12px}
-@keyframes pwSplashPulse{0%,100%{opacity:.45}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){html[data-auth="checking"]::after{animation:none;opacity:1}}
+html[data-auth="checking"] body::after{content:"";position:fixed;pointer-events:none}
+/* Terang: logo 176px + garis progres. body::before = latar, html::after = logo, html::before = garis. */
+html[data-auth="checking"] body::before{inset:0;z-index:1001;background:#f5f6f8}
+html[data-auth="checking"]::after{z-index:1003;left:calc(50% - 88px);top:calc(50% - 44px);width:176px;height:65px;background:url(/assets/logo-pnm-splash.png) center / contain no-repeat;animation:pwSplashPulse 1.6s ease-in-out infinite}
+html[data-auth="checking"]::before{z-index:1003;left:calc(50% - 64px);top:calc(50% + 41px);width:128px;height:3px;border-radius:2px;background:linear-gradient(#e05a17,#e05a17) -51.2px 0 / 40% 100% no-repeat #dde1e8;animation:pwSplashRun 1.2s ease-in-out infinite}
+/* Gelap: tile putih 104px (body::after) berisi logo, judul (teks body::before), lalu garis progres. */
+html[data-auth="checking"][data-theme="dark"] body::before{content:"Pionir Workspaces";display:flex;align-items:center;justify-content:center;padding-top:102px;background:#0d0d0d;color:#f0f0f0;font:600 15px/18px -apple-system,'Segoe UI',Arial,sans-serif}
+html[data-auth="checking"][data-theme="dark"] body::after{z-index:1002;left:calc(50% - 52px);top:calc(50% - 82px);width:104px;height:104px;border-radius:24px;background:#fff}
+html[data-auth="checking"][data-theme="dark"]::after{left:calc(50% - 38px);top:calc(50% - 44px);width:76px;height:28px}
+html[data-auth="checking"][data-theme="dark"]::before{top:calc(50% + 80px);background-color:#2b2b2b}
+@keyframes pwSplashPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes pwSplashRun{from{background-position:-51.2px 0}to{background-position:128px 0}}
+@media (prefers-reduced-motion:reduce){html[data-auth="checking"]::before,html[data-auth="checking"]::after{animation:none;opacity:1}html[data-auth="checking"]::before{background-position:center}}
 
 /* NOTE: a duplicate `header{}` rule (padding:10px 16px + a second set of
    .logo/.logo-text/.logo-sub/.header-right/.toggle-btn/.last-update decls)
