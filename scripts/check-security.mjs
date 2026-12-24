@@ -3,6 +3,7 @@
 // Exit code 1 kalau ada ERROR; WARNING hanya dicetak. Tidak mengubah file apa pun.
 import fs from 'node:fs';
 import path from 'node:path';
+import { syncConfig } from './sync-config.mjs';
 
 const ROOT = process.cwd();
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist']);
@@ -75,6 +76,21 @@ try {
   if (!keys.has('content-security-policy-report-only')) warnings.push('vercel.json: tidak ada CSP Report-Only.');
 } catch (e) {
   errors.push('vercel.json tidak bisa dibaca: ' + e.message);
+}
+
+// 4b) Alamat/key backend hanya boleh di config.js; CSP & preconnect harus sinkron dengannya
+for (const f of [...APP_FILES, path.join(ROOT, 'index.html')]) {
+  if (f.endsWith('.test.js')) continue;
+  const text = fs.readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/https:\/\/[a-z0-9]+\.supabase\.co|eyJ[A-Za-z0-9_-]{10,}\.eyJ/g)) {
+    if (f.endsWith('index.html') && m[0].startsWith('https:')) continue; // preconnect hasil generate
+    errors.push(`${rel(f)}:${lineOf(text, m.index)} alamat/key Supabase di-hardcode -- pakai window.PNM_CONFIG.`);
+  }
+}
+try {
+  for (const f of syncConfig({ check: true })) errors.push(`${f} tidak sinkron dengan config.js -- jalankan \`npm run config\`.`);
+} catch (e) {
+  errors.push(e.message);
 }
 
 // 5) Aset sensitif yang disajikan publik

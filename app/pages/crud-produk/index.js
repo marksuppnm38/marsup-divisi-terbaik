@@ -306,8 +306,8 @@ let shortcutsDispose = null; // shared/shortcuts.js: lepas listener keydown pint
 // 2026-08-12: shared auth layer + navigasi konversian<->crud-produk + theme-fix + cache-busting — Claude (sesi arsitektur)
 // Kalau kamu Claude/sesi lain yang mau edit file ini: tambahin baris baru di atas (jangan hapus riwayatnya), ringkas 1 baris apa yang berubah + tanggal.
 // ═══════════════════════════════════════════════════════════════════════════
-const SUPABASE_URL = 'https://ptkkbsemihcyndisjoor.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a2tic2VtaWhjeW5kaXNqb29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0Njc4MzgsImV4cCI6MjA5ODA0MzgzOH0.QsCqmcqQcXvz1f8bLkagvMbAGUBbBP-3Wa5Aore5OMo';
+const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
+const SUPABASE_ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 // Instance client SEKARANG dari shared/supabase-client.js (satu client, satu
 // storageKey pnm_auth_session, dipakai semua modul) -- bukan bikin baru lagi
 // di sini. sb.from/sb.rpc/sb.storage/sb.auth di bawah SEMUA tetap jalan sama
