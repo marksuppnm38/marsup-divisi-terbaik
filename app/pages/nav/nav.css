@@ -117,19 +117,17 @@
   border-bottom: 0.5px solid var(--border);
 }
 
-/* Logo: PNG-nya cuma huruf PNM (tagline kecil "PT. PIONIR NUSANTARA MANUFACTURING"
-   dibuang -- di tinggi 18px itu cuma jadi blur dan kelihatan nabrak teks), latar transparan.
-   Tema gelap pakai file terpisah (-dark.png): huruf biru dibuat terang, oranye tetap.
-   Dipilih lewat data-theme (bukan prefers-color-scheme) supaya ikut tombol tema di sidebar. */
+/* Logo: huruf PNM saja (tagline tidak terbaca di 18px), warna asli di dua tema.
+   Di tema gelap biru tuanya tenggelam, jadi diberi alas putih -- logonya tidak di-recolor. */
 .pw-nav-brand-mark {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  padding: 4px;
+  border-radius: 4px;
 }
+html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 .pw-nav-brand-mark img { display: block; height: 18px; width: auto; }
-.pw-nav-brand-mark .logo-dark { display: none; }
-html[data-theme="dark"] .pw-nav-brand-mark .logo-light { display: none; }
-html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
 .pw-nav-brand span {
   font-size: 13px;
   font-weight: 600;
@@ -178,7 +176,7 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
 .pw-nav-search-wrap {
   position: relative;
   flex-shrink: 0;
-  margin: 14px 12px 4px;
+  margin: 12px 12px 0;
 }
 .pw-nav-search-wrap > i {
   position: absolute;
@@ -279,7 +277,7 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
 
 .pw-nav-eyebrow {
   flex-shrink: 0;
-  margin: 16px 16px 6px;
+  margin: 16px 16px 8px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -294,7 +292,12 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
-  padding: 0 8px 12px;
+  /* padding bawah = tinggi pudar: item terakhir tetap utuh saat di-scroll mentok,
+     sebelum mentok yang terpotong memudar (tanda masih ada lanjutannya). */
+  padding: 0 8px 24px;
+  scroll-padding-bottom: 24px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -313,9 +316,9 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
 .pw-nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--radius);
   color: var(--text-secondary);
   text-decoration: none;
@@ -377,16 +380,16 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-left: 10px;
-  margin: 6px 0 2px 18px;   /* 6px atas = gap 4px antar item (dulu) + 2px; garis kiri sejajar tengah ikon induk (8 + 10 + 18/2) */
+  padding-left: 8px;
+  margin: 4px 0 0 20px;   /* garis kiri sejajar tengah ikon induk (8 + 12 + 18/2) */
   border-left: 1px solid var(--border);
 }
 .pw-nav-subitem {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 10px;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: var(--radius);
   color: var(--text-secondary);
   text-decoration: none;
@@ -419,7 +422,7 @@ html[data-theme="dark"] .pw-nav-brand-mark .logo-dark { display: block; }
 .pw-nav-user {
   flex-shrink: 0;
   border-top: 0.5px solid var(--border);
-  padding: 12px 12px;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
   gap: 8px;

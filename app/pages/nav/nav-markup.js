@@ -78,7 +78,7 @@ export function navMarkup(activeId, activeSub, isOpen = (id) => id === activeId)
   const items = navModules().map((mod) => navItemHtml(mod, activeId, activeSub, isOpen)).join('');
   return `
     <div class="pw-nav-brand">
-      <div class="pw-nav-brand-mark"><img class="logo-light" src="/assets/logo-mark-pnm-sidebar.png" alt="PNM" width="48" height="18"><img class="logo-dark" src="/assets/logo-mark-pnm-sidebar-dark.png" alt="" width="48" height="18"></div>
+      <div class="pw-nav-brand-mark"><img src="/assets/logo-mark-pnm-sidebar.png" alt="PNM" width="49" height="18"></div>
       <span>Pionir Workspaces</span>
     </div>
     <button class="pw-nav-collapse-btn" id="pwNavCollapseBtn" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
