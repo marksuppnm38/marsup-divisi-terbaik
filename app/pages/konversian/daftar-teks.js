@@ -1,13 +1,7 @@
 // Teks daftar produk untuk dikirim lewat WhatsApp / disalin. Logika MURNI (tanpa DOM / jaringan), dites di Node.
 //
 // Beda dengan shareSesiToWhatsApp (index.js) yang hanya mengirim LINK sesi: ini mengirim ISI Clipboard.
-// Format (satu produk satu baris, urutan sama dengan Clipboard):
-//   <nama RS>
-//
-//   <nama produk>, <kode>, <qty> x <harga satuan sesuai mode harga>
-//   ...
-//
-//   Total: <jumlah qty x harga>
+// Format: lihat buatTeksDaftar.
 // Item yang dipakai WAJIB potret dari ambilSnapshotKeluar() (penjaga campur brand / layar == data == DB), bukan S.clipboard langsung.
 
 export const NAMA_RS_KOSONG = '(Nama RS belum diisi)';
@@ -32,19 +26,26 @@ export const hargaSatuan = (item, modeSwasta) => {
 const bersih = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const qtyDari = (item) => { const q = parseInt(item && item.qty, 10); return Number.isFinite(q) && q >= 1 ? q : 1; };
 
-// -> { teks, jumlah, total, tanpaHarga }
-export function buatTeksDaftar({ namaRs, items, modeSwasta } = {}) {
+// -> { teks, jumlah, total, tanpaHarga }. `link(item)` opsional: URL e-Katalog yang sudah bersih (atau null).
+// Format WhatsApp: *tebal*, satu blok per produk. Link hanya di mode e-Katalog (harganya harga e-Katalog).
+export function buatTeksDaftar({ namaRs, items, modeSwasta, link } = {}) {
   const daftar = Array.isArray(items) ? items : [];
   let total = 0;
   let tanpaHarga = 0;
-  const baris = daftar.map((it) => {
+  const blok = daftar.map((it, i) => {
     const qty = qtyDari(it);
     const h = hargaSatuan(it, !!modeSwasta);
     if (h == null) tanpaHarga++; else total += h * qty;
-    return `${bersih(it.nama_produk)}, ${bersih(it.kode_produk)}, ${qty} x ${h == null ? 'harga belum ada' : rupiahTeks(h)}`;
+    const url = !modeSwasta && link ? link(it) : null;
+    return [
+      `${i + 1}. *${bersih(it.nama_produk)}*`,
+      `Kode: ${bersih(it.kode_produk)}`,
+      `Harga: ${h == null ? 'harga belum ada' : `${qty} x ${rupiahTeks(h)} = ${rupiahTeks(h * qty)}`}`,
+      ...(url ? [`Link: ${url}`] : []),
+    ].join('\n');
   });
-  const totalTeks = `Total: ${rupiahTeks(total)}${tanpaHarga ? ` (belum termasuk ${tanpaHarga} produk tanpa harga)` : ''}`;
-  const teks = [bersih(namaRs) || NAMA_RS_KOSONG, '', ...baris, '', totalTeks].join('\n');
+  const totalTeks = `*Total: ${rupiahTeks(total)}*${tanpaHarga ? ` (belum termasuk ${tanpaHarga} produk tanpa harga)` : ''}`;
+  const teks = [`*${bersih(namaRs) || NAMA_RS_KOSONG}*`, ...blok, totalTeks].join('\n\n');
   return { teks, jumlah: daftar.length, total, tanpaHarga };
 }
 

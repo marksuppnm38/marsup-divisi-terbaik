@@ -2642,6 +2642,7 @@ function renderChecklistItemHtml(item) {
       // maupun dari klik "Ubah produk" (item yang udah TERPENUHI).
       bodyHtml = `
         <div class="kb-picker">
+          <div class="kb-picker-head">Pilih produk untuk<b>${S.escapeHtmlAttr(item.raw_text || '')}</b></div>
           ${clipboardPickerHtml(item.id, item.matched_items)}
           <div class="kb-picker-error" data-picker-error="${item.id}" style="display:none">Pilih minimal 1 produk dulu.</div>
           <div class="kb-picker-actions">
@@ -2680,8 +2681,13 @@ function renderChecklistItemHtml(item) {
     </div>`;
   }
 
-  return `<div class="kb-item ${cls}" data-id="${item.id}" draggable="true">
+  const secNama = S.checklistSections.find(s => s.id === item.section_id)?.nama_section || 'Tanpa section';
+  const secBtn = S.checklistSections.length
+    ? `<button type="button" class="kb-sec-btn" data-sec-pick="${item.id}" aria-haspopup="dialog" aria-label="Pindahkan section, sekarang ${S.escapeHtmlAttr(secNama)}"><i class="ti ti-folder"></i><span>${S.escapeHtmlAttr(secNama)}</span><i class="ti ti-chevron-down"></i></button>`
+    : '';
+  return `<div class="kb-item ${cls}" data-id="${item.id}" draggable="${window.matchMedia('(max-width:640px)').matches ? 'false' : 'true'}">
     ${headerHtml}
+    ${secBtn}
     ${detailHtml}
   </div>`;
 }
@@ -2856,6 +2862,7 @@ function renderSectionTabs() {
   </button>`));
   if (orphanCount) tabs.push(`<button type="button" class="kb-tab ${S.activeSectionTab === 'orphan' ? 'active' : ''}" data-tab="orphan">Tanpa section <span class="kb-tab-count">${orphanCount}</span></button>`);
   tabs.push(`<button type="button" class="kb-tab kb-tab-add" data-tab="add" title="Tambah section"><i class="ti ti-plus"></i></button>`);
+  if (S.checklistSections.some(s => s.id === S.activeSectionTab)) tabs.push('<button type="button" class="kb-tab kb-tab-more" data-tab="more" aria-label="Kelola section ini"><i class="ti ti-dots"></i></button>');
   S.kbSectionTabs.innerHTML = tabs.join('');
 }
 
@@ -2871,47 +2878,45 @@ async function addSectionFlow() {
   S.checklistSections.push(row);
   S.activeSectionTab = row.id;
   renderChecklist();
+  return row;
 }
 const kbAddSectionBtn = document.getElementById('kb-add-section-btn');
 if (kbAddSectionBtn) kbAddSectionBtn.addEventListener('click', () => { addSectionFlow(); });
 
+async function hapusSectionFlow(sectionId) {
+  const section = S.checklistSections.find(s => s.id === sectionId);
+  if (!section) return;
+  const itemCount = S.checklistItems.filter(i => i.section_id === sectionId).length;
+  const ok = await S.showConfirmModal({
+    title: `Hapus section "${section.nama_section}"?`,
+    text: itemCount
+      ? `${itemCount} baris di dalamnya bakal pindah ke "Tanpa section" (baris-nya sendiri gak ikut kehapus).`
+      : 'Section ini belum ada isinya.',
+    okText: 'Ya, Hapus',
+    danger: true
+  });
+  if (!ok) return;
+  const { error } = await S.rpc('delete_permintaan_section', { p_section_id: sectionId });
+  if (error) { PNMToast.error('Gagal hapus section: ' + (error.message || 'error')); return; }
+  S.checklistSections = S.checklistSections.filter(s => s.id !== sectionId);
+  S.checklistItems.forEach(it => { if (it.section_id === sectionId) it.section_id = null; });
+  if (S.activeSectionTab === sectionId) S.activeSectionTab = null; // section yang lagi dibuka kehapus → balik ke "Semua"
+  renderChecklist();
+}
+
 S.kbSectionTabs.addEventListener('click', async e => {
   const deleteBtn = e.target.closest('.kb-tab-delete');
-  if (deleteBtn) {
-    const sectionId = Number(deleteBtn.dataset.deleteSection);
-    const section = S.checklistSections.find(s => s.id === sectionId);
-    if (!section) return;
-    const itemCount = S.checklistItems.filter(i => i.section_id === sectionId).length;
-    const ok = await S.showConfirmModal({
-      title: `Hapus section "${section.nama_section}"?`,
-      text: itemCount
-        ? `${itemCount} baris di dalamnya bakal pindah ke "Tanpa section" (baris-nya sendiri gak ikut kehapus).`
-        : 'Section ini belum ada isinya.',
-      okText: 'Ya, Hapus',
-      danger: true
-    });
-    if (!ok) return;
-    const { error } = await S.rpc('delete_permintaan_section', { p_section_id: sectionId });
-    if (error) { PNMToast.error('Gagal hapus section: ' + (error.message || 'error')); return; }
-    S.checklistSections = S.checklistSections.filter(s => s.id !== sectionId);
-    S.checklistItems.forEach(it => { if (it.section_id === sectionId) it.section_id = null; });
-    if (S.activeSectionTab === sectionId) S.activeSectionTab = null; // section yang lagi dibuka kehapus → balik ke "Semua"
-    renderChecklist();
-    return;
-  }
+  if (deleteBtn) { await hapusSectionFlow(Number(deleteBtn.dataset.deleteSection)); return; }
   const btn = e.target.closest('.kb-tab');
   if (!btn) return;
   const tab = btn.dataset.tab;
   if (tab === 'add') { await addSectionFlow(); return; }
+  if (tab === 'more') { await kelolaSectionHp(); return; }
   S.activeSectionTab = tab === 'semua' ? null : (tab === 'orphan' ? 'orphan' : Number(tab));
   renderChecklist();
 });
 
-S.kbSectionTabs.addEventListener('dblclick', async e => {
-  const btn = e.target.closest('.kb-tab');
-  if (!btn || !/^\d+$/.test(btn.dataset.tab)) return; // cuma section beneran, bukan Semua/Tanpa section/+
-  const section = S.checklistSections.find(s => s.id === Number(btn.dataset.tab));
-  if (!section) return;
+async function renameSectionFlow(section) {
   const nama = await S.showSectionNameModal({
     mode: 'rename',
     initialValue: section.nama_section,
@@ -2922,7 +2927,61 @@ S.kbSectionTabs.addEventListener('dblclick', async e => {
   if (error) { PNMToast.error('Gagal rename: ' + (error.message || 'error')); return; }
   section.nama_section = nama;
   renderChecklist();
+}
+S.kbSectionTabs.addEventListener('dblclick', async e => {
+  const btn = e.target.closest('.kb-tab');
+  if (!btn || !/^\d+$/.test(btn.dataset.tab)) return; // cuma section beneran, bukan Semua/Tanpa section/+
+  const section = S.checklistSections.find(s => s.id === Number(btn.dataset.tab));
+  if (section) await renameSectionFlow(section);
 });
+
+// ── HP: pindah & kelola section lewat ketukan (desktop tetap drag / dobel-klik). Sheet-nya S.pilihHp (mobile.js). ──
+S.kbList.addEventListener('click', async e => {
+  const b = e.target.closest('[data-sec-pick]'); if (!b || !S.pilihHp) return;
+  const item = S.checklistItems.find(i => i.id === Number(b.dataset.secPick)); if (!item) return;
+  const sesi = S.checklistPermintaanId;
+  let target = await S.pilihHp('Pindahkan ke section', [
+    ...S.checklistSections.map(s => ({ v: s.id, label: s.nama_section, on: item.section_id === s.id })),
+    { v: 'none', label: 'Tanpa section', on: item.section_id == null },
+    { v: 'new', label: 'Section baru…', icon: 'ti-plus' },
+  ]);
+  if (target == null || S.checklistPermintaanId !== sesi) return;
+  const tabAsal = S.activeSectionTab;
+  if (target === 'new') {
+    const row = await addSectionFlow(); if (!row) return;
+    target = row.id; S.activeSectionTab = tabAsal; // tetap di tempat kerja semula
+  }
+  const id = target === 'none' ? null : target;
+  const asal = item.section_id;
+  if (id === asal) { renderChecklist(); return; }
+  item.section_id = id; renderChecklist();
+  const { error } = await S.rpc('move_permintaan_item_section', { p_item_id: item.id, p_section_id: id });
+  if (error) { item.section_id = asal; renderChecklist(); PNMToast.error('Gagal pindahin baris: ' + (error.message || 'error')); }
+});
+
+async function kelolaSectionHp() {
+  const i = S.checklistSections.findIndex(s => s.id === S.activeSectionTab);
+  const section = S.checklistSections[i]; if (!section || !S.pilihHp) return;
+  const aksi = await S.pilihHp(section.nama_section, [
+    { v: 'rename', label: 'Ganti nama', icon: 'ti-pencil' },
+    { v: 'pagu', label: 'Atur pagu', icon: 'ti-cash' },
+    ...(i > 0 ? [{ v: 'kiri', label: 'Geser ke kiri', icon: 'ti-arrow-left' }] : []),
+    ...(i < S.checklistSections.length - 1 ? [{ v: 'kanan', label: 'Geser ke kanan', icon: 'ti-arrow-right' }] : []),
+    { v: 'hapus', label: 'Hapus section', desc: 'Barisnya tidak ikut terhapus', icon: 'ti-trash', danger: true },
+  ]);
+  if (aksi === 'rename') await renameSectionFlow(section);
+  else if (aksi === 'hapus') await hapusSectionFlow(section.id);
+  else if (aksi === 'pagu') { const el = document.getElementById('kb-section-pagu-input'); el?.focus(); el?.scrollIntoView({ block: 'center' }); }
+  else if (aksi === 'kiri' || aksi === 'kanan') {
+    const j = S.checklistSections.findIndex(s => s.id === section.id);
+    const k = j + (aksi === 'kiri' ? -1 : 1);
+    if (j < 0 || k < 0 || k >= S.checklistSections.length) return;
+    [S.checklistSections[j], S.checklistSections[k]] = [S.checklistSections[k], S.checklistSections[j]];
+    renderChecklist();
+    const { error } = await S.rpc('reorder_permintaan_sections', { p_permintaan_id: S.checklistPermintaanId, p_ordered_ids: S.checklistSections.map(s => s.id) });
+    if (error) PNMToast.error('Gagal urutin section: ' + (error.message || 'error'));
+  }
+}
 
 // --- Drag & drop: reorder tab (tab-ke-tab) ATAU pindahin baris kebutuhan ke
 // section lain (kb-item-ke-tab). Dibedain dari isi dataTransfer di dragstart. ---
@@ -3063,7 +3122,7 @@ function renderChecklist() {
     ${(() => {
       const vis = amFilterItems(items);
       if (vis.length) return vis.map(renderChecklistItemHtml).join('');
-      return items.length ? AM_EMPTY_HTML : '<div class="kb-section-empty">Belum ada baris di section ini. Drag baris dari tab lain ke sini, atau tambah lewat Permintaan RS.</div>';
+      return items.length ? AM_EMPTY_HTML : '<div class="kb-section-empty">Belum ada baris di section ini. Pindahkan baris dari section lain ke sini, atau tambah lewat Permintaan RS.</div>';
     })()}`;
 }
 S.renderChecklist = renderChecklist;
