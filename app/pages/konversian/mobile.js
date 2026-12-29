@@ -169,7 +169,7 @@ export function installMobileNav(S) {
         <div class="kc-row" data-slot="feed" hidden></div>
         <button type="button" class="konv-sheet-item" data-proxy="btn-butuh-bantuan"><i class="ti ti-lifebuoy"></i><span class="ksi-t"><span>Minta Bantuan</span></span></button>
         <button type="button" class="konv-sheet-item" data-proxy="btn-leave-sesi"><i class="ti ti-logout"></i><span class="ksi-t"><span>Keluar dari Sesi</span><small>Sesi tetap berjalan</small></span></button>
-        <button type="button" class="konv-sheet-item" data-proxy="btn-end-sesi"><i class="ti ti-square-check"></i><span class="ksi-t"><span>Selesaikan Sesi</span><small>Tutup tanpa Record</small></span></button>
+        <button type="button" class="konv-sheet-item" data-proxy="btn-end-sesi"><i class="ti ti-square-check"></i><span class="ksi-t"><span>Tutup tanpa Record</span><small>Akhiri sesi ini</small></span></button>
         <button type="button" class="konv-sheet-item is-danger" data-proxy="btn-clear-all"><i class="ti ti-trash"></i><span class="ksi-t"><span>Hapus semua produk</span></span></button>
         <button type="button" class="konv-sheet-item" data-ctx="tutup-clip"><i class="ti ti-x"></i><span class="ksi-t"><span>Tutup clipboard</span></span></button>
       </div>

@@ -55,6 +55,7 @@ import { picDariEmail } from './pic-login.js';
 import { installShiftSelect } from './shift-select.js';
 import { installProject } from './project.js';
 import { installAutoRecord } from './auto-record.js';
+import { installFinishState } from './finish-state.js';
 import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
@@ -5480,7 +5481,13 @@ const konvHandlers = {
   'konv.export': () => konvClickIfShown('btn-export'),
   // Selesaikan / Keluar dari Sesi = KLIK tombolnya (bukan memanggil logikanya langsung), jadi konfirmasi "Ya, Selesaikan"
   // dan guard "export belum masuk Drive" tetap jalan. Tombol mati (belum ada sesi aktif) = pintasan ditelan, sama dengan klik.
-  'konv.sesi.selesai': () => konvClickIfShown('btn-end-sesi'),
+  'konv.sesi.selesai': () => {
+    // Tombolnya sekarang di menu ⋯ (tersembunyi), jadi syaratnya panel kelihatan, bukan tombolnya.
+    const btn = document.getElementById('btn-end-sesi');
+    if (!btn || btn.disabled || !konvShown(document.getElementById('panel-clip'))) return false;
+    btn.click();
+    return true;
+  },
   // Keluar dari Sesi (strip header, sebelah Selesaikan Sesi). Sengaja TIDAK disyaratkan kelihatan seperti konvClickIfShown,
   // supaya pintasan tetap jalan walau panel clipboard lagi ditutup -- cukup ada dan tidak disabled. Klik tombolnya tetap
   // jalan lewat handler aslinya (guard Drive dll).
@@ -5531,7 +5538,7 @@ applyShortcutHints({
   '#hdr-clip-count-wrap': { ids: ['konv.clip.toggle'], base: 'Buka/tutup clipboard' },
   '#btn-export': { ids: ['konv.export'], base: 'Export ke Excel' },
   '#btn-drive-upload': { ids: ['konv.drive'], base: 'Simpan ke Drive' },
-  '#record-submit-btn': { ids: ['konv.dialog.submit'], base: 'Kirim ke Sheet' },
+  '#record-submit-btn': { ids: ['konv.dialog.submit'], base: 'Record & selesaikan sesi' },
   '#record-sph-submit-btn': { ids: ['konv.dialog.submit'], base: 'Kirim ke Sheet' },
   '#pr-submit-btn': { ids: ['konv.dialog.submit'], base: 'Lanjut: review item' },
   '#pr-review-save-btn': { ids: ['konv.dialog.submit'], base: 'Simpan & mulai sesi' },
@@ -6019,7 +6026,7 @@ function openRecordModal() {
   S.recordStatus.textContent = '';
   S.recordStatus.style.color = '';
   S.recordSubmitBtn.disabled = false;
-  S.recordSubmitBtn.textContent = 'Kirim ke Sheet';
+  S.recordSubmitBtn.textContent = 'Record & selesaikan sesi';
   S.recordSubmitBtn.dataset.retryRecordId = ''; // sesi/record baru — pastiin gak kebawa retry ID lama
 
   S.recordModal.classList.add('show');
@@ -6071,6 +6078,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
   S.recordSubmitBtn.disabled = true;
   S.recordSubmitBtn.textContent = 'Menyimpan…';
   S.recordStatus.textContent = '';
+  S.finishState?.(true);
 
   // ── FIX bug lama: "Coba Sync ke Sheet Lagi" dulu selalu lari ulang dari
   // Tahap 1, jadi tiap klik retry bikin konversi_record + konversi_item
@@ -6151,7 +6159,8 @@ S.recordSubmitBtn.addEventListener('click', async () => {
     S.recordStatus.textContent = 'Gagal: ' + err.message;
     S.recordStatus.style.color = 'var(--danger)';
     S.recordSubmitBtn.disabled = false;
-    S.recordSubmitBtn.textContent = 'Kirim ke Sheet';
+    S.recordSubmitBtn.textContent = 'Record & selesaikan sesi';
+    S.finishState?.(false);
     return; // stop total — fondasi gagal, jangan lanjut ke sheet
   }
   } else {
@@ -6163,11 +6172,12 @@ S.recordSubmitBtn.addEventListener('click', async () => {
 
   // Record identik yang SUDAH ada di Sheet -> gak ada yang perlu dikirim lagi.
   if (reuseSynced) {
+    S.finishState?.(false);
     S.recordStatus.textContent = 'Record ini sudah tercatat & sudah di Sheet — isinya sama, tidak dibuat ulang ✓';
     S.recordStatus.style.color = 'var(--success)';
     S.recordSubmitBtn.dataset.retryRecordId = '';
     S.recordSubmitBtn.disabled = false;
-    S.recordSubmitBtn.textContent = 'Kirim ke Sheet';
+    S.recordSubmitBtn.textContent = 'Record & selesaikan sesi';
     setTimeout(() => S.recordModal.classList.remove('show'), 1800);
     return;
   }
@@ -6236,11 +6246,13 @@ S.recordSubmitBtn.addEventListener('click', async () => {
       }).catch(() => {});
     }
 
+    S.finishState?.(false);
     S.recordStatus.textContent = 'Berhasil dicatat & disinkronkan ke Sheet ✓';
     S.recordStatus.style.color = 'var(--success)';
     S.recordSubmitBtn.dataset.retryRecordId = '';
     setTimeout(() => S.recordModal.classList.remove('show'), 1200);
   } catch (err) {
+    S.finishState?.(false);
     // Sheet gagal BUKAN berarti semuanya gagal — data sudah aman di Supabase.
     S.recordStatus.textContent = 'Tersimpan di sistem ✓, tapi gagal sync ke Sheet: ' + err.message;
     S.recordStatus.style.color = 'var(--danger)';
@@ -6550,6 +6562,7 @@ S.convManualSearch = convManualSearch;
   installShiftSelect(S); // Shift+klik rentang + Centang yang tampil (conv-check, picker Kebutuhan RS, ek-cb Riwayat)
   installProject(S);
   installAutoRecord(S);
+  installFinishState(S); // footer "Konversi selesai"
   installGabungPilih(S); // pilih beberapa sesi dari daftar -> 1 SPH
   _mobileNavCleanup = installMobileNav(S); // bar navigasi bawah HP (mobile.js)
   installSphLazyStub(S);

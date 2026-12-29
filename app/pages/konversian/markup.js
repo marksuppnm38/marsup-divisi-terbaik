@@ -479,10 +479,8 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
             <button class="btn-leave-sesi clip-sesi-btn" id="btn-leave-sesi" type="button" disabled title="Keluar dari Sesi — tutup tampilan ini saja. Sesi tetap berjalan dan bisa dibuka lagi dari Konversi Berjalan.">
               <i class="ti ti-logout"></i><span class="clip-sesi-label">Keluar dari Sesi</span>
             </button>
-            <button class="btn-end-sesi clip-sesi-btn" id="btn-end-sesi" type="button" disabled title="Selesaikan Sesi — tutup sesi ini tanpa Record. Data tetap tersimpan, sesi keluar dari daftar Konversi Berjalan.">
-              <i class="ti ti-square-check"></i><span class="clip-sesi-label">Selesaikan Sesi</span>
-            </button>
           </div>
+          <span class="clip-selesai-chip" id="clip-selesai-chip" hidden><i class="ti ti-check" aria-hidden="true"></i> Selesai</span>
           <div class="clip-more-wrap" id="clip-more-wrap">
             <button class="clip-header-icon-btn" id="clip-more-btn" type="button" title="Menu sesi" aria-label="Menu sesi" aria-haspopup="menu" aria-expanded="false" aria-controls="clip-more-menu">
               <i class="ti ti-dots"></i>
@@ -492,6 +490,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
                 <i class="ti ti-pencil" id="clip-header-toggle-icon"></i><span class="clip-more-lbl">Ubah RS / Sales / PIC</span>
               </button>
               <button class="clip-header-edit-btn clip-more-item" id="btn-butuh-bantuan" type="button" role="menuitem" title="Tandai sesi ini butuh bantuan tim"><i class="ti ti-lifebuoy"></i><span class="cheb-label">Minta Bantuan</span></button>
+              <button class="btn-end-sesi clip-more-item" id="btn-end-sesi" type="button" role="menuitem" disabled title="Tutup sesi ini tanpa Record. Data tetap tersimpan, sesi keluar dari daftar Konversi Berjalan."><i class="ti ti-square-x" aria-hidden="true"></i><span>Tutup tanpa Record</span></button>
               <div class="clip-more-sep" role="separator"></div>
               <!-- Hapus semua dipindah dari footer (aksi destruktif, jarang): tetap lewat konfirmasi modal di handler clipboard.js -->
               <button class="btn-clear-all clip-more-item is-danger" id="btn-clear-all" type="button" role="menuitem"><i class="ti ti-trash" aria-hidden="true"></i><span>Hapus semua produk di Clipboard</span></button>
@@ -749,6 +748,16 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
         </div>
       </div>
 
+      <div class="clip-done" id="clip-done" hidden>
+        <div role="status"><strong id="clip-done-title"></strong><span id="clip-done-sub"></span></div>
+        <button type="button" class="clip-done-main" id="clip-done-main"></button>
+        <div class="clip-done-row">
+          <button type="button" id="clip-done-link">Salin link Drive</button>
+          <button type="button" id="clip-done-alt"></button>
+        </div>
+        <button type="button" class="clip-done-more" id="clip-done-work">Export atau ubah lagi</button>
+      </div>
+
       <div class="clip-foot-actions">
         <div class="conv-steps" id="conv-steps">
           <button class="btn-export conv-step" id="btn-export" data-step="export" disabled>
@@ -909,7 +918,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
 
     <div class="record-actions">
       <button id="record-cancel-btn">Batal</button>
-      <button id="record-submit-btn">Kirim ke Sheet</button>
+      <button id="record-submit-btn">Record &amp; selesaikan sesi</button>
     </div>
   </div>
 </div>

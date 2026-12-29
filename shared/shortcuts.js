@@ -133,7 +133,7 @@ export const SHORTCUTS = [
   { id: 'konv.sesiBaru', page: 'konversian', combo: 'Alt+Shift+M', scope: 'page', external: 'app/pages/konversian/clipboard.js',
     desc: 'Mulai Sesi Baru', group: 'Sesi' },
   { id: 'konv.sesi.selesai', page: 'konversian', combo: 'Alt+Shift+S', scope: 'page',
-    desc: 'Selesaikan Sesi (tetap minta konfirmasi dulu)', group: 'Sesi' },
+    desc: 'Tutup sesi tanpa Record (tetap minta konfirmasi dulu)', group: 'Sesi' },
   { id: 'konv.sesi.keluar', page: 'konversian', combo: 'Alt+Shift+L', scope: 'page',
     desc: 'Keluar dari Sesi (sesi tetap berjalan)', group: 'Sesi' },
   { id: 'konv.help', page: 'konversian', combo: '?', scope: 'page',

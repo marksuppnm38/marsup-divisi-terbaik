@@ -206,7 +206,7 @@ S.renderListError = renderListError;
 // selalu nyambung sama kenyataan, gak pernah nampilin tombol aktif buat sesi
 // yang gak ada.
 function updateEndSesiBtnState() {
-  btnEndSesi.disabled = !S.currentSesiId;
+  btnEndSesi.disabled = !S.currentSesiId || S.sesi.isClosed;
   if (btnLeaveSesi) btnLeaveSesi.disabled = !S.currentSesiId;
 }
 S.updateEndSesiBtnState = updateEndSesiBtnState;
@@ -785,7 +785,7 @@ async function startNewSesiInner() {
     return;
   }
   if (!(await S.lanjutkanTanpaDrive('mulai sesi baru'))) return;
-  if (S.clipboard.length && !(await S.showConfirmModal({ title: 'Mulai Sesi Baru', text: 'Sesi yang sedang dibuka akan ditinggalkan — datanya tetap tersimpan, bisa dibuka lagi lewat daftar Konversi Berjalan.', okText: 'Ya, Mulai Baru' }))) return;
+  if (S.clipboard.length && !S.sesi.isClosed && !(await S.showConfirmModal({ title: 'Mulai Sesi Baru', text: 'Sesi yang sedang dibuka akan ditinggalkan — datanya tetap tersimpan, bisa dibuka lagi lewat daftar Konversi Berjalan.', okText: 'Ya, Mulai Baru' }))) return;
   S.sesi.detach('new');
   S.switchSubTab('cari'); // routed: URL + sidebar ikut pindah ke Cari Produk
   if (window.innerWidth > 860) document.getElementById('search-input')?.focus();
@@ -844,9 +844,9 @@ btnEndSesi.addEventListener('click', async () => {
   if (!(await S.lanjutkanTanpaDrive('selesaikan sesi'))) return;
   const namaAktif = S.inpRs.value.trim() || '(Nama RS belum diisi)';
   const ok = await S.showConfirmModal({
-    title: 'Selesaikan Sesi',
-    text: `Selesaikan sesi "${namaAktif}"? Sesi akan keluar dari daftar Konversi Berjalan, tapi datanya tetap tersimpan.`,
-    okText: 'Ya, Selesaikan'
+    title: 'Tutup tanpa Record',
+    text: `Tutup sesi "${namaAktif}"? Sesi akan keluar dari daftar Konversi Berjalan, tapi datanya tetap tersimpan.`,
+    okText: 'Ya, Tutup'
   });
   if (!ok) return;
   btnEndSesi.disabled = true;

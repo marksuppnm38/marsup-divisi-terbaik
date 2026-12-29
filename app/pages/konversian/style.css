@@ -4515,3 +4515,18 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .pw-topbar-actions #panel-search-collapse-btn{width:32px;height:32px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
 #app-root.clip-closed .pw-topbar-actions #panel-search-collapse-btn,
 #app-root:has(.panel-search.collapsed) .pw-topbar-actions #panel-search-collapse-btn{display:none}
+
+/* ── Finish state footer (finish-state.js) ── */
+#app-root .clip-selesai-chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--success-bg);color:var(--success);white-space:nowrap}
+#app-root .clip-selesai-chip[hidden],#app-root .clip-done[hidden],#app-root .clip-done [hidden]{display:none}
+#app-root .clip-footer[data-selesai] :is(.clip-nego-row,.clip-foot-actions,.clip-record-hint){display:none}
+#app-root .clip-done{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#app-root .clip-done strong{display:block;font-size:16px;color:var(--success)}
+#app-root .clip-done[data-state="gagal"] strong{color:var(--warning-text,var(--text))}
+#app-root .clip-done span{display:block;font-size:12px;color:var(--text-secondary)}
+#app-root .clip-done button{font-family:inherit;font-size:13px;font-weight:600;padding:9px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}
+#app-root .clip-done .clip-done-main{background:var(--text);color:var(--surface)}
+#app-root .clip-done button:disabled{opacity:.5;cursor:wait}
+#app-root .clip-done-row{display:flex;gap:8px}
+#app-root .clip-done-row button{flex:1}
+#app-root .clip-done .clip-done-more{border:0;padding:4px;font-weight:400;text-decoration:underline;color:var(--text-secondary)}
