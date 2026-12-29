@@ -55,7 +55,7 @@ import { picDariEmail } from './pic-login.js';
 import { installShiftSelect } from './shift-select.js';
 import { installProject } from './project.js';
 import { installAutoRecord } from './auto-record.js';
-import { installFinishState } from './finish-state.js';
+import { installFinishState, hargaRecord } from './finish-state.js';
 import { analisisBrand, teksPopupCampur, kenaDikotomi } from './brand-sesi.js';
 import { installPermintaanRs } from './permintaan-rs.js';
 import { installProsedurDaftar } from './prosedur-daftar.js';
@@ -6114,7 +6114,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
         kode_produk: item.kode_produk,
         nama_produk: item.nama_produk,
         qty: item.qty || 1,
-        harga: Number(S.modeSwastaOutput ? (item.harga_swasta || 0) : (item.harga_ekat || 0))
+        harga: hargaRecord(item, S.modeSwastaOutput)
       })),
       p_sumber: 'manual',
       p_close_sesi: true

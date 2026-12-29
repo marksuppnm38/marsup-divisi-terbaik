@@ -1,15 +1,25 @@
 // Finish state footer panel konversi: tampil saat sesi 'closed' DAN punya Record.
 // Kalau isi Clipboard beda dari Record terakhir, footer balik ke mode kerja ("Record revisi").
+// Harga yang DIKIRIM ke Record. Dipakai submit Record (index.js) dan pembanding di bawah, supaya tidak bisa beda.
+export const hargaRecord = (i, swasta) => Number(swasta ? (i.harga_swasta || 0) : (i.harga_ekat || 0));
+
 export function installFinishState(S) {
   const $ = (id) => document.getElementById(id);
   const box = $('clip-done'), footer = box && box.closest('.clip-footer');
   if (!footer) return;
-  let rec = null, items = '', kirim = false, kerja = false, seq = 0;
-  const sidik = (list) => list.map(i => `${i.kode_produk}:${i.qty || 1}`).sort().join('|');
+  let rec = null, items = '', totalRec = 0, kirim = false, kerja = false, seq = 0;
+  // Sama dengan pembanding RPC record_konversi: kode, qty, harga. Beda di salah satunya = REV baru.
+  const sidik = (rows) => rows.map(r => `${r.kode_produk}:${r.qty || 1}:${Number(r.harga || 0)}`).sort().join('|');
+  const barisLayar = () => S.clipboard.map(i => ({ kode_produk: i.kode_produk, qty: i.qty || 1, harga: hargaRecord(i, S.modeSwastaOutput) }));
+  const info = document.createElement('div');
+  info.className = 'clip-diff';
+  info.setAttribute('role', 'status');
+  footer.querySelector('.clip-foot-actions').before(info);
 
   function render() {
     const closed = S.sesi.isClosed;
-    const sama = !!rec && sidik(S.clipboard) === items;
+    const layar = barisLayar();
+    const sama = !!rec && sidik(layar) === items;
     const done = closed && sama && !kerja;
     $('clip-selesai-chip').hidden = !closed;
     box.hidden = !done;
@@ -20,6 +30,13 @@ export function installFinishState(S) {
       btn.dataset.label = label;
       btn.innerHTML = `<i class="ti ti-clipboard-check"></i> ${label}`;
     }
+    let beda = '';
+    if (closed && rec && !sama) {
+      const total = layar.reduce((t, r) => t + r.harga * r.qty, 0);
+      beda = total === totalRec ? 'Isi Clipboard beda dari Record terakhir.'
+        : `Beda dari Record: ${S.rupiah(totalRec)} → ${S.rupiah(total)}`;
+    }
+    if (info.textContent !== beda) info.textContent = beda;
     if (!done) return;
     const ok = !!rec.synced_to_sheet;
     box.dataset.state = kirim ? 'kirim' : ok ? 'ok' : 'gagal';
@@ -43,10 +60,10 @@ export function installFinishState(S) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       };
-      const [r] = await get(`konversi_record?sesi_id=eq.${encodeURIComponent(id)}&select=id,link,synced_to_sheet&order=revisi.desc,created_at.desc&limit=1`);
-      const list = r ? await get(`konversi_item?konversi_record_id=eq.${r.id}&select=kode_produk,qty`) : [];
+      const [r] = await get(`konversi_record?sesi_id=eq.${encodeURIComponent(id)}&select=id,link,synced_to_sheet,grand_total&order=revisi.desc,created_at.desc&limit=1`);
+      const list = r ? await get(`konversi_item?konversi_record_id=eq.${r.id}&select=kode_produk,qty,harga&limit=2000`) : [];
       if (n !== seq) return;
-      rec = r || null; items = sidik(list);
+      rec = r || null; items = sidik(list); totalRec = Number(r?.grand_total || 0);
     } catch { if (n !== seq) return; rec = null; } // gagal baca: tetap mode kerja, jangan klaim selesai
     render();
   }
@@ -72,6 +89,7 @@ export function installFinishState(S) {
   const mo = new MutationObserver(render);
   mo.observe($('clip-list'), { childList: true, subtree: true });
   mo.observe($('clip-total-harga'), { childList: true, characterData: true, subtree: true });
+  mo.observe($('com-swasta'), { attributes: true, attributeFilter: ['class'] });
   S.sesi.on(() => { rec = null; kerja = false; muat(); });
   // Dipanggil alur Record: true = lagi kirim, false = sudah kelar (baca ulang dari server).
   S.finishState = (sedang) => { kirim = sedang; if (sedang) { kerja = false; render(); } else setTimeout(muat, 600); };
