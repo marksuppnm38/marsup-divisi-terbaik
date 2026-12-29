@@ -463,7 +463,6 @@ const recordSphSubmitBtn = document.getElementById('record-sph-submit-btn');
 const recordSphCancelBtn = document.getElementById('record-sph-cancel-btn');
 let sphLastRecord = null; // data hasil generate terakhir, dipakai buat Record SPH
 let sphSnapshot = null;   // potret Clipboard yang dipakai generate terakhir (Record otomatis SPH memakai potret yang sama)
-let sphAlreadySentToSheet = false;
 
 function sphOpenRecordModal() {
   if (!sphLastRecord) return;
@@ -476,13 +475,42 @@ function sphOpenRecordModal() {
   rsphValue.textContent = S.rupiah(sphLastRecord.totalValue);
   rsphNamaFile.textContent = sphLastRecord.namaFile;
   rsphOwner.textContent = (typeof S.inpMarsup !== 'undefined' && S.inpMarsup.value.trim()) || '(belum diisi)';
-  rsphLink.value = '';
-  recordSphStatus.textContent = '';
-  recordSphStatus.style.color = '';
-  sphAlreadySentToSheet = false;
-  recordSphSubmitBtn.disabled = false;
-  recordSphSubmitBtn.textContent = 'Kirim ke Sheet';
+  rsphLink.value = sphLastRecord.linkFile || '';
+  sphGambarRecord();
   recordSphModal.classList.add('show');
+}
+// Status Record menempel di objek SPH-nya (hasil generate), bukan di modal: buka-tutup modal tidak mengulang penulisan,
+// dan generate ulang = objek baru = status kosong.
+//   rec.proses (lagi jalan) · rec.tercatat (sudah di sistem) · rec.diSheet · rec.galat
+const sphRecordStatusEl = document.createElement('div');
+sphRecordStatusEl.className = 'sph-record-status';
+sphRecordStatusEl.setAttribute('role', 'status');
+sphRecordStatusEl.hidden = true;
+document.getElementById('sph-status')?.after(sphRecordStatusEl);
+
+function sphTeksRecord(rec) {
+  if (rec.proses) return rec.tercatat ? 'Tercatat ✓ — menyinkronkan ke Sheet…' : 'Menyimpan…';
+  if (rec.diSheet) return 'Tercatat di sistem & masuk Sheet ✓ Sesi tetap berjalan. Berikutnya: kirim file SPH ke customer, lalu Record Konversi kalau sudah deal.';
+  if (!rec.galat) return '';
+  if (rec.tercatat) return `Tercatat di sistem ✓, tapi belum masuk Sheet: ${rec.galat} Berikutnya: klik Record SPH, lalu "Coba Sync ke Sheet Lagi".`;
+  if (rec.headerId) return `Baru sebagian: SPH tercatat, rincian item belum (${rec.galat}). Klik Record SPH untuk coba lagi.`;
+  return `Gagal, belum tercatat: ${rec.galat}. Klik Record SPH untuk coba lagi.`;
+}
+function sphGambarRecord() {
+  const rec = sphLastRecord;
+  const teks = rec ? sphTeksRecord(rec) : '';
+  const gagal = !!(rec && !rec.proses && rec.galat);
+  sphRecordStatusEl.textContent = teks ? `SPH ${rec.nomorSph}: ${teks}` : '';
+  sphRecordStatusEl.dataset.state = gagal ? 'gagal' : 'ok';
+  sphRecordStatusEl.hidden = !teks;
+  recordSphStatus.textContent = teks;
+  recordSphStatus.style.color = gagal ? 'var(--danger)' : 'var(--success)';
+  recordSphSubmitBtn.disabled = !!rec?.proses;
+  recordSphSubmitBtn.textContent = rec?.proses ? 'Menyimpan…' : rec?.diSheet ? 'Tutup' : rec?.tercatat ? 'Coba Sync ke Sheet Lagi' : 'Kirim ke Sheet';
+  if (recordSphCancelBtn) {
+    recordSphCancelBtn.hidden = !!rec?.diSheet;
+    recordSphCancelBtn.textContent = rec?.tercatat || rec?.proses ? 'Tutup' : 'Batal';
+  }
 }
 if (sphRecordBtn) sphRecordBtn.addEventListener('click', sphOpenRecordModal);
 if (recordSphCancelBtn) recordSphCancelBtn.addEventListener('click', () => recordSphModal.classList.remove('show'));
@@ -528,7 +556,32 @@ async function sphGetNextRevisi(sesiId) {
   }
 }
 
+// Susulkan rincian item untuk header yang sudah tersimpan. Cek dulu: respons yang hilang bukan berarti insert gagal.
+async function sphSimpanItem(record, headerId) {
+  if (!record.items || !record.items.length) return;
+  const cek = await S.sesiFetch(`sph_record_items?sph_record_id=eq.${headerId}&select=sph_record_id&limit=1`);
+  if (cek.ok && (await cek.json().catch(() => [])).length) return;
+  const rows = record.items.map(i => ({
+    sph_record_id: headerId,
+    kode_produk: i.kode_produk,
+    deskripsi: i.deskripsi,
+    qty: i.qty,
+    harga_satuan: i.harga_satuan,
+    total: i.total
+  }));
+  const itemRes = await S.sesiFetch('sph_record_items', {
+    method: 'POST',
+    headers: { 'Prefer': 'return=minimal' },
+    body: JSON.stringify(rows)
+  });
+  if (!itemRes.ok) {
+    const errData = await itemRes.json().catch(() => ({}));
+    throw new Error(errData.message || errData.hint || 'Header tersimpan, tapi detail item gagal (cek sph_record_items)');
+  }
+}
+
 async function sphRecordToSupabase(record, ownerValue) {
+  if (record.headerId !== undefined) { await sphSimpanItem(record, record.headerId); return record.headerId; }
   const sesiIdUntukSph = (typeof S.currentSesiId !== 'undefined') ? S.currentSesiId : null;
   // Record SPH = konversi ini sudah sampai ke customer -> pastikan ada konversi_record (auto-record.js) SEBELUM
   // dicari di bawah, biar SPH langsung ke-link ke Record-nya. Gagal = SPH tetap lanjut seperti biasa.
@@ -573,25 +626,8 @@ async function sphRecordToSupabase(record, ownerValue) {
   const headerRow = Array.isArray(headerRows) ? headerRows[0] : headerRows;
   if (!headerRow || headerRow.id === undefined) throw new Error('Insert sph_records tidak mengembalikan id.');
 
-  if (record.items && record.items.length) {
-    const rows = record.items.map(i => ({
-      sph_record_id: headerRow.id,
-      kode_produk: i.kode_produk,
-      deskripsi: i.deskripsi,
-      qty: i.qty,
-      harga_satuan: i.harga_satuan,
-      total: i.total
-    }));
-    const itemRes = await S.sesiFetch('sph_record_items', {
-      method: 'POST',
-      headers: { 'Prefer': 'return=minimal' },
-      body: JSON.stringify(rows)
-    });
-    if (!itemRes.ok) {
-      const errData = await itemRes.json().catch(() => ({}));
-      throw new Error(errData.message || errData.hint || 'Header tersimpan, tapi detail item gagal (cek sph_record_items)');
-    }
-  }
+  record.headerId = headerRow.id;
+  await sphSimpanItem(record, headerRow.id);
   // Auto-tag sesi jadi "Jadi SPH" begitu SPH-nya tersimpan. Filter hasil_order=is.null =
   // cuma nimpa yang masih "Menunggu feedback sales", jadi status yang sudah dipilih manual
   // (jadi_sph / klik_ekat) gak pernah diturunin. Best-effort: gagal tag jangan ngegagalin SPH.
@@ -608,8 +644,9 @@ async function sphRecordToSupabase(record, ownerValue) {
 }
 
 recordSphSubmitBtn.addEventListener('click', async () => {
-  if (sphAlreadySentToSheet) { recordSphModal.classList.remove('show'); return; }
-  if (!sphLastRecord) return;
+  const rec = sphLastRecord;
+  if (rec?.diSheet) { recordSphModal.classList.remove('show'); return; }
+  if (!rec || rec.proses) return;
   const ownerValue = (typeof S.inpMarsup !== 'undefined' && S.inpMarsup.value.trim()) || '';
   if (!ownerValue) {
     recordSphStatus.textContent = 'Isi dulu "PIC Marsup" di panel Clipboard.';
@@ -617,36 +654,40 @@ recordSphSubmitBtn.addEventListener('click', async () => {
     return;
   }
 
-  recordSphSubmitBtn.disabled = true;
-  recordSphSubmitBtn.textContent = 'Menyimpan…';
-  recordSphStatus.textContent = '';
+  rec.linkFile = rsphLink.value.trim();
+  rec.proses = true;
+  rec.galat = '';
+  // SPH bisa sudah di-generate ulang selagi menunggu: hasil lama jangan menimpa tampilan SPH baru.
+  const gambar = () => { if (rec === sphLastRecord) sphGambarRecord(); };
+  gambar();
 
-  // ---- Tahap 1: Supabase ----
-  try {
-    await sphRecordToSupabase(sphLastRecord, ownerValue);
-    recordSphStatus.textContent = 'Tersimpan ✓ — menyinkronkan ke Sheet…';
-    recordSphStatus.style.color = 'var(--success)';
-  } catch (err) {
-    recordSphStatus.textContent = 'Gagal: ' + err.message;
-    recordSphStatus.style.color = 'var(--danger)';
-    recordSphSubmitBtn.disabled = false;
-    recordSphSubmitBtn.textContent = 'Kirim ke Sheet';
-    return;
+  // ---- Tahap 1: Supabase (dilewati kalau sudah tercatat, supaya "Coba Sync" tidak bikin SPH dobel) ----
+  if (!rec.tercatat) {
+    try {
+      await sphRecordToSupabase(rec, ownerValue);
+      rec.tercatat = true;
+      gambar();
+    } catch (err) {
+      rec.galat = err.message;
+      rec.proses = false;
+      gambar();
+      return;
+    }
   }
 
   // ---- Tahap 2: Google Sheet (mirror) ----
   const sheetPayload = {
-    no_sph: sphLastRecord.nomorSph,
-    distributor: sphLastRecord.distributor,
-    tanggal_surat: sphLastRecord.tanggalSurat,
-    customer: sphLastRecord.customer,
-    pic_sales: sphLastRecord.picSales,
-    detail_penawaran: sphLastRecord.detailPenawaran,
-    total_value: sphLastRecord.totalValue,
-    nama_file: sphLastRecord.namaFile,
-    tanggal_file: sphLastRecord.tanggalFile,
+    no_sph: rec.nomorSph,
+    distributor: rec.distributor,
+    tanggal_surat: rec.tanggalSurat,
+    customer: rec.customer,
+    pic_sales: rec.picSales,
+    detail_penawaran: rec.detailPenawaran,
+    total_value: rec.totalValue,
+    nama_file: rec.namaFile,
+    tanggal_file: rec.tanggalFile,
     pic_owner: ownerValue,
-    link_file: rsphLink.value.trim(),
+    link_file: rec.linkFile,
     controller: ''
   };
   try {
@@ -663,20 +704,28 @@ recordSphSubmitBtn.addEventListener('click', async () => {
       },
       body: JSON.stringify({ target: 'sph', data: sheetPayload })
     });
-    const result = await res.json();
+    if (res.status === 401) { S.showGate('Sesi kamu habis, silakan masuk lagi.'); throw new Error('Sesi login habis.'); }
+    // Sama dengan Record Konversi (index.js): Apps Script kadang balikin HTML walau barisnya SUDAH masuk.
+    const rawText = await res.text();
+    let result;
+    try {
+      result = JSON.parse(rawText);
+    } catch {
+      throw new Error(
+        (/^\s*<(!doctype|html)/i.test(rawText)
+          ? 'Apps Script balikin halaman HTML, bukan JSON (cek Apps Script > Executions).'
+          : 'Respons Apps Script gak valid: ' + rawText.slice(0, 120))
+        + ' PENTING: baris ini kemungkinan SUDAH masuk ke Sheet — cek Sheet dulu sebelum coba lagi, biar gak ke-duplikat.'
+      );
+    }
     if (!result.ok) throw new Error(result.error || 'Gagal menyimpan ke sheet');
-
-    recordSphStatus.textContent = 'Berhasil dicatat & disinkronkan ke Sheet ✓';
-    recordSphStatus.style.color = 'var(--success)';
-    sphAlreadySentToSheet = true;
-    setTimeout(() => recordSphModal.classList.remove('show'), 1200);
+    rec.diSheet = true;
   } catch (err) {
     // Sheet gagal bukan berarti semuanya gagal — data udah aman di Supabase.
-    recordSphStatus.textContent = 'Tersimpan di sistem ✓, tapi gagal sync ke Sheet: ' + err.message;
-    recordSphStatus.style.color = 'var(--danger)';
-    recordSphSubmitBtn.disabled = false;
-    recordSphSubmitBtn.textContent = 'Coba Sync ke Sheet Lagi';
+    rec.galat = err.message;
   }
+  rec.proses = false;
+  gambar();
 });
 
 function sphPrefillFromSession() {
@@ -697,6 +746,7 @@ function sphPrefillFromSession() {
 // Sumber produk berubah -> PDF/Word/Record lama sudah tidak mewakili isinya.
 S.gabungOnUbah = () => {
     sphLastRecord = null;
+    sphGambarRecord();
     for (const n of [sphRecordBtn, sphDownloadLink, sphDownloadLinkDocx, sphPreviewFrame]) if (n) n.style.display = 'none';
     if (sphPreviewFrame) sphPreviewFrame.src = '';
     if (sphPreviewEmpty) sphPreviewEmpty.style.display = '';
@@ -710,7 +760,7 @@ window.sphFlow = {
     sphSalesInput.value = '';
     if (sphNomorInput) sphNomorInput.value = ''; // nomor SPH sesi lama gak relevan lagi
     sphLastRecord = null;
-    sphAlreadySentToSheet = false;
+    sphGambarRecord();
     if (sphValidationEl) sphValidationEl.style.display = 'none';
     if (sphStatusEl) sphStatusEl.textContent = '';
     if (sphPreviewFrame) { sphPreviewFrame.src = ''; sphPreviewFrame.style.display = 'none'; }
@@ -1377,6 +1427,7 @@ async function sphGenerate() {
   sphStatusEl.textContent = 'Menyusun dokumen…';
   // dokumen baru lagi disusun → hasil Record SPH sebelumnya (kalau ada) udah basi
   sphLastRecord = null;
+  sphGambarRecord();
   if (sphRecordBtn) sphRecordBtn.style.display = 'none';
 
   try {

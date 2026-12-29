@@ -95,6 +95,8 @@ const PNMAuth = (() => {
 
   async function logout() {
     _perms = null;
+    // Penanda "logout sengaja" (juga terbaca tab lain): auth-gate membedakannya dari sesi yang habis sendiri.
+    try { localStorage.setItem('pnm_logout_at', String(Date.now())); } catch (_) { /* abaikan */ }
     // signOut() bawaan SDK sudah otomatis:
     //  1) nembak /auth/v1/logout buat revoke refresh token di server
     //  2) hapus session dari localStorage (key PNM_AUTH_STORAGE_KEY)

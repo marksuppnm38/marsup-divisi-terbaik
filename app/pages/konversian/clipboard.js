@@ -258,7 +258,49 @@ if (clipStokChip) clipStokChip.addEventListener('click', () => {
 });
 
 let sesiSavedFadeTimer = null;
+// Simpanan yang GAGAL dan belum beres. Menetap sampai berhasil diulang: "Tersimpan ✓" dari aksi lain tidak boleh menimpanya.
+// Ditampilkan di #sesi-save-alert (selebar panel, semua ukuran), bukan cuma di teks kecil strip yang disembunyikan di panel sm.
+const simpanGagal = new Map(); // kunci -> { teks, ulang, sesiId }
+let statusTerakhir = { text: '', isError: false };
+const alertSimpan = document.createElement('div');
+alertSimpan.id = 'sesi-save-alert';
+alertSimpan.className = 'sesi-save-alert';
+alertSimpan.setAttribute('role', 'alert');
+alertSimpan.hidden = true;
+alertSimpan.innerHTML = '<span></span><button type="button">Coba lagi</button>';
+document.getElementById('clip-header')?.after(alertSimpan);
+const btnUlangSimpan = alertSimpan.querySelector('button');
+function gambarAlertSimpan() {
+  const n = simpanGagal.size;
+  alertSimpan.hidden = !n;
+  if (!n) return;
+  const akhir = [...simpanGagal.values()].pop();
+  alertSimpan.firstChild.textContent = akhir.teks + (n > 1 ? ` (+${n - 1} lagi belum tersimpan)` : '');
+}
+function catatGagal(kunci, teks, ulang) {
+  simpanGagal.delete(kunci);
+  simpanGagal.set(kunci, { teks, ulang, sesiId: S.currentSesiId || null });
+  gambarAlertSimpan();
+  setSesiSavedStatus(teks, true);
+}
+function beresGagal(kunci) {
+  if (!simpanGagal.delete(kunci)) return;
+  gambarAlertSimpan();
+  setSesiSavedStatus(simpanGagal.size ? statusTerakhir.text : 'Tersimpan ✓');
+}
+btnUlangSimpan.addEventListener('click', async () => {
+  btnUlangSimpan.disabled = true;
+  btnUlangSimpan.textContent = 'Menyimpan…';
+  try {
+    for (const g of [...simpanGagal.values()]) await g.ulang();
+  } finally {
+    btnUlangSimpan.disabled = false;
+    btnUlangSimpan.textContent = 'Coba lagi';
+  }
+});
 function setSesiSavedStatus(text, isError) {
+  statusTerakhir = { text, isError };
+  if (simpanGagal.size && text !== 'Menyimpan…') { text = 'Belum tersimpan'; isError = true; }
   sesiSaveStatus.textContent = text || '';
   // Teks sukses cuma konfirmasi sesaat (titik status di header global tetap jadi indikator permanen);
   // error & 'Menyimpan…' tetap tampil sampai statusnya berubah.
@@ -413,6 +455,16 @@ function syncIdleState() {
   root.toggleAttribute('data-sesi-empty', kosong);
 }
 S.sesi.on(({ to, reason }) => {
+  sembunyikanUndo();
+  // Simpanan gagal milik sesi yang ditinggalkan: mengulangnya dari sesi lain bisa menulis ke sesi yang salah.
+  // Dibuang dari panel, tapi user diberi tahu lewat toast yang menetap sampai ditutup.
+  const tertinggal = [...simpanGagal].filter(([, g]) => g.sesiId && g.sesiId !== (S.currentSesiId || null));
+  if (tertinggal.length) {
+    tertinggal.forEach(([k]) => simpanGagal.delete(k));
+    gambarAlertSimpan();
+    setSesiSavedStatus('');
+    showToast('Ada perubahan yang tidak tersimpan', 'error', { detail: tertinggal.map(([, g]) => g.teks).join('; ') + '. Buka lagi sesinya untuk cek dan ulangi.', duration: 0 });
+  }
   syncIdleState();
   updateEndSesiBtnState(); // satu-satunya penentu enable/disable Selesaikan/Keluar: ikut fase mesin
   if (reason === 'created' && to !== 'idle') {
@@ -430,9 +482,13 @@ const addPromises = new WeakMap(); // item -> Promise simpan yang sedang jalan (
 // bukan insert yang gagal) supaya tidak menggandakan baris. Melempar error kalau gagal.
 async function simpanItemSekali(item, sesiId, sudahCoba) {
   if (sudahCoba) {
-    const cek = await assertOk(await sesiFetch(`${SESI_ITEM_TABLE}?sesi_id=eq.${encodeURIComponent(sesiId)}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}&select=id&limit=1`), 'Gagal cek item');
+    const cek = await assertOk(await sesiFetch(`${SESI_ITEM_TABLE}?sesi_id=eq.${encodeURIComponent(sesiId)}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}&select=id,qty&limit=1`), 'Gagal cek item');
     const ada = await cek.json().catch(() => []);
-    if (Array.isArray(ada) && ada[0] && ada[0].id) { item._sesiItemId = ada[0].id; return; }
+    if (Array.isArray(ada) && ada[0] && ada[0].id) {
+      item._sesiItemId = ada[0].id;
+      if (ada[0].qty !== item.qty) persistUpdateQty(item);
+      return;
+    }
   }
   const postedQty = item.qty; // qty yang ikut terkirim di POST ini
   const res = await sesiFetch(SESI_ITEM_TABLE, {
@@ -481,16 +537,20 @@ function persistAddItem(item) {
         try {
           if (coba) await new Promise(r => setTimeout(r, 700));
           const sesiId = await ensureSesi();
-          await simpanItemSekali(item, sesiId, coba > 0);
+          await simpanItemSekali(item, sesiId, coba > 0 || !!item._gagalSimpan);
           await touchSesiUpdatedAt(sesiId);
           delete item._gagalSimpan;
+          beresGagal('add:' + item.kode_produk);
           setSesiSavedStatus('Tersimpan ✓');
           return true;
         } catch (err) { galat = err; }
       }
       item._gagalSimpan = true;
       console.error('[clipboard] gagal simpan item ke sesi', item.kode_produk, 'via', item._via, galat);
-      setSesiSavedStatus('Gagal simpan: ' + (galat && galat.message), true);
+      catatGagal('add:' + item.kode_produk, `${item.kode_produk} belum tersimpan: ${(galat && galat.message) || galat}`, () => {
+        const kini = S.clipboard.find(c => c.kode_produk === item.kode_produk && c._gagalSimpan);
+        return kini ? persistAddItem(kini) : beresGagal('add:' + item.kode_produk);
+      });
       if (S.showToast) S.showToast(`${item.kode_produk} belum tersimpan di server`, 'error', { detail: `${(galat && galat.message) || galat}. Produk tampil di Clipboard tapi belum masuk sesi; Export/Record akan mencoba menyimpannya lagi dan diblokir kalau tetap gagal.` });
       return false;
     } finally {
@@ -535,8 +595,21 @@ async function syncKebutuhanRsDariServer() {
   if (pid != null && typeof S.broadcastChecklistReload === 'function') S.broadcastChecklistReload();
 }
 
+// DELETE gagal belum tentu tidak jalan (responsnya bisa saja yang hilang): tanya server. Tidak bisa ditanya = anggap masih ada.
+async function sudahHilangDiServer(item, sesiId) {
+  const filter = item._sesiItemId ? `id=eq.${item._sesiItemId}` : `sesi_id=eq.${sesiId}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}`;
+  try {
+    const res = await assertOk(await sesiFetch(`${SESI_ITEM_TABLE}?${filter}&select=id`), 'Gagal cek item');
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length === 0;
+  } catch { return false; }
+}
+
+// Return true = sudah tidak ada di server; false = masih (atau mungkin masih) ada, pemanggil mengembalikan produknya.
 async function persistRemoveItem(item) {
-  if (!S.currentSesiId) return;
+  const sesiId = S.currentSesiId;
+  if (!sesiId) return true;
+  const kode = item.kode_produk;
   setSesiSavedStatus('Menyimpan…');
   try {
     // Dihapus selagi POST tambah masih jalan: tanpa menunggu, DELETE berjalan SEBELUM baris itu ada di server, lalu POST mendarat
@@ -545,13 +618,27 @@ async function persistRemoveItem(item) {
     if (menunggu) { try { await menunggu; } catch (_) { /* hasil dibaca dari item._sesiItemId */ } }
     const terhapus = item._sesiItemId
       ? await hapusItemSesiDiServer(`id=eq.${item._sesiItemId}`, item._sesiItemId, 'Gagal hapus item')
-      : await hapusItemSesiDiServer(`sesi_id=eq.${S.currentSesiId}&kode_produk=eq.${encodeURIComponent(item.kode_produk)}`, null, 'Gagal hapus item');
+      : await hapusItemSesiDiServer(`sesi_id=eq.${sesiId}&kode_produk=eq.${encodeURIComponent(kode)}`, null, 'Gagal hapus item');
     if (!terhapus) {
       setSesiSavedStatus('Tidak punya izin hapus', true);
       showToast('Produk tidak bisa dihapus', 'error', { detail: PESAN_TANPA_IZIN_HAPUS });
-      return false; // pemanggil mengembalikan produk ke clipboard
+      return false;
     }
-    await touchSesiUpdatedAt(S.currentSesiId);
+  } catch (err) {
+    if (!(await sudahHilangDiServer(item, sesiId))) {
+      // Sudah pindah sesi: tidak ada yang bisa diulang dari layar ini.
+      if (S.currentSesiId === sesiId) {
+        catatGagal('del:' + kode, `${kode} belum terhapus: ${err.message}`, () => (
+          S.clipboard.some(c => c.kode_produk === kode) ? removeFromClip(kode) : beresGagal('del:' + kode)));
+      }
+      showToast(`${kode} belum terhapus`, 'error', { detail: `${err.message}. Produknya dikembalikan ke Clipboard; hapus lagi atau klik "Coba lagi".` });
+      return false;
+    }
+  }
+  ['add:', 'qty:', 'del:'].forEach(p => beresGagal(p + kode));
+  // Sudah terhapus di server: kegagalan langkah susulan tidak boleh memunculkan produknya lagi.
+  try {
+    await touchSesiUpdatedAt(sesiId);
     await syncKebutuhanRsDariServer();
     // WORKAROUND: postgres_changes event DELETE ternyata gak reliable di Supabase
     // Realtime (dikonfirmasi manual: SQL DELETE langsung pun gak ngirim event apa-apa
@@ -559,10 +646,11 @@ async function persistRemoveItem(item) {
     // limitation di sisi Supabase, bukan config kita). Makanya penghapusan disiarin
     // manual lewat Broadcast begitu REST DELETE-nya sukses, bukan nunggu postgres_changes.
     if (typeof S.broadcastItemRemoved === 'function') S.broadcastItemRemoved(item);
-    setSesiSavedStatus('Tersimpan ✓');
   } catch (err) {
-    setSesiSavedStatus('Gagal hapus: ' + err.message, true);
+    console.warn('[hapus] langkah susulan gagal', err);
   }
+  setSesiSavedStatus('Tersimpan ✓');
+  return true;
 }
 
 // Simpan qty ke server — debounce PER ITEM, bukan satu timer global.
@@ -583,9 +671,13 @@ async function saveQtyNow(item, sesiId) {
     await assertOk(qtyRes, 'Gagal simpan qty');
     await touchSesiUpdatedAt(sesiId);
     if (S.sesiPeekCache) S.sesiPeekCache.delete(String(sesiId)); // isi "Lihat isi" sesi ini sudah usang
+    beresGagal('qty:' + item.kode_produk);
     if (!qtySaveTimers.size && qtyInflight.size <= 1) setSesiSavedStatus('Tersimpan ✓');
   } catch (err) {
-    setSesiSavedStatus('Gagal simpan qty: ' + err.message, true);
+    catatGagal('qty:' + item.kode_produk, `Qty ${item.kode_produk} belum tersimpan: ${err.message}`, () => {
+      const kini = S.clipboard.find(c => c._sesiItemId === item._sesiItemId); // qty yang SEKARANG tampil, bukan yang lama
+      return kini ? runQtySave(kini, sesiId) : beresGagal('qty:' + item.kode_produk);
+    });
   }
 }
 
@@ -641,7 +733,10 @@ let labelBerubah = false;
     clearTimeout(headerSaveTimer);
     setSesiSavedStatus('Menyimpan…');
     headerSavePending = true;
-    headerSaveTimer = setTimeout(async () => {
+    headerSaveTimer = setTimeout(simpanHeader, 700);
+  });
+});
+async function simpanHeader() {
       headerSavePending = false;
       headerSaveInflight++;
       try {
@@ -677,17 +772,16 @@ let labelBerubah = false;
         });
         await assertOk(hdrRes, 'Gagal simpan data sesi');
         if (kirimLabel && label === (S.inpLabel.value.trim() || null)) labelBerubah = false;
+        beresGagal('header');
         setSesiSavedStatus('Tersimpan ✓');
       } catch (err) {
-        setSesiSavedStatus('Gagal simpan: ' + err.message, true);
+        catatGagal('header', 'Data RS/Sales/PIC belum tersimpan: ' + err.message, simpanHeader);
       }
       } finally { headerSaveInflight--; }
-    }, 700);
-  });
-});
+}
 // Ada penulisan ke DB yang BELUM selesai (qty nunggu debounce / PATCH qty jalan / header nunggu debounce / PATCH header jalan)?
 // Dibaca isDirty() Konversian: modul dengan penulisan menggantung tidak boleh dibuang TTL/LRU.
-S.hasPendingSesiWrites = () => qtySaveTimers.size > 0 || qtyInflight.size > 0 || addInflight > 0 || headerSavePending || headerSaveInflight > 0;
+S.hasPendingSesiWrites = () => qtySaveTimers.size > 0 || qtyInflight.size > 0 || addInflight > 0 || headerSavePending || headerSaveInflight > 0 || simpanGagal.size > 0;
 
 // ---- Editing indicator: broadcast 'editing' pas fokus di salah satu field header,
 // biar kolaborator lain liat "lagi diedit siapa" — ini SOFT-locking (cuma sinyal),
@@ -744,9 +838,7 @@ function renderButuhBantuanBtn() {
   btnButuhBantuan.innerHTML = '<i class="ti ti-lifebuoy"></i><span class="cheb-label">' + (S.currentButuhBantuan ? 'Butuh Bantuan' : 'Minta Bantuan') + '</span>';
 }
 S.renderButuhBantuanBtn = renderButuhBantuanBtn;
-btnButuhBantuan.addEventListener('click', async () => {
-  S.currentButuhBantuan = !S.currentButuhBantuan;
-  renderButuhBantuanBtn();
+async function simpanBantuan() {
   try {
     const sesiId = await ensureSesi();
     S.markLocalWrite(SESI_TABLE, sesiId, 'butuh_bantuan', S.currentButuhBantuan);
@@ -754,14 +846,21 @@ btnButuhBantuan.addEventListener('click', async () => {
       method: 'PATCH',
       body: JSON.stringify({ butuh_bantuan: S.currentButuhBantuan, updated_at: new Date().toISOString() })
     }), 'Gagal simpan status bantuan');
+    beresGagal('bantuan');
     // Baru minta bantuan (bukan batalin) → langsung tawarin kirim link sesinya ke WA,
     // biar temen yang dihubungi bisa langsung klik & buka sesi yang sama.
     if (S.currentButuhBantuan && await S.showConfirmModal({ title: 'Minta Bantuan', text: 'Kirim link sesi ini ke WhatsApp sekarang?', okText: 'Ya, Kirim' })) {
       S.shareSesiToWhatsApp(sesiId, S.inpRs.value);
     }
   } catch (err) {
+    catatGagal('bantuan', 'Status bantuan belum tersimpan: ' + err.message, simpanBantuan);
     showToast('Gagal update status bantuan: ' + err.message, 'error');
   }
+}
+btnButuhBantuan.addEventListener('click', () => {
+  S.currentButuhBantuan = !S.currentButuhBantuan;
+  renderButuhBantuanBtn();
+  return simpanBantuan();
 });
 renderButuhBantuanBtn();
 
@@ -1331,20 +1430,59 @@ const hapusBerjalan = new Map(); // kode_produk -> Promise penghapusan ke server
 function removeFromClip(kode) {
   const idx = S.clipboard.findIndex(c => c.kode_produk === kode);
   const removed = idx === -1 ? null : S.clipboard[idx];
+  const sesiId = S.currentSesiId || null;
   S.clipboard = S.clipboard.filter(c => c.kode_produk !== kode);
   updateClipboard();
   S.renderResults(S.lastResults);
-  if (removed) {
-    const p = persistRemoveItem(removed).then(ok => {
-      if (ok !== false) return;
-      // Server menolak (tidak ada izin hapus): jangan biarkan layar berbohong — kembalikan ke posisi semula.
-      if (!S.clipboard.some(c => c.kode_produk === kode)) S.clipboard.splice(Math.min(idx, S.clipboard.length), 0, removed);
-      updateClipboard();
-      S.renderResults(S.lastResults);
+  if (!removed) return undefined;
+  const salinan = { ...removed };
+  const p = persistRemoveItem(removed).then(ok => {
+    if (ok !== false) return;
+    // Server menolak / gagal: jangan biarkan layar berbohong — kembalikan ke posisi semula (hanya di sesi yang sama).
+    if ((S.currentSesiId || null) !== sesiId) return;
+    if (undoKode === kode) sembunyikanUndo();
+    S.batalkanUndoHp?.();
+    if (!S.clipboard.some(c => c.kode_produk === kode)) S.clipboard.splice(Math.min(idx, S.clipboard.length), 0, removed);
+    updateClipboard();
+    S.renderResults(S.lastResults);
+  });
+  hapusBerjalan.set(kode, p);
+  p.finally(() => { if (hapusBerjalan.get(kode) === p) hapusBerjalan.delete(kode); });
+  // Di HP snackbar-nya milik mobile.js.
+  if (!window.matchMedia?.('(max-width:640px)').matches) tampilkanUndo(salinan, idx, sesiId);
+  return p;
+}
+
+// Snackbar "Urungkan" desktop, pola sama dengan HP (mobile.js).
+let undoEl = null, undoTimer = null, undoKode = null, undoAksi = null;
+function sembunyikanUndo() {
+  clearTimeout(undoTimer);
+  undoKode = null; undoAksi = null;
+  if (undoEl) undoEl.hidden = true;
+}
+function tampilkanUndo(salinan, idx, sesiId) {
+  const root = document.getElementById('app-root');
+  if (!root) return;
+  if (!undoEl) {
+    undoEl = document.createElement('div');
+    undoEl.className = 'clip-undo';
+    undoEl.setAttribute('role', 'status');
+    undoEl.innerHTML = '<span></span><button type="button">Urungkan</button>';
+    undoEl.querySelector('button').addEventListener('click', async () => {
+      const fn = undoAksi;
+      sembunyikanUndo();
+      if (!fn) return;
+      const ok = await fn().catch(() => false);
+      showToast(ok ? 'Produk dikembalikan' : 'Tidak bisa dikembalikan', ok ? 'success' : 'warning', ok ? undefined : { detail: 'Sesi berubah atau produk sudah ada lagi. Tambahkan dari Cari.' });
     });
-    hapusBerjalan.set(kode, p);
-    p.finally(() => { if (hapusBerjalan.get(kode) === p) hapusBerjalan.delete(kode); });
+    root.appendChild(undoEl);
   }
+  clearTimeout(undoTimer);
+  undoKode = salinan.kode_produk;
+  undoAksi = () => pulihkanItemKeClip(salinan, idx, sesiId);
+  undoEl.firstChild.textContent = `${String(salinan.nama_produk || salinan.kode_produk).slice(0, 48)} dihapus`;
+  undoEl.hidden = false;
+  undoTimer = setTimeout(sembunyikanUndo, 6500);
 }
 S.removeFromClip = removeFromClip;
 
@@ -3030,12 +3168,16 @@ S.btnClearAll.addEventListener('click', async () => {
         const knownId = (dihapus.find(it => it._sesiItemId) || {})._sesiItemId || null;
         const terhapus = await hapusItemSesiDiServer(`sesi_id=eq.${sesiIdSebelumnya}`, knownId, 'Gagal hapus item');
         if (!terhapus) throw new Error(PESAN_TANPA_IZIN_HAPUS);
+        beresGagal('clear');
       } catch (err) {
+        if (err.message !== PESAN_TANPA_IZIN_HAPUS) catatGagal('clear', 'Clipboard belum dikosongkan: ' + err.message, () => S.btnClearAll.click());
         console.error('[clear all] gagal hapus item di server:', err);
         showToast('Gagal menghapus item di server', 'error', { detail: err.message === PESAN_TANPA_IZIN_HAPUS ? 'Clipboard tidak dikosongkan. ' + err.message : 'Clipboard belum dikosongkan. Coba lagi. (' + err.message + ')' });
         return;
       }
     }
+    [...simpanGagal.keys()].filter(k => /^(add|qty|del):/.test(k)).forEach(beresGagal);
+    sembunyikanUndo();
     S.clipboard = [];
     updateClipboard();
     S.renderResults(S.lastResults);
@@ -3076,7 +3218,9 @@ async function persistModeSwastaOutput(swasta) {
       method: 'PATCH',
       body: JSON.stringify({ mode_harga_swasta: swasta, updated_at: new Date().toISOString() })
     }), 'Gagal simpan mode harga');
+    beresGagal('mode');
   } catch (err) {
+    catatGagal('mode', 'Mode harga belum tersimpan: ' + err.message, () => persistModeSwastaOutput(S.modeSwastaOutput));
     console.error('Gagal simpan mode harga ke server', err);
     showToast('Mode harga berubah di layar ini, tapi gagal disimpan', 'error', { detail: 'Kolaborator lain belum ikut tersinkron. Coba lagi.' });
   }

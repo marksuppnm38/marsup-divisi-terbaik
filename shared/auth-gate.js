@@ -377,7 +377,8 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
   }
   function resetTurnstile() {
     turnstileToken = null;
-    if (window.turnstile && turnstileWidgetId != null) window.turnstile.reset(turnstileWidgetId);
+    // Gate bisa sudah dicopot dari DOM (login ulang di tempat menutupnya seketika): reset tidak boleh melempar.
+    try { if (window.turnstile && turnstileWidgetId != null) window.turnstile.reset(turnstileWidgetId); } catch (_) { /* abaikan */ }
   }
   // Idempoten: render sekali; gate yang ditempel ulang (login lagi setelah logout) cukup di-reset.
   afterShow = (reattach) => {
@@ -509,8 +510,70 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
     }
   }
 
+  // ── LOGIN ULANG DI TEMPAT ──
+  // Halaman yang menyimpan isian bisa "menahan" sesi habis: modulnya tidak dibongkar, dia sendiri yang menampilkan
+  // tombol masuk. Tanpa penahan (modul lain) perilakunya sama seperti dulu. Logout sengaja tidak pernah ditahan.
+  let holder = null;      // { onLost(), onRestored() }
+  let lost = null;        // { uid, token, email } selama sesi habis dan sedang ditahan
+  let lastSession = null;
+  const logoutSengaja = () => {
+    try { return Date.now() - Number(localStorage.getItem('pnm_logout_at') || 0) < 10000; } catch (_) { return false; }
+  };
+  function markLost() {
+    if (lost) return true;
+    if (!holder || !authedUserId) return false;
+    lost = { uid: authedUserId, token: lastSession?.access_token, email: lastSession?.user?.email };
+    try { holder.onLost(); } catch (e) { console.error('[auth-gate] onLost gagal:', e); }
+    return true;
+  }
+  function restore() {
+    authedUserId = lost.uid;
+    lost = null;
+    hideGate();
+    try { holder?.onRestored(); } catch (e) { console.error('[auth-gate] onRestored gagal:', e); }
+  }
+  function abandon() { // menyerah: kembali ke perilaku logout biasa (bongkar modul, tampilkan gate)
+    lost = null;
+    hasBeenReady = false;
+    showGate();
+    if (typeof onLoggedOut === 'function') onLoggedOut();
+  }
+  window.PNMGate = {
+    hold(h) {
+      holder = h;
+      return () => {
+        if (holder !== h) return;
+        holder = null;
+        // Pindah modul selagi sesi habis: modul tujuan tidak bisa jalan tanpa login.
+        if (lost) setTimeout(() => { if (lost && !holder) abandon(); }, 0);
+      };
+    },
+    sessionExpired: () => markLost(),
+    isLost: () => !!lost,
+    openLogin() {
+      if (!lost) return;
+      const { uid } = lost;
+      showGate('Sesi kamu habis. Masuk lagi, isian di halaman tetap ada.');
+      authedUserId = uid;
+      if (lost.email && emailInput) emailInput.value = lost.email;
+      showRetry('Kembali ke halaman', hideGate);
+      passwordInput?.focus();
+    },
+  };
+
   const AUTH_EVENTS_YANG_MEMICU_GATE = new Set(['SIGNED_IN', 'INITIAL_SESSION']);
   window.PNMAuth.onAuthStateChange((event, session) => {
+    if (lost) {
+      if (!session) { if (logoutSengaja()) abandon(); return; }
+      if (session.user.id === lost.uid) {
+        // SIGNED_IN juga menembak saat tab kembali fokus dengan token lama: itu belum login ulang.
+        if (event === 'TOKEN_REFRESHED' || session.access_token !== lost.token) { lastSession = session; restore(); }
+        return;
+      }
+      abandon(); // akun lain: state akun lama tidak boleh terbawa. Lanjut ke jalur login biasa.
+    }
+    if (session) lastSession = session;
+    else if (hasBeenReady && !logoutSengaja() && markLost()) return;
     if (session && AUTH_EVENTS_YANG_MEMICU_GATE.has(event)) {
       checkWhitelistAndProceed(session);
     } else if (!session) {

@@ -258,6 +258,7 @@ export function installAutoRecord(S) {
         body: JSON.stringify({ target: 'konversi', data: payload }),
         signal: ctl.signal
       });
+      if (res.status === 401) { S.showGate('Sesi kamu habis, silakan masuk lagi.'); throw new Error('Sesi login habis.'); }
       raw = await res.text();
     } catch (err) {
       if (err && err.name === 'AbortError') throw new Error('Sheet belum merespons dalam 45 detik — barisnya mungkin SUDAH masuk, cek Sheet dulu sebelum coba lagi supaya gak dobel.');

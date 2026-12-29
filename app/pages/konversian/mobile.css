@@ -104,6 +104,10 @@
   /* Bar aksi: polos di dalam .kd-panel (tanpa kaca, bayangan, atau radius sendiri) */
   .kd-bar { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 6px 4px 18px; }
   .kd-bar[hidden] { display: none; }
+  .kd-bar [hidden] { display: none !important; }
+  .kd-bar.is-dua { flex-wrap: wrap; row-gap: 6px; padding: 8px 8px 6px; }
+  .kd-bar.is-dua > .kd-info { flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 8px; }
+  .kd-bar.is-dua > .kd-btn { flex: 1 1 0; }
   .kd-info > .kd-main { white-space: normal; overflow: visible; line-height: 1.25; overflow-wrap: anywhere; } /* ringkasan boleh dua baris */
   .kd-bar[data-bar="kb"] { padding-left: 14px; }
   .kd-bar[data-bar="kb"] .kd-info > .kd-main { font-size: 13px; }
@@ -204,6 +208,8 @@
   .ks-total b { font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
   .ks-note { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
   .ks-note:empty { display: none; }
+  .ks-done { display: flex; flex-direction: column; gap: 8px; }
+  .ks-done[hidden], .ks-done [hidden] { display: none; }
   .ks-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 4px; color: var(--accent-text); font-size: 14px; font-weight: 600; }
 
   /* Snackbar Undo: solid inverse (latar --text, teks --bg), di atas panel dock. Bayangan tipis boleh: tidak ada scrim di belakangnya. */

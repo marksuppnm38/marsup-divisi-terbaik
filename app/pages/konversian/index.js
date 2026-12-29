@@ -378,6 +378,7 @@ let _globalOffs = [];
 // sekarang cuma untuk pembersih NON-listener (ResizeObserver, pembatalan rAF, dst) yang hidup sampai unmount().
 const _bindings = createGlobalBindings();
 let _suspended = false;
+let _lepasSesi = null; // lepas "penahan sesi habis" (PNMGate) saat modul diparkir / dibuang
 // Pintu suspend()/resume()/isDirty() level modul ke closure mount() yang aktif (pola sama dengan _syncSesiUrl);
 // di-null di unmount(). Modul yang belum selesai mount / sudah dibongkar: isDirty() false, suspend/resume no-op.
 let _lifecycle = null;
@@ -1205,6 +1206,8 @@ S.shareSesiToWhatsApp = shareSesiToWhatsApp;
 // konversian basi ketinggalan di belakang gate) — pola identik 401
 // handling di dashboard/index.js dan stok/index.js.
 function showGate(msg) {
+  // Login ulang di tempat: modul tetap terpasang, isian & modal tidak hilang (lihat PNMGate di shared/auth-gate.js).
+  if (window.PNMGate?.sessionExpired()) return;
   S.stokAccessToken = null;
   S.currentUser = null;
   if (typeof S.unsubscribeFromSesiRealtime === 'function') S.unsubscribeFromSesiRealtime();
@@ -1212,6 +1215,30 @@ function showGate(msg) {
   PNMAuth.logout();
 }
 S.showGate = showGate;
+
+let barLogin = null;
+const penahanSesi = {
+  onLost() {
+    S.stokAccessToken = null;
+    const root = document.getElementById('app-root');
+    if (!root || barLogin) return;
+    barLogin = document.createElement('div');
+    barLogin.className = 'konv-relogin';
+    barLogin.setAttribute('role', 'alert');
+    barLogin.innerHTML = '<span>Sesi login habis. Isian kamu masih ada.</span><button type="button">Masuk lagi</button>';
+    barLogin.querySelector('button').addEventListener('click', () => window.PNMGate.openLogin());
+    root.appendChild(barLogin);
+  },
+  onRestored() {
+    barLogin?.remove();
+    barLogin = null;
+    S._sessionKickAt = 0;
+    setTimeout(syncRealtimeAuth, 0); // jangan panggil SDK dari dalam callback auth
+    S.showToast?.('Sudah masuk lagi', 'success', { detail: 'Ulangi aksi yang tadi gagal.' });
+  },
+};
+S.tahanSesi = () => { _lepasSesi = window.PNMGate?.hold(penahanSesi) || null; };
+S.tahanSesi();
 
 // checkWhitelist() (dulu di sini, lihat "SECURITY FIX 2026-08-18" di git
 // history) SUDAH DIHAPUS — itu adalah query allowed_users KEDUA untuk
@@ -1254,7 +1281,7 @@ const __konvAuthUnsub = PNMAuth.onAuthStateChange((event, session) => {
   // Logout (termasuk dari tab lain, atau 401 → showGate): pointer sesi akun ini jangan terbawa ke
   // akun berikutnya di tab yang sama. Ini cuma separuh pengamannya: listener ini mati begitu modul
   // di-unmount, jadi logout dari modul lain ditangkap oleh uid yang ikut disimpan di pointer.
-  if (event === 'SIGNED_OUT') { sesiPointer.clear(); S.cariState.clear(); }
+  if (event === 'SIGNED_OUT' && !window.PNMGate?.isLost()) { sesiPointer.clear(); S.cariState.clear(); }
 });
 S.__konvAuthUnsub = __konvAuthUnsub;
 
@@ -6217,6 +6244,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
       },
       body: JSON.stringify({ target: 'konversi', data: sheetPayload })
     });
+    if (res.status === 401) { showGate('Sesi kamu habis, silakan masuk lagi.'); throw new Error('Sesi login habis.'); }
     // Apps Script kadang balikin halaman HTML (bukan JSON) walau row-nya SUDAH
     // kesimpen di Sheet — biasanya karena ada kode SETELAH appendRow() di
     // doPost yang throw exception gak ke-catch, jadi Google keburu ngasih
@@ -6591,6 +6619,7 @@ S.convManualSearch = convManualSearch;
   function suspendKonversian() {
     if (_suspended) return;
     _suspended = true;
+    _lepasSesi?.(); _lepasSesi = null;
     // 1. Popup kecil ditutup dulu (selagi DOM masih terpasang), supaya tidak muncul terbuka saat balik.
     try { S.setClipMoreOpen?.(false); } catch (err) { console.warn('konversian suspend: tutup menu more gagal', err); }
     try { if (S.acBox) S.acBox.style.display = 'none'; } catch { /* acBox belum ada */ }
@@ -6645,6 +6674,7 @@ S.convManualSearch = convManualSearch;
   async function resumeKonversian() {
     if (!_suspended) return;
     _suspended = false;
+    S.tahanSesi?.();
     try { _bindings.sambung(); } catch (err) { console.error('konversian resume: pasang listener gagal', err); }
     if (!_shortcutOff) { try { _shortcutOff = installShortcuts('konversian', konvHandlers); } catch (err) { console.error('konversian resume: pasang shortcut gagal', err); } }
     _bodyParked.forEach((el) => document.body.appendChild(el));
@@ -6701,6 +6731,7 @@ export function unmount() {
   _mountGen++;
   _syncSesiUrl = null;
   if (_penjagaTutup) { window.removeEventListener('beforeunload', _penjagaTutup); _penjagaTutup = null; }
+  _lepasSesi?.(); _lepasSesi = null;
   _lifecycle = null; // unmount() boleh jalan SETELAH suspend() dan saat DOM terlepas (TTL / LRU / logout): semua langkah di bawah harus tahan itu
   _suspended = false;
   _bodyParked = []; // elemen <body> yang dicabut suspend() ikut dibuang (mereka tidak lagi ada di dokumen)

@@ -103,6 +103,7 @@ export function installMobileNav(S) {
         <div class="kd-slot" id="konv-slot">
           <div class="kd-bar" data-bar="clip" hidden>
             <div class="kd-info"><span class="kd-sub" data-f="sub"></span><b class="kd-main" data-f="main"></b></div>
+            <button type="button" class="kd-btn" data-act="kirim-alt" hidden></button>
             <button type="button" class="kd-btn is-primary" data-act="kirim">Kirim</button>
           </div>
           <div class="kd-bar" data-bar="conv" hidden>
@@ -207,7 +208,13 @@ export function installMobileNav(S) {
       <a class="ks-link" data-f="drive-open" href="#" target="_blank" rel="noopener" hidden><i class="ti ti-external-link"></i> Buka folder di Drive</a>
       <button type="button" class="kd-btn is-record kd-wide" data-proxy="btn-record"><i class="ti ti-clipboard-check"></i> Record Konversi</button>
       <div class="ks-note" data-f="brand" hidden></div>
-      <div class="ks-note" data-f="record-hint"></div>`, 'Kirim penawaran');
+      <div class="ks-note" data-f="record-hint"></div>
+      <div class="ks-done" data-f="done" hidden>
+        <div class="ks-note" data-f="done-sub"></div>
+        <button type="button" class="kd-btn kd-wide" data-done="clip-done-link">Salin link Drive</button>
+        <button type="button" class="kd-btn kd-wide" data-done="clip-done-alt"></button>
+        <button type="button" class="kd-btn kd-wide" data-done="clip-done-work">Export atau ubah lagi</button>
+      </div>`, 'Kirim penawaran');
 
   // Sheet pilihan generik (dipakai section & filter Kebutuhan RS): S.pilihHp(judul, [{v,label,icon,desc,on,danger}]) -> v | null
   const pickSheet = makeSheet('konv-pick-sheet', 'Pilihan', '<div data-list></div>', '');
@@ -357,9 +364,22 @@ export function installMobileNav(S) {
   const modeSwasta = () => !!S.modeSwastaOutput;
   function renderBars(sc) {
     const n = (S.clipboard || []).length;
-    fld('clip', 'sub').textContent = `${n} produk · ${modeSwasta() ? 'Swasta' : 'e-Katalog'}`;
+    // Footer desktop (kartu "Konversi selesai", "Record revisi") tersembunyi di HP: bar ini yang mengikuti state-nya (finish-state.js).
+    const selesai = q('clip-done')?.hidden === false;
+    const revisi = !selesai && !!S.sesi?.isClosed && q('btn-record')?.dataset.label === 'Record revisi';
+    fld('clip', 'sub').textContent = selesai ? txt(q('clip-done-title'))
+      : revisi ? 'Beda dari Record terakhir' : `${n} produk · ${modeSwasta() ? 'Swasta' : 'e-Katalog'}`;
     fld('clip', 'main').textContent = txt(q('clip-total-harga')) || 'Rp 0';
-    bars.clip.querySelector('[data-act=kirim]').disabled = n === 0;
+    const utama = bars.clip.querySelector('[data-act=kirim]');
+    const alt = bars.clip.querySelector('[data-act=kirim-alt]');
+    // textContent hanya diganti kalau berubah, supaya observer tidak berputar.
+    const teks = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+    teks(utama, selesai ? txt(q('clip-done-main')) : revisi ? 'Record revisi' : 'Kirim');
+    utama.disabled = selesai ? !!q('clip-done-main')?.disabled : revisi ? !!q('btn-record')?.disabled : n === 0;
+    utama.dataset.proxy = selesai ? 'clip-done-main' : revisi ? 'btn-record' : '';
+    alt.hidden = !selesai && !revisi;
+    bars.clip.classList.toggle('is-dua', !alt.hidden); // dua tombol: info pindah ke baris sendiri
+    teks(alt, selesai ? 'Opsi' : 'Kirim');
     const r = rows();
     const go = bars.conv.querySelector('[data-act=conv-go]');
     if (r.length) {
@@ -447,6 +467,17 @@ export function installMobileNav(S) {
     const href = open && open.getAttribute('href'); const shown = !!(open && href && href !== '#' && getComputedStyle(open).display !== 'none');
     link.hidden = !shown; if (shown) link.href = href;
     set('record-hint', txt(q('clip-record-hint')));
+    const rec = sendSheet.querySelector('[data-proxy=btn-record]');
+    const label = ' ' + (q('btn-record')?.dataset.label || 'Record Konversi');
+    if (rec.lastChild.textContent !== label) rec.lastChild.textContent = label;
+    const done = q('clip-done')?.hidden === false;
+    sendSheet.querySelector('[data-f=done]').hidden = !done;
+    rec.hidden = done; // sama dengan desktop: sudah selesai = tidak ada tombol Record
+    if (done) {
+      set('done-sub', `${txt(q('clip-done-title'))}. ${txt(q('clip-done-sub'))}`);
+      sendSheet.querySelector('[data-done=clip-done-link]').hidden = q('clip-done-link').hidden;
+      sendSheet.querySelector('[data-done=clip-done-alt]').textContent = txt(q('clip-done-alt'));
+    }
     sendSheet.querySelector('[data-send=wa]').disabled = n === 0;
     sendSheet.querySelector('[data-send=salin]').disabled = n === 0;
     syncProxies(sendSheet);
@@ -551,6 +582,7 @@ export function installMobileNav(S) {
   // ══ Undo + hapus item ══
   let snackTimer = null;
   function hideSnack() { clearTimeout(snackTimer); snack.hidden = true; snack._undo = null; }
+  S.batalkanUndoHp = hideSnack; // hapus ditolak/gagal: produknya dikembalikan clipboard.js, snackbar ikut hilang
   function showSnack(teks, undo) {
     clearTimeout(snackTimer);
     snack.querySelector('.ksn-t').textContent = teks;
@@ -702,7 +734,8 @@ export function installMobileNav(S) {
   dock.addEventListener('click', e => {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
-    if (act === 'kirim') openSheet('send');
+    if (act === 'kirim') { if (a.dataset.proxy) q(a.dataset.proxy)?.click(); else openSheet('send'); }
+    else if (act === 'kirim-alt') openSheet('send');
     else if (act === 'conv-go') (rows().length ? q('btn-conv-add-all') : q('btn-conv-proses'))?.click();
     else if (act === 'kb-item') q('btn-permintaan')?.click();
     else if (act === 'prj-new') root.querySelector('#prj-root [data-act="new-toggle"]')?.click();
@@ -731,6 +764,8 @@ export function installMobileNav(S) {
     if (e.target.closest('[data-close]')) return dismiss('sheet-send');
     const m = e.target.closest('.ks-seg button');
     if (m) { q(m.dataset.mode === 'swasta' ? 'com-swasta' : 'com-ekat')?.click(); setTimeout(syncSend, 0); return; }
+    const d = e.target.closest('[data-done]');
+    if (d) { await dismiss('sheet-send'); q(d.dataset.done)?.click(); schedule(); return; }
     const s = e.target.closest('[data-send]');
     if (s) { if (!s.disabled && S.kirimDaftarProduk) await S.kirimDaftarProduk(s.dataset.send === 'wa' ? 'whatsapp' : 'salin'); return; }
     const p = e.target.closest('[data-proxy]');
@@ -822,6 +857,9 @@ export function installMobileNav(S) {
     .forEach(id => watch(q(id), deep));
   watch(brandEl, { attributes: true, attributeFilter: ['class', 'hidden'], childList: true, characterData: true, subtree: true });
   watch(convResults, { childList: true, subtree: true });
+  const moDone = new MutationObserver(schedule);
+  [q('clip-done'), q('btn-record')].forEach(el => { if (el) moDone.observe(el, { attributes: true, attributeFilter: ['hidden', 'disabled', 'data-label'], childList: true, characterData: true, subtree: true }); });
+  cleanups.push(() => moDone.disconnect());
   watch(S.resultsEl, { childList: true });
   watch(S.sesiList, { childList: true });
   watch(root, { attributes: true, attributeFilter: ['data-sesi-empty', 'data-subtab'] });
