@@ -11,7 +11,7 @@
 // user actually navigates there). Keep this file lightweight forever;
 // anything with real logic belongs in index.js, not here.
 //
-// Judul = teks tampilan (Product Manager, 2026-11): satu bahasa, satu-dua kata. Nilai `id` TIDAK BOLEH berubah --
+// Judul = teks tampilan: satu bahasa, satu-dua kata. Nilai `id` TIDAK BOLEH berubah --
 // dipakai router, bookmark, dan switchView().
 // id here is the URL sub-segment (`#crud-produk/<id>`) AND is passed
 // straight into crud-produk's existing switchView(id) — the two need to

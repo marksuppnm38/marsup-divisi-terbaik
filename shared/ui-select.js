@@ -15,7 +15,7 @@
 // di document.body menangkap select.filter-select yang muncul belakangan (halaman SPA).
 // Select yang sudah diproses ditandai data-ui-select="1" supaya gak diproses dua kali.
 //
-// 2026-11-17: cakupan diperluas ke select.conv-select (Converter: "Jenis kode" + "Kolom yang
+// cakupan diperluas ke select.conv-select (Converter: "Jenis kode" + "Kolom yang
 // disalin"). Beda perlakuan dari select.filter-select (yang itu = filter/urutan di toolbar):
 //  - Varian "pilihan" (bukan filter): tombol TIDAK ikut ter-highlight biru (nilai default-nya
 //    bukan "belum difilter", cuma pilihan biasa), label tidak dipotong 170px, menu boleh lebih
@@ -43,7 +43,7 @@ function enhance(select) {
 
   // filter-select = filter/urutan toolbar (highlight kalau aktif); selain itu = pilihan biasa
   const isChoice = !select.classList.contains('filter-select');
-  // 2026-11-24: select.f-select = isian form (modal Produk). Tampil seperti input penuh: tanpa ikon depan,
+  // select.f-select = isian form (modal Produk). Tampil seperti input penuh: tanpa ikon depan,
   // lebar mengikuti kolom, kunci (disabled) tampil sebagai isian terkunci, dan penanda .is-changed ikut disalin.
   const isField = select.classList.contains('f-select');
   const wrap = document.createElement('div');

@@ -162,7 +162,7 @@ function readFileAsAsset(file, trim) {
 
 // Aset kop/footer/TTD ada di bucket PRIVAT 'Signatures' (BUKAN folder assets/ yang bisa diunduh siapa pun
 // tanpa login). Path di konfigurasi berbentuk 'signatures:<nama file>'. Diambil lewat signed URL
-// (sesi login aktif; policy storage.objects: hanya allowed_users), lalu dibaca jadi dataURL supaya
+//, lalu dibaca jadi dataURL supaya
 // canvas tidak ke-taint dan jalur docx (data:) tetap jalan. Path biasa dilewatkan apa adanya.
 const SPP_SIGNATURES_PREFIX = 'signatures:';
 const SPP_SIGNATURES_BUCKET = 'Signatures';

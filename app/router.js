@@ -753,22 +753,8 @@ async function render() {
   }
 }
 
-// 404 (sesi lanjutan -- "stop being polite about it"): the old fallback for
-// an unrecognized module ("Halaman X belum dipindah ke SPA" + a link to a
-// legacy .html that in most cases no longer exists either) read as if the
-// app was still mid-migration and apologizing for it. It isn't anymore --
-// ROUTES/SUBROUTES above cover every real route. Anything that lands here
-// now is either a stale bookmark or someone hand-editing the URL bar to go
-// spelunking for hidden pages/IDs, so the message doesn't need to be gentle
-// about it -- AND (sesi lanjutan lagi, per report: known module + fake
-// sub-path just quietly re-showed the real page, "mbalik dengan aman ke
-// crud") it now ends the session instead of just scolding, same rule for
-// every module. escalateMessage() keeps a per-browser counter (localStorage,
-// survives reloads/new tabs, resets never -- that's the point) and gets
-// progressively less patient the more times the SAME browser hits a
-// nonexistent route. escapeHtml() exists because the attempted path is
-// attacker/user-controlled (comes straight from location.pathname) and the
-// old code interpolated it into innerHTML raw.
+// Route tak dikenal (bookmark basi atau URL diketik manual): sesi diakhiri, pesannya makin keras tiap kali
+// (counter per-browser di localStorage). Path berasal dari location.pathname, WAJIB di-escapeHtml sebelum innerHTML.
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;

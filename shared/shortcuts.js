@@ -62,10 +62,10 @@ export const BROWSER_RESERVED = [
 // SENGAJA TANPA PINTASAN (mengubah data atau membuang pekerjaan, harus lewat klik): Record Konversi,
 // Hapus semua, Logout. Record tetap dikirim dengan Ctrl+Enter DI DALAM dialognya (konv.dialog.submit),
 // jadi tetap ada langkah klik yang disengaja.
-// Selesaikan Sesi (Alt+Shift+S) dan Keluar dari Sesi (Alt+Shift+L) SEKARANG punya pintasan (2026-11-18):
+// Selesaikan Sesi (Alt+Shift+S) dan Keluar dari Sesi (Alt+Shift+L) SEKARANG punya pintasan:
 // keduanya cuma MENGKLIK tombolnya, jadi pengaman bawaan tetap jalan -- Selesaikan Sesi tetap membuka dialog
 // konfirmasi "Ya, Selesaikan" (pintasan TIDAK menyelesaikan sesi langsung), Keluar dari Sesi cuma membersihkan
-// tampilan lokal (sesi tetap 'berjalan' di server).
+// tampilan lokal.
 export const SHORTCUTS = [
   // ─── global ───
   { id: 'nav.search', page: '*', combo: '/', scope: 'page', external: 'app/pages/nav/nav.js',

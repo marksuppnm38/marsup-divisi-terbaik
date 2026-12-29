@@ -2,11 +2,6 @@
 //
 // Halaman stok = panel upload + 3 tab data (Siap tayang, Kelengkapan, Riwayat). Di HP dock membuka pemilih file
 // atau pindah tab. Tidak ada logika upload/precheck di sini.
-//
-// COORD LOG
-//   2026-11-29: file baru (DESIGN.md diterapkan ke stok). Visual saja. — Claude
-//   2026-12-16: scrollspy diganti tab. — Claude
-//   2026-12-14: komentar header diperbarui (header sekarang solid); tidak ada perubahan kode. — Claude
 
 import { installMobileShell } from '../../mobile-shell.js';
 

@@ -1,7 +1,7 @@
 // salin.js — logika murni tombol salin di halaman detail Produk (tanpa DOM global / jaringan).
 // Dites di salin.test.mjs. Dipakai index.js: klik tombol [data-salin] (nilai tetap) atau [data-salin-from=<id>]
 // (nilai dibaca langsung dari elemen sumber saat diklik, jadi selalu yang tampil sekarang, termasuk yang baru diketik).
-// 2026-12-10: dibuat — salin satu per satu untuk isian upload eKat (deskripsi, AKD, masa berlaku, harga).
+// dibuat — salin satu per satu untuk isian upload eKat (deskripsi, AKD, masa berlaku, harga).
 
 export const TEKS_KOSONG = new Set(['', '\u2014', '-']); // "—" dan "-" = placeholder kosong, bukan isi yang layak disalin
 

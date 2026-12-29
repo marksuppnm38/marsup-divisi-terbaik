@@ -2,8 +2,8 @@
    STOK — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
    Cangkang (header solid, dock, sheet) ada di app/mobile-shell.css; file ini hanya menata isi halaman.
    Hapus file ini + baris installStokMobile = kembali ke tampilan sebelumnya. Desktop/tablet tidak tersentuh.
-   2026-11-29 (DESIGN.md diterapkan ke stok): kartu rapat, target sentuh >=44px, ruang untuk dock. — Claude
-   2026-12-14: isi halaman disejajarkan dengan chrome HP (kontrol >=44px + input 16px, radius --r-*, .data-wrap tanpa border, Riwayat kartu sampai 640px, dialog konfirmasi). — Claude
+   kartu rapat, target sentuh >=44px, ruang untuk dock.
+   isi halaman disejajarkan dengan chrome HP (kontrol >=44px + input 16px, radius --r-*, .data-wrap tanpa border, Riwayat kartu sampai 640px, dialog konfirmasi).
    ══════════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 640px) {

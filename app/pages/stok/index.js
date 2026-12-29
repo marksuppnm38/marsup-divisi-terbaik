@@ -170,10 +170,6 @@ export async function mount(container) {
   container.innerHTML = STOK_MARKUP;
   try { _mobileCleanup = installStokMobile(container); } catch (err) { console.error('stok: lapisan HP gagal dipasang', err); }
 
-  // theme-init: DIHAPUS dari halaman ini. Toggle stok sudah dihapus (lihat
-  // markup.js) dan tema sekarang dipasang global, sinkron di <head>, oleh
-  // shared/theme-init.js (window.PNMTheme) -- halaman cukup membaca
-  // <html data-theme>, tidak menyetelnya sendiri.
 
   // Reset state tiap mount() -- lihat komentar di deklarasi variabel di atas.
   stokCurrentEmail = null;
@@ -184,18 +180,8 @@ export async function mount(container) {
   stokMatchedRows = null;
   stokSkippedRows = null;
 
-  // ══════════════════════════════════════════
-  // AUTH — sesi kesembilan belas: per-page gate (auth-gate/gate-email/
-  // gate-password/gate-login-btn, showApp()/showGate(), local
-  // onAuthStateChange subscription) DIHAPUS SELURUHNYA -- router.js gak
-  // pernah mount() modul ini sampai shared/auth-gate.js konfirmasi sesi
-  // valid + whitelisted duluan, jadi begitu mount() jalan sesi SUDAH
-  // PASTI ada. stokCurrentEmail (dipakai buat catat "siapa yang upload"
-  // di riwayat) sekarang diisi sekali di sini lewat PNMAuth.getUser(),
-  // bukan lagi dari onAuthStateChange callback. accessToken tetap diambil
-  // fresh tiap request lewat window.PNMAuth.getAccessToken() di titik-titik
-  // fetch() di bawah (gak berubah dari sesi ketujuh belas).
-  // ══════════════════════════════════════════
+  // AUTH ditangani shared/auth-gate.js sebelum mount(). stokCurrentEmail (catatan siapa yang upload) diisi sekali di sini;
+  // accessToken diambil fresh tiap request lewat PNMAuth.getAccessToken().
   window.PNMAuth.getUser().then((user) => { stokCurrentEmail = user?.email || null; });
   renderLastStatus();
   renderHistory();

@@ -293,12 +293,7 @@ async function rpcNet(fn, params){
   // yang aktif, bukan snapshot yang mungkin udah gak valid.
   const accessToken = await window.PNMAuth.getAccessToken();
   if (!accessToken) {
-    // Sesi kesembilan belas: dulu manggil showGate() (fungsi lokal modul
-    // ini, sudah dihapus bareng auth-gate). Sekarang cukup logout() --
-    // itu men-triggerkan window.PNMAuth.onAuthStateChange(null) yang
-    // didengarkan shared/auth-gate.js, yang otomatis nampilin gate lagi
-    // DAN (lewat router.js's onLoggedOut) unmount modul ini + bersihin
-    // container, jadi gak ada UI dashboard basi ketinggalan di belakang gate.
+    // logout() memicu onAuthStateChange(null); shared/auth-gate.js menampilkan gate dan router meng-unmount modul ini.
     window.PNMAuth.logout();
     throw new Error('unauthorized: no access token');
   }

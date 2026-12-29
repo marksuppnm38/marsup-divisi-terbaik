@@ -4,9 +4,6 @@
 //
 // Sumber daftar modul TETAP rail asli (#app-nav .pw-nav-item[data-module]): file ini hanya menentukan urutan dan
 // kelompoknya. Izin akun (nav/perm-view.js) sudah menyaring rail, jadi grup yang semua modulnya tersembunyi hilang sendiri.
-//
-// COORD LOG
-//   2026-12-14: file baru (patch chrome HP). Satu sumber pengelompokan untuk kedua cangkang HP. — Claude
 
 export const GROUP_LAINNYA = 'Lainnya';
 

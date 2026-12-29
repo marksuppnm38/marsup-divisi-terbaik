@@ -502,7 +502,7 @@
   background:var(--surface);color:var(--text);outline:none;
 }
 #app-root .kb-picker-filter:focus{border-color:var(--accent)}
-/* 2026-11-25: hitungan (N) = label kecil di ujung kanan kolom cari, bukan di placeholder */
+/* hitungan (N) = label kecil di ujung kanan kolom cari, bukan di placeholder */
 #app-root .kb-picker-filter-wrap{position:relative;margin-bottom:6px}
 #app-root .kb-picker-filter-wrap .kb-picker-filter{margin-bottom:0;padding-right:40px}
 #app-root .kb-picker-count{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:10.5px;color:var(--text-muted);pointer-events:none}
@@ -1097,7 +1097,7 @@
 #app-root .rsum-clear:focus-visible,
 #app-root .riwayat-card button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* ============================================================
-   PROJECT (2026-10-12) — tab pengelompokan konversi per instansi.
+   PROJECT — tab pengelompokan konversi per instansi.
    Semua class berawalan .prj-, pakai token yang sama kayak Riwayat
    (class .rcard, .rc-head, .rc-stats, .rc-act dipakai ulang langsung).
    ============================================================ */
@@ -1182,7 +1182,7 @@
   #app-root .prj-sesi-cov{width:100%}
 }
 
-/* PROJECT: level Transaksi + nilai (2026-10-12) */
+/* PROJECT: level Transaksi + nilai */
 #app-root .prj-trx-form{display:none;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
 #app-root .prj-trx-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 #app-root .prj-trx-fields .prj-tool select.prj-input{padding-right:6px}
@@ -1206,7 +1206,7 @@
 #app-root .prj-harga{width:104px;height:26px;padding:0 6px;font-size:12px;font-family:inherit;text-align:right;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px}
 #app-root .prj-harga:disabled{opacity:.4}
 
-/* PROJECT: panel konfirmasi ke Riwayat (2026-10-12) */
+/* PROJECT: panel konfirmasi ke Riwayat */
 #app-root .prj-cf{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)}
 #app-root .prj-cf-group{padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px}
 #app-root .prj-cf-group.muted{border-style:dashed}
@@ -1320,7 +1320,7 @@
   content:'';position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--accent);
 }
 #app-root .rt-feed-collapsible{
-  /* 2026-11-25: fixed (left/top/width diisi realtime.js placeFeedPopover) supaya tidak terpotong overflow panel */
+  /* fixed (left/top/width diisi realtime.js placeFeedPopover) supaya tidak terpotong overflow panel */
   display:block;position:fixed;top:56px;left:8px;z-index:1000;
   width:min(320px,calc(100vw - 16px));opacity:1;
   background:var(--surface);border:1px solid var(--border);border-radius:8px;
@@ -1450,7 +1450,7 @@
    ditutup dengan mengklik "⋯" lagi. Keluar dari Sesi sekarang di strip header, berdampingan dengan
    Selesaikan Sesi (lihat .clip-sesi-exit di akhir file). */
 /* ══════════════════════════════════════════════════════════════════════
-   2026-10-19 — Rapihin panel kanan (Claude)
+   Rapihin panel kanan
    - Strip Permintaan RS dibuang; aksinya satu tombol di header atas (lihat .toggle-btn-count).
    - Selesaikan Sesi pindah ke strip header (sejajar Minta Bantuan), selalu kelihatan.
    - Identitas sesi gak dobel: chip toolbar = nama RS, strip header = Sales · PIC.
@@ -1487,7 +1487,7 @@
 /* Baris status autosave: sembunyi total kalau kosong */
 #app-root .kb-footer:has(.kb-record-status:empty){display:none}
 /* ══════════════════════════════════════════════════════════════════════
-   2026-10-19 — POLISH: alur "cari → cocokkan" (Claude)
+   POLISH: alur "cari → cocokkan"
    Aturan kartu (.rcard*) di bawah di-scope ke :is(#results,.rhasil): kelas .rcard dipakai ulang oleh kartu
    Konversi Berjalan / Riwayat / Project, yang TIDAK boleh ikut berubah.
    Blok ini sengaja PALING AKHIR dan semua selektornya #app-root-scoped —
@@ -1836,7 +1836,7 @@
 #app-root .kb-item-copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ============================================================
-   CONVERTER, CARI SET, DICTIONARY: pembersihan dan polish (2026-11-11)
+   CONVERTER, CARI SET, DICTIONARY: pembersihan dan polish
    ------------------------------------------------------------
    Menggantikan style="" inline yang dulu tersebar di markup.js,
    index.js (convRowHtml), set-mendekati.js dan dictionary.js.
@@ -2163,7 +2163,7 @@
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   2026-11-12 — Belum ada sesi: panel kanan, pill sesi, dan alasan Record nonaktif (Claude)
+   Belum ada sesi: panel kanan, pill sesi, dan alasan Record nonaktif
    - Pill sesi tanpa sesi = tombol "Mulai sesi baru": garis solid beraksen, bukan garis putus-putus miring
      (yang terbaca seperti placeholder). Titik status simpan disembunyikan, belum ada yang disimpan.
    - Panel kanan: fase idle + clipboard kosong → hanya #clip-idle yang tampil (lihat syncIdleState()).
@@ -2230,7 +2230,7 @@
 
 
 /* ============================================================
-   BUAT SPH — meja kerja dokumen (2026-11-17)
+   BUAT SPH — meja kerja dokumen
    ------------------------------------------------------------
    Masalah sebelumnya: satu kolom isian panjang (6 field + 3 slot aset + opsi) lalu tombol
    Generate di dasar, jadi tombol itu dan semua aksi hasil (Download, Record) harus di-scroll
@@ -2518,7 +2518,7 @@
 
 
 /* ============================================================
-   PERMINTAAN RS — modal (2026-11-17)
+   PERMINTAAN RS — modal
    ------------------------------------------------------------
    Rangka baru: kepala (judul + sub + tombol tutup) diam, isi scroll sendiri, baris aksi
    menempel di dasar. Dulu seluruh kotak scroll bersama, jadi di daftar panjang tombol
@@ -2987,13 +2987,13 @@
 .pr-modal-box .pr-active-note{margin-bottom:var(--sp-3)}
 
 /* ============================================================
-   "MULAI SESI BARU" HANYA DI CARI PRODUK (2026-11-17)
+   "MULAI SESI BARU" HANYA DI CARI PRODUK
    Pill (saat belum ada sesi) dan tombol di daftar Konversi Berjalan disembunyikan di sub-modul lain.
    Pill yang sudah berisi nama RS tetap tampil di mana saja (penunjuk sesi aktif). data-subtab diset
    oleh switchSubTab() di index.js.
    ============================================================ */
 #app-root:not([data-subtab="cari"]) #session-indicator.empty{display:none}
-/* 2026-11-25: #btn-sesi-baru TIDAK lagi disembunyikan di luar Cari Produk — alasan aslinya (sidebar tidak ikut pindah) sudah
+/* #btn-sesi-baru TIDAK lagi disembunyikan di luar Cari Produk — alasan aslinya (sidebar tidak ikut pindah) sudah
    diperbaiki lewat S.switchSubTab yang routed. Pill #session-indicator.empty tetap disembunyikan di luar Cari Produk. */
 /* Cari SET: substitusi ukuran + perbandingan dua sisi */
 #app-root .setcari-sub-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);margin:6px 0 2px;cursor:pointer}
@@ -3074,7 +3074,7 @@
 }
 
 /* ============================================================
-   AUTO-MATCH (2026-11-19): pencocokan produk pindah dari modal "Periksa item" ke Kebutuhan RS.
+   AUTO-MATCH: pencocokan produk pindah dari modal "Periksa item" ke Kebutuhan RS.
    - Modal: cuma switch "Cocokkan setelah disimpan" di footer (memakai ulang .pref-switch).
    - Kebutuhan RS: bar di atas daftar (memakai ulang .kb-filter-chip), baris usulan di bawah nama item,
      tombol Pakai memakai ulang .kb-dict-sugg-use / .kb-dict-sugg-attach, detail memakai ulang .kb-dict-suggestion.
@@ -3138,7 +3138,7 @@
   #app-root .kb-am-acts{margin-left:0}
 }
 /* ══════════════════════════════════════════════════════════════════════
-   REBASE UI KEBUTUHAN RS (2026-11-19) — blok ini sengaja PALING AKHIR; hapus blok = balik ke tampilan sebelumnya.
+   REBASE UI KEBUTUHAN RS — blok ini sengaja PALING AKHIR; hapus blok = balik ke tampilan sebelumnya.
    Prinsip: satu hal terbuka, sisanya diam. Hijau/biru hanya untuk aksi & status, amber hanya untuk SELISIH.
    1. Pita atas jadi dua: ringkasan progres (bar + harga) dan saring hasil (chip + aksi). Tab section hanya kalau ada section.
    2. Baris: daftar berpemisah tipis (bukan kotak berbingkai), status lewat ikon + kata, baris selesai mundur.
@@ -3726,7 +3726,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .btn-clear-all:disabled:hover{color:var(--text-muted);text-decoration-color:transparent}
 
 /* ============================================================
-   PAGU (Fase 2 redesain panel, 2026-11-25)
+   PAGU
    Chip pagu satuan di baris kebutuhan, sisa/lebih per baris, dan header "Rp harga / Pagu Rp … · sisa …".
    Hanya token yang sudah ada (--success/--danger/--surface-*), jadi light & dark ikut tanpa override.
    ============================================================ */
@@ -3757,7 +3757,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 }
 
 /* ============================================================
-   PICKER PRODUK (Fase 3 redesain panel, 2026-11-25)
+   PICKER PRODUK
    Baris = target klik (label); checkbox asli disembunyikan SECARA VISUAL saja (bukan display:none: shift-select.js menyaring
    checkbox lewat getClientRects, dan Tab/Space tetap harus jalan). Terpilih = tint tipis + centang di kanan + qty di ujung kanan.
    Override di sini karena aturan dasar .kb-picker-* ada di pnm-universal.css (dipakai modul lain, tidak disentuh).
@@ -3798,7 +3798,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 }
 
 /* ============================================================
-   HEADER PANEL: menu ⋯ (Fase 4 redesain panel, 2026-11-25)
+   HEADER PANEL: menu ⋯
    Tombol sekunder (Ubah RS/Sales/PIC, Minta Bantuan, Keluar dari Sesi) pindah ke menu. Menu position:fixed (posisi dari
    clipboard.js placeClipMore) supaya tidak terpotong overflow strip — pelajaran dari popover lonceng. Selektor sengaja
    panjang (.clip-more-wrap .clip-more-menu) supaya menang atas aturan tombol strip & ukuran data-clip-size.
@@ -3839,7 +3839,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .clip-tab-badge.ok i{font-size:11px}
 
 /* ============================================================
-   BARIS CLIPBOARD (Fase 4 redesain panel, 2026-11-25)
+   BARIS CLIPBOARD
    Baris 1: nama + ikon verified/stok | harga + stepper. Baris 2: kode (mono, muted) + badge qty RS.
    Tag SET hanya bila clipboard campuran (.is-mixed). Peringatan stok = ikon amber per baris + satu chip di atas daftar.
    Font mono hanya untuk kode produk.
@@ -3886,7 +3886,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root[data-clip-size="sm"] .clip-item-right{width:100%;justify-content:space-between}
 
 /* ============================================================
-   BARIS KEBUTUHAN RS (Fase 4 redesain panel, 2026-11-25)
+   BARIS KEBUTUHAN RS
    Peringatan = ikon amber/merah di baris ringkas; "Ubah produk"/"Batal" = tombol dengan target klik layak, Batal netral;
    label status (.mi) tidak lagi monospace/tebal. Override di sini, pnm-universal.css tidak disentuh.
    ============================================================ */
@@ -3914,7 +3914,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .clip-strip-actions .clip-more-wrap .clip-more-menu .clip-more-item.is-danger:hover:not(:disabled){background:var(--danger-bg,var(--surface-2));color:var(--danger)}
 
 /* ============================================================
-   FOOTER (Fase 4 redesain panel, 2026-11-25)
+   FOOTER
    Satu CTA utama (Record Konversi, penuh lebar, di atas); Export ke Excel -> Simpan ke Drive jadi baris sekunder yang lebih tipis.
    Hanya CSS: ID & state (.is-done dst, dikelola convFlow.js) tidak berubah. Hapus semua pindah ke menu ⋯ di header (tetap berkonfirmasi).
    ============================================================ */
@@ -4490,7 +4490,7 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 }
 #app-root .teks-hp{display:none} /* HP: mobile.css menukarnya */
 
-/* ── Topbar menampung sesi, presence, clipboard, Permintaan RS (2026-12-24; dulu baris .konv-toolbar). ── */
+/* ── Topbar menampung sesi, presence, clipboard, Permintaan RS. ── */
 #app-root .pw-topbar{gap:16px}
 #app-root .pw-topbar-crumb{min-width:0;white-space:nowrap;overflow:hidden}
 #app-root .pw-topbar-actions{min-width:0;gap:8px}

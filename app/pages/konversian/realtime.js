@@ -1,7 +1,4 @@
-// Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
-// 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
-// lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
-// di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+// Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 import { createItemWriteTracker, mergeChecklistSnapshot } from './checklist-sync.js';
 
 export function installRealtime(S) {
@@ -132,7 +129,7 @@ function subscribeToSesiRealtime(sesiId) {
   sesiDbChannel = dbChannel;
   seedKnownState();
   dbChannel.subscribe((status) => {
-    if (sesiDbChannel !== dbChannel) return; // callback telat dari channel lama (sesi sudah ganti/keluar) — jangan ngubah status UI
+    if (sesiDbChannel !== dbChannel) return; // callback telat dari channel lama — jangan ngubah status UI
     if (status === 'SUBSCRIBED') {
       updateRtStatus('live');
       clearTimeout(rtDownTimer); rtDownTimer = null;
@@ -608,7 +605,7 @@ function renderActivityFeed() {
     return `<div${i === 0 ? ' class="rt-fade-in"' : ''} style="padding:2px 0">${hh}:${mm} — ${S.escapeHtmlAttr(a.msg)}</div>`;
   }).join('');
 }
-// 2026-11-25: popover lonceng = position:fixed (CSS) + posisi dihitung dari tombolnya, dijepit ke viewport. Dulu absolute
+// popover lonceng = position:fixed (CSS) + posisi dihitung dari tombolnya, dijepit ke viewport. Dulu absolute
 // di dalam header panel: lebarnya melebihi ruang di kiri tombol, jadi terpotong overflow panel (teks "Kamu menandai…" hilang).
 function placeFeedPopover() {
   const wrap = document.getElementById('rt-feed-wrap');
@@ -790,7 +787,7 @@ async function loadChecklistForSesi(sesiId, opts) {
 S.loadChecklistForSesi = loadChecklistForSesi;
 
 // Badge jumlah sesi aktif (S.sesiBadge) — GANTI dari poll setInterval 30 detik
-// (versi lama, lihat COORD LOG index.js kalau perlu riwayatnya) jadi live dari
+// (versi lama.js kalau perlu riwayatnya) jadi live dari
 // Realtime, per instruksi audit. Beda dari channel sesi-db-${sesiId} di atas:
 // channel ini SENGAJA TIDAK difilter per sesi, karena badge ini butuh tau
 // TOTAL sesi 'berjalan' di seluruh tim — termasuk pas user belum/gak lagi
@@ -874,7 +871,7 @@ function updateClipHeaderCompact() {
   const rs = rsRaw || '(nama RS belum diisi)';
   const sales = S.inpSales.value.trim();
   const marsup = S.inpMarsup.value.trim();
-  // SECURITY FIX 2026-08-14: input ini diketik langsung oleh user (bukan dari
+  // SECURITY: input ini diketik langsung oleh user (bukan dari
   // DB), tapi tetap wajib di-escape sebelum innerHTML — kalau enggak, orang
   // yang isi field ini bisa nginjek script yang jalan di browsernya sendiri
   // (dan kalau field ini ke-sync/keliatan kolaborator lain via Realtime,

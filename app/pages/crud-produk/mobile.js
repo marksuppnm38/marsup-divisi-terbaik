@@ -5,9 +5,6 @@
 // Drift Check) + Log Aktivitas ada di sheet "Lainnya". Daftar sub-view dibaca dari subnav.js + perm-view.js (satu
 // sumber dengan accordion rail), jadi izin akun otomatis berlaku. Pindah view = event `pnm:navigate` yang sama dengan
 // klik accordion rail, bukan memanggil switchView() langsung -- URL, back-button, dan guard draft tetap lewat router.
-//
-// COORD LOG
-//   2026-11-29: file baru (DESIGN.md diterapkan ke crud-produk). Visual saja; switchView() / state view tidak disentuh. — Claude
 
 import { installMobileShell } from '../../mobile-shell.js';
 import { CRUD_PRODUK_SUBNAV } from './subnav.js';

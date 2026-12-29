@@ -6,16 +6,6 @@
 // layar mana yang aktif, teks header, tumpukan layer untuk tombol Back, geser-hapus + Undo, dan Tempel dari clipboard.
 // Teks daftar produk untuk WhatsApp ada di daftar-teks.js (murni, dites) dan dikirim lewat gerbang keluar di clipboard.js.
 // Seluruh tampilan ada di mobile.css, dan hanya aktif di <=640px (desktop/tablet tidak berubah).
-//
-// COORD LOG
-//   2026-11-29 (DESIGN.md fase B+C): dock kaca mengambang + lens yang meluncur, tombol [≡] di header membuka sheet pindah modul,
-//   elemen asli DIPINDAH (bukan di-clone), rail .pw-nav disembunyikan lewat html.konv-phone. — Claude
-//   2026-12-12 (redesign HP): header satu baris (judul/RS + presence/Sales/PIC + ⋯), dock 4 tujuan + tombol ＋ bulat, bar aksi
-//   per layar di atas dock (Kirim / Masukkan / pagu / cari di bawah), layar Tempel (baca clipboard dari ketukan), sheet Kirim
-//   (WhatsApp, Salin teks, Excel + Drive, Hitung nego, Record), geser kiri hapus + Undo, tombol Back menutup layer dulu,
-//   kolom cari naik mengikuti keyboard (visualViewport). Converter keluar dari dock: masuk lewat ＋ / Tempel. — Claude
-//   2026-12-14 (patch chrome HP): satu lapis kaca = .kd-panel (bar aksi + nav dibungkus satu panel), ＋ / snackbar / sheet / header solid;
-//   sheet "Pindah modul" memakai fillModuleList() milik mobile-shell.js (berkelompok, satu implementasi untuk semua cangkang). — Claude
 
 import { loadMobileShellCss, fillModuleList } from '../../mobile-shell.js';
 

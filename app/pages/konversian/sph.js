@@ -1,7 +1,4 @@
-// Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
-// 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
-// lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
-// di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+// Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 import { susunSummary, untukCetak, itemLampiran, summaryAktif, blokKebutuhan, kebutuhanBelumDitawarkan } from './summary-logic.js';
 
 export function installSph(S) {
@@ -227,7 +224,7 @@ function sphReadFileAsAsset(file, trim) {
 // - 'ok'            — berhasil, siap dipakai (mungkin dengan/tanpa trim)
 // Aset kop/footer/TTD ada di bucket PRIVAT 'Signatures' (BUKAN folder assets/ yang bisa diunduh siapa pun
 // tanpa login). Path di konfigurasi berbentuk 'signatures:<nama file>'. Diambil lewat signed URL
-// (sesi login aktif; policy storage.objects: hanya allowed_users), lalu dibaca jadi dataURL supaya
+//, lalu dibaca jadi dataURL supaya
 // canvas tidak ke-taint dan jalur docx (data:) tetap jalan. Path biasa dilewatkan apa adanya.
 const SPH_SIGNATURES_PREFIX = 'signatures:';
 const SPH_SIGNATURES_BUCKET = 'Signatures';
@@ -424,29 +421,10 @@ const sphDownloadLinkDocx = document.getElementById('sph-download-link-docx');
 const sphIncludeLampiranCheckbox = document.getElementById('sph-include-lampiran');
 const sphRecordBtn = document.getElementById('sph-record-btn');
 
-// ===== RECORD SPH (dipisah & best-effort dari "Record Konversi" di clip-panel:
-// itu nyatet SESI ke konversi_record; ini nyatet SURAT SPH yang di-generate —
-// dua konsep beda, sesi yang sama bisa aja gak pernah bikin SPH, atau bikin
-// beberapa revisi SPH). Sama persis 2-tahap-nya kayak generatesph.html:
-//   1. Supabase sph_records + sph_record_items — insight granular (query SQL).
-//   2. Google Sheet (lewat sheets-webhook-proxy) — mirror, format lama dipertahankan.
-// Auth & fetch-nya pakai sesiFetch()/stokAccessToken yang sudah ada di
-// konversian.js (bukan pola sphRest terpisah dari generatesph.html), biar
-// konsisten satu sesi login yang sama dgn seluruh app.
-// SECURITY FIX 2026-08-14: sama seperti GAS_WEBHOOK_URL di konversian.js —
-// dulu URL Apps Script dipanggil langsung dari browser tanpa proteksi sama
-// sekali. Sekarang lewat SHEETS_PROXY_URL (Edge Function yang wajib verify
-// JWT dulu), pakai konstanta SUPABASE_URL yang sudah didefinisikan global di
-// konversian.js.
-// BUGFIX 2026-08-18: SHEETS_PROXY_URL SUDAH dideklarasi duluan di
-// konversian.js (const, top-level) — konversian.js di-load SEBELUM file ini
-// lewat <script> classic biasa (bukan type="module"), jadi keduanya berbagi
-// satu global scope. Redeklarasi `const SHEETS_PROXY_URL` di sini bikin
-// browser lempar "Identifier 'SHEETS_PROXY_URL' has already been declared"
-// pas parsing file ini — akibatnya SELURUH sph-module.js gagal dieksekusi,
-// termasuk baris addEventListener buat tombol Generate SPH di paling bawah
-// (makanya tombolnya keliatan "gak ngapa-ngapain" pas diklik). Cukup numpang
-// pakai punya konversian.js, sama kayak SUPABASE_URL.
+// ===== RECORD SPH =====
+// Terpisah dari "Record Konversi": itu mencatat SESI ke konversi_record, ini mencatat SURAT SPH (satu sesi bisa punya beberapa revisi).
+// 1. Supabase sph_records + sph_record_items (query SQL).
+// 2. Google Sheet sebagai mirror, lewat sheets-webhook-proxy (Edge Function wajib JWT; jangan panggil Apps Script langsung).
 const recordSphModal = document.getElementById('record-sph-modal');
 const rsphNomor = document.getElementById('rsph-nomor');
 const rsphDistributor = document.getElementById('rsph-distributor');
@@ -691,7 +669,7 @@ recordSphSubmitBtn.addEventListener('click', async () => {
     controller: ''
   };
   try {
-    // SECURITY FIX 2026-08-14: lewat proxy + wajib token user login, bukan
+    // SECURITY: lewat proxy + wajib token user login, bukan
     // manggil Apps Script langsung tanpa proteksi. getFreshToken() &
     // ANON_KEY dari konversian.js (satu scope global, sudah dimuat duluan).
     const uploadToken = await S.getFreshToken();
@@ -955,7 +933,7 @@ async function sphDrawLampiranTablePage(doc, title, tableItems, safeBottom) {
 
     // Sama kayak tabel utama SPH: ditulis per-baris biar urutan teks di PDF
     // ikut urutan baca tabel, bukan keblok per kolom pas dicopas.
-    // BUGFIX (24 Agustus 2026): sama persis kayak fix di tabel utama SPH
+    // BUGFIX: sama persis kayak fix di tabel utama SPH
     // (sphGenerate() di atas) — doc.getLineHeight() balikin points, bukan mm,
     // kudu dibagi doc.internal.scaleFactor.
     const lLineH = doc.getLineHeight() / doc.internal.scaleFactor;
@@ -1962,6 +1940,4 @@ document.getElementById('sph-excel-btn')?.addEventListener('click', () => {
 [sphNomorInput, sphRsInput].forEach(el => {
   if (el) el.addEventListener('input', () => { sphValidationEl.style.display = 'none'; });
 });
-  // (window.switchTab + initial sub-tab dipindah ke index.js mount() supaya
-  // sph.js bisa di-lazy-load -- lihat loadSphLazy() di index.js.)
 }

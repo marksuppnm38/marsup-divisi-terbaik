@@ -1,4 +1,4 @@
-// shift-select.js — Shift+klik pilih rentang + "Centang yang tampil" — Claude, 2026-10-20.
+// shift-select.js — Shift+klik pilih rentang + "Centang yang tampil".
 // Satu listener delegasi (S.onGlobal -> otomatis lepas di unmount) buat semua grup
 // checkbox di konversian, tanpa nyentuh logic centang masing-masing grup:
 //   conv   : .conv-check di Converter (hasil cocok-in bulk)

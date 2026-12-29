@@ -1,8 +1,5 @@
 import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.js';
-// Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
-// 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
-// lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
-// di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+// Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
 import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang, salinGanda, hargaSatuan, rupiahTeks } from './daftar-teks.js';
@@ -57,14 +54,14 @@ const panelBodyDictionary = document.getElementById('panel-body-dictionary');
 S.panelBodyDictionary = panelBodyDictionary;
 const setcariBadge = document.getElementById('setcari-badge');
 S.setcariBadge = setcariBadge;
-// BUGFIX 2026-09-15: blok kb-*/clipTab* ini tadinya ke-taruh di realtime.js
+// BUGFIX: blok kb-*/clipTab* ini tadinya ke-taruh di realtime.js
 // (breakup sesi hari ini) — sengaja dipindah ke sini karena switchClipTab()
 // (di bawah, dipasang lewat installClipboard) langsung manggil
 // S.clipTabBtnKb.addEventListener(...) dkk SAAT installClipboard(S) jalan,
 // padahal index.js manggil installClipboard(S) SEBELUM installRealtime(S).
 // Elemen ini murni DOM refs buat tab Clipboard/Kebutuhan RS, bukan sesuatu
 // yang realtime-specific — sama alasan/pola kayak komentar setcari di bawah
-// ini (temporal dead zone kalau const-nya dideklarasikan belakangan). — Claude
+// ini (temporal dead zone kalau const-nya dideklarasikan belakangan).
 const kbSection = document.getElementById('clip-kebutuhan-section');
 S.kbSection = kbSection;
 const kbEmptyState = document.getElementById('kb-empty-state');
@@ -864,7 +861,7 @@ btnButuhBantuan.addEventListener('click', () => {
 });
 renderButuhBantuanBtn();
 
-// Mulai konversi baru dari nol (sesi lama tetap tersimpan, bisa dibuka lagi lewat daftar).
+// Mulai konversi baru dari nol.
 // Beda sama sebelumnya: begitu diklik, baris sesi langsung dibikin di server saat
 // itu juga (bukan nunggu user isi form/nambah produk dulu) — biar "Mulai Sesi Baru"
 // beneran berarti sesi udah mulai, dan langsung muncul di daftar Konversi Berjalan.
@@ -925,8 +922,7 @@ S.onGlobal(document, 'keydown', (e) => {
 // "beresin" biar gak numpuk di daftar Konversi Berjalan.
 // FIX (fundamental, per diskusi): dulu SATU-SATUNYA cara keluar dari sesi
 // adalah "Selesaikan Sesi" — yang "mahal" karena ngubah status:'selesai' di
-// server (sesi ilang dari Konversi Berjalan, otomatis dianggap tertutup buat
-// keperluan riwayat). Ini nambah opsi "murah": Keluar dari Sesi — cuma
+// server. Ini nambah opsi "murah": Keluar dari Sesi — cuma
 // bersihin TAMPILAN lokal browser ini doang, gak nyentuh server sama sekali.
 // Sesi tetap 'berjalan', tetap di daftar Konversi Berjalan, kolaborator lain
 // (kalau ada) sama sekali gak keganggu — bisa dibuka lagi kapan aja lanjut
@@ -1018,7 +1014,7 @@ function switchClipTab(tab) {
   const outRow = document.getElementById('clip-output-mode-row');
   if (outRow) outRow.style.display = tab === 'kb' ? 'none' : '';
 
-  // 2026-09-14: 'kb' DICABUT dari daftar wide-canvas — auto-collapse search
+  // 'kb' DICABUT dari daftar wide-canvas — auto-collapse search
   // panel di tab Kebutuhan RS itu keputusan salah (lihat percakapan), bikin
   // search bar ilang total pas lagi butuh nyari produk buat di-attach. SPH
   // tetap collapse karena panel itu emang form+preview PDF, gak butuh search.
@@ -1103,7 +1099,7 @@ const modalSub = document.getElementById('modal-sub');
 // if you need to know the current theme from this file.
 
 // SUPABASE
-// 2026-11-25 (hotfix): body respons BOLEH kosong. RPC yang return void dijawab PostgREST tanpa isi, dan res.json() di
+// body respons BOLEH kosong. RPC yang return void dijawab PostgREST tanpa isi, dan res.json() di
 // atasnya melempar "Unexpected end of JSON input" walau penulisan ke DB sudah berhasil (kelihatan sebagai gagal simpan pagu
 // total). Body non-JSON (mis. halaman 404 HTML) sekarang jadi error terbaca (HTTP status + potongan isi), bukan SyntaxError.
 // opts.signal (AbortSignal, opsional): pembatalan request (lihat terbaru-saja.js). Dibatalkan = melempar AbortError, bukan {error}.
@@ -1915,13 +1911,13 @@ S.muatGrubSetClip = muatGrubSetClip;
 // patch realtime (insertClipItem/patchClipItem), biar markup-nya gak dobel definisi.
 function renderClipItemHtml(item) {
   const isSet = item.is_set;
-  // Escape sekali di depan: kode_produk dipakai di banyak atribut data-kode, tipe di badge (2026-10-16).
+  // Escape sekali di depan: kode_produk dipakai di banyak atribut data-kode, tipe di badge.
   const kodeEsc = S.escapeHtmlAttr(item.kode_produk);
   const tipeEsc = S.escapeHtmlAttr(item.tipe || '—');
   const tipeColor = isSet ? 'background:var(--success-bg);color:var(--success)' : 'background:var(--accent-bg);color:var(--accent-text)';
   const hargaTampil = S.modeSwastaOutput ? item.harga_swasta : item.harga_ekat;
   const totalHarga = hargaTampil ? hargaTampil * item.qty : null;
-  // SECURITY FIX 2026-08-14: nama_produk ditampilin mentah — escape jaga-jaga
+  // SECURITY: nama_produk ditampilin mentah — escape jaga-jaga
   // (produk-produk ini biasa dari katalog terkontrol, tapi tetap defense in
   // depth kalau ada nama produk yang mengandung karakter HTML).
   // Qty sumber = Permintaan RS. Kalau qty clipboard sama dengan alokasi RS → badge "RS n".
@@ -2665,7 +2661,7 @@ async function runExportExcel() {
     // ── SHEET 1: SUMMARY ──
     const wsSummary = wb.addWorksheet('SUMMARY');
     // header info
-    // 2026-10-16: judul dibikin netral ("Daftar Produk") — dokumen ini dipakai buat konversi, cek stok, rincian set,
+    // judul dibikin netral ("Daftar Produk") — dokumen ini dipakai buat konversi, cek stok, rincian set,
     // dll, dan dibaca user RS; "konversi instrumen" itu istilah internal (dan salah buat Set/Unit). Nama PT dan
     // nama sales juga dicabut dari isi dokumen (kop perusahaan cukup di SPH; nama sales tetap ada di nama file).
     wsSummary.getRow(1).getCell(1).value = 'DAFTAR PRODUK';
@@ -2773,7 +2769,7 @@ async function runExportExcel() {
 
       function writeKebutuhanSheet(wsTitle, items, sectionPagu) {
         const wsKb = wb.addWorksheet(safeSheetName(wsTitle));
-        // 2026-09-14: preamble (judul/PT/RS/Sales/Pagu/baris kosong) DICABUT —
+        // preamble (judul/PT/RS/Sales/Pagu/baris kosong) DICABUT —
         // tabelnya langsung mulai row 1, gak ada basa-basi. Pagu per section
         // masih ada, cuma sekarang dikelola/dilihat dari UI (tab section di
         // Kebutuhan RS), bukan diduplikasi ke tiap sheet export. SUMMARY tetap
@@ -2788,7 +2784,7 @@ async function runExportExcel() {
         // nganggur — sekarang headernya dibikin dinamis kayak sumHeaders,
         // dan index kolom Gambar ikut geser (8 kalau gak ada Link, 9 kalau ada).
         //
-        // 2026-12-10: kolom "Pagu" (pagu_satuan per item, basis sama dengan kolom Harga) disisipkan
+        // kolom "Pagu" (pagu_satuan per item, basis sama dengan kolom Harga) disisipkan
         // setelah Qty Diminta HANYA kalau minimal satu item di sheet ini punya pagu. Kalau tidak ada
         // pagu sama sekali, susunan kolom persis seperti sebelumnya. Susunan/indeks kolom dihitung di
         // kebutuhan-kolom.js (kolomKebutuhan) — jangan hardcode nomor kolom lagi di sini.
@@ -2831,7 +2827,7 @@ async function runExportExcel() {
             row.getCell(1).value = idx + 1;
             row.getCell(2).value = item.raw_text;
             row.getCell(3).value = item.qty_diminta || '';
-            // 2026-10-16: baris miss diberi label + warna, bukan cuma sel kosong — user RS jadi langsung lihat
+            // baris miss diberi label + warna, bukan cuma sel kosong — user RS jadi langsung lihat
             // mana yang belum bisa dipenuhi (dan bedanya "tidak tersedia" vs "belum dicek").
             const missLabel = item.status === 'TIDAK_TERPENUHI' ? 'Tidak tersedia'
               : item.status === 'TERPENUHI' ? 'Produk belum ada di daftar'
@@ -2957,7 +2953,7 @@ async function runExportExcel() {
       ws.mergeCells('A1:E1');
       ws.getRow(1).height = 30;
 
-      // Nama PT dicabut (2026-10-16). Baris 2-3 tetap ada tapi dipipihkan, biar posisi tabel & gambar di bawah gak geser.
+      // Nama PT dicabut. Baris 2-3 tetap ada tapi dipipihkan, biar posisi tabel & gambar di bawah gak geser.
       ws.getRow(2).height = 4;
       ws.getRow(3).height = 4;
 

@@ -20,7 +20,7 @@ const PAGE = 1000; // batas baris PostgREST per request
 // Dimensi yang bisa dipersempit di server -> kolom di tabel produk.
 export const DIM_SERVER = {
   tipe: 'tipe', golongan: 'golongan', brand: 'brand', is_active: 'is_active', status_inaproc: 'status_inaproc', link_v6: 'link_v6', akd: 'status_akd',
-  // Product Manager (2026-11): Status (= status_akd: belum_firm / di_luar_cakupan / belum_diajukan) dan Terakhir diubah (updated_at >= batas).
+  // Product Manager: Status (= status_akd: belum_firm / di_luar_cakupan / belum_diajukan) dan Terakhir diubah (updated_at >= batas).
   grub: 'grub_set',
   status: 'status_akd', terakhir: 'updated_at',
 };

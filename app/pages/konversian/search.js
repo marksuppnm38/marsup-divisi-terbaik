@@ -2,7 +2,7 @@
 // koreksi typo, urutan/sort, kartu hasil, paginasi, autocomplete, navigasi keyboard, dan wiring
 // input/filter/tombol pencarian.
 //
-// DIPINDAH dari clipboard.js (2026-10-27) — dulu numpang di sana karena waktu index.js dipecah,
+// DIPINDAH dari clipboard.js — dulu numpang di sana karena waktu index.js dipecah,
 // region "pencarian" belum punya file sendiri (search.js lama cuma kebagian pintu
 // Cari Cepat + exact-by-kode, yang sekarang ada di converter.js). Logic TIDAK diubah; cuma referensi ke
 // hal-hal yang masih tinggal di clipboard.js diganti jadi S.nama (S.rpc, S.rupiah, S.showToast,
@@ -52,7 +52,7 @@ function renderSkeletons(count) {
   }).join('');
 }
 
-// ---- BRAND (2026-11-20) ----
+// ---- BRAND ----
 // Kolom produk.brand (text, nullable: ROBUST / ADLER / kosong). RPC pencarian TIDAK mengembalikannya, jadi
 // diambil terpisah lewat 1 query ringan ke tabel produk (per 150 kode), lalu di-cache per kode_produk di
 // browser (hasil pencarian yang berulang gak nembak DB lagi). Pill brand dibentuk dari brand yang MUNCUL di
@@ -84,7 +84,7 @@ S.brandTahu = (kode) => (brandCache.has(kode) ? brandCache.get(kode) : undefined
 // Gerbang keluar: buang cache lalu baca ULANG dari server. Gagal baca -> kode tetap TIDAK ada di cache -> brandTahu() = undefined -> diblokir.
 S.segarkanBrand = async (kodes) => { const k = [...new Set(kodes || [])]; k.forEach(x => brandCache.delete(x)); await enrichBrand(k.map(x => ({ kode_produk: x }))); };
 
-// Warna lampiran SET per brand (2026-11-20). ROBUST = biru (default, sama seperti sebelumnya), ADLER = merah.
+// Warna lampiran SET per brand. ROBUST = biru (default, sama seperti sebelumnya), ADLER = merah.
 // Brand lain / kosong / gagal fetch -> biru, jadi lampiran lama gak berubah.
 const BRAND_THEMES = {
   ADLER: { hex: '#CC0000', argb: 'FFCC0000', lightArgb: 'FFFDECEC' },
@@ -181,7 +181,7 @@ function renderGrubPills(rows) {
   });
 })();
 
-// ---- FILTER TAMBAHAN: Ready + Pagu (2026-11-24) ----
+// ---- FILTER TAMBAHAN: Ready + Pagu ----
 // Dua-duanya filter TAMPILAN: dikerjakan di renderResults atas hasil yang sudah ada, tanpa query ulang ke database.
 //  - Ready : hanya produk yang stoknya READY (stok >= 1). SET dengan data komponen belum lengkap TIDAK dihitung Ready
 //            (konsisten dengan output Excel/SPH yang menampilkannya sebagai INDENT). Yang stoknya masih di-fetch

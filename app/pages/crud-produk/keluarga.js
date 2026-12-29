@@ -13,7 +13,7 @@
 
 import { manualMap } from './atribut.js';
 
-export const KELUARGA_VIEW = 'v_produk_keluarga_pr'; // 2026-11-23: keluarga per PROSEDUR (laparatomy = laparotomy, basic minor = minor)
+export const KELUARGA_VIEW = 'v_produk_keluarga_pr'; // keluarga per PROSEDUR (laparatomy = laparotomy, basic minor = minor)
 export const KELUARGA_REF = 'v_keluarga_set_pr';
 
 const ID_CHUNK = 150;     // sama dengan chunk .in('id', ...) lain di halaman Produk (aman untuk panjang URL)

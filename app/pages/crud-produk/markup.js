@@ -1,25 +1,5 @@
-// crud-produk page markup: the original crud-produk.html body content
-// (gateWrap through kfaModalOverlay), ported verbatim as a template string.
-// See index.js for the migration notes .
-// Theme-init <script> and vendor <script src> tags from the original <head>/
-// top-of-<body> are NOT here -- <script> elements inside HTML assigned via
-// innerHTML don't execute (DOM quirk), so that logic moved into index.js's
-// mount() as real JS instead. See index.js for where.
-//
-// UPDATE (sesi lanjutan -- "double nav" fix): this page's own <aside
-// class="sidebar"> is REMOVED ENTIRELY (was: brand link, collapse button,
-// 5 data-view nav buttons, Log Aktivitas toggle, user email, logout). The
-// 5 nav buttons now live in the GLOBAL sidebar's accordion instead (see
-// app/pages/nav/ + crud-produk/subnav.js) -- that was the actual "double
-// nav" complaint, two sidebars rendering side by side. Brand/user-email/
-// logout were pure duplicates of what the global nav already shows, so
-// just dropped, not relocated anywhere. Log Aktivitas is the one item
-// that's a real page ACTION (opens a modal), not navigation -- moved into
-// `.topbar-actions` instead (see below, next to Tambah Produk), same spot
-// the shared topbar pattern already uses for per-page actions.
-// `.main{flex:1}` in pnm-universal.css already sizes `<main>` to fill
-// 100% of `.shell` on its own with no sibling `.sidebar` present -- no
-// layout CSS changed, confirmed before editing.
+// crud-produk page markup (template string). <script> di dalam innerHTML tidak dieksekusi, jadi theme-init & vendor script
+// dimuat dari index.js. Navigasi sub-view ada di sidebar global (app/pages/nav/ + subnav.js).
 
 export const CRUD_PRODUK_MARKUP = `
 <!-- AUTH: tidak ada gate per-halaman; router.js gak mount() halaman ini kecuali

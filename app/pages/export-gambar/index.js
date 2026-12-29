@@ -117,7 +117,7 @@ let mountedContainer = null;
 let activeObserver = null;
 let containerHandlers = null;   // listener delegasi di container -- dilepas di unmount()
 let docPasteHandler = null;     // listener paste di document (paste jatuh ke elemen fokus, bukan container) -- dilepas di unmount()
-// FIX (sesi lanjutan, bug ditemukan lewat testing browser beneran): guard
+// FIX: guard
 // buat async operation yang nyambung setelah user udah pindah halaman.
 // loadFileList() (dipanggil di bawah, fire-and-forget) nge-fetch dari
 // Supabase Storage -- kalau user navigasi PERGI dari export-gambar SEBELUM
@@ -169,20 +169,12 @@ export async function mount(container) {
   
       const sb = window.pnmSupabase;
 
-      // ══════════════════════════════════════════
-      // AUTH — sesi kesembilan belas: per-page gate (gateWrap/appWrap/
-      // loginFormWrap/checkWhitelistAndShowApp/local onAuthStateChange)
-      // DIHAPUS SELURUHNYA. router.js gak pernah mount() modul ini sampai
-      // shared/auth-gate.js konfirmasi sesi valid + whitelisted duluan --
-      // begitu mount() jalan, sesi SUDAH PASTI ada. Langsung loadFileList().
-      // ══════════════════════════════════════════
-      // Daftar bucket TIDAK dimuat saat halaman dibuka: tab Satuan tidak membutuhkannya
-      // (lihat resolve-codes.js). Dimuat saat "Cari manual" dibuka; tab Bulk memuat sendiri.
-      // Input kode (auto, tanpa tombol "Terapkan"): textarea dibaca otomatis
-      // setelah paste / berhenti mengetik. Tiap kode dicocokkan ke nama file
-      // (kode_asli) lalu, kalau tidak ketemu, ke tabel produk (kode_produk).
-      // codeIds = id bucket yang berasal dari textarea, supaya pilihan manual
-      // dari daftar & gambar tempel tidak ikut tertimpa waktu textarea berubah.
+      // AUTH ditangani shared/auth-gate.js sebelum mount().
+      // Daftar bucket TIDAK dimuat saat halaman dibuka: tab Satuan tidak membutuhkannya (lihat resolve-codes.js).
+      // Dimuat saat "Cari manual" dibuka; tab Bulk memuat sendiri.
+      // Input kode otomatis (tanpa tombol "Terapkan"): textarea dibaca setelah paste / berhenti mengetik.
+      // Tiap kode dicocokkan ke nama file (kode_asli), lalu ke tabel produk (kode_produk).
+      // codeIds = id bucket yang berasal dari textarea, supaya pilihan manual & gambar tempel tidak ikut tertimpa.
       let codeIds = [];
       let applyRun = 0;
       let codeTimer = null;
@@ -408,7 +400,7 @@ export async function mount(container) {
               // di konversian.js -- kalau tab lama di-background terus token expire, ini tetap benar.
               const session = await PNMAuth.getSession(); // dulu: sb.auth.getSession() langsung
               if (!isMounted) return; // sama alasan (lihat isMounted's komentar) -- await pertama di fungsi ini
-              if (!session) { window.PNMAuth.logout(); return; } // trigger shared gate via router.js's onLoggedOut, bukan showGateMsg() lokal (sudah dihapus)
+              if (!session) { window.PNMAuth.logout(); return; }
               // Paginasi: bucket bisa > 1000 file. Tanpa ini, file ke-1001 dst dianggap
               // "tidak ada" (fatal buat overview Bulk). sortBy name asc = urutan stabil.
               const data = await fetchAllListPages(url, session);
@@ -733,13 +725,7 @@ export async function mount(container) {
           toast("Gambar berhasil diunduh.", "success", 2500);
       }
   
-      // Sesi kesembilan belas: IntersectionObserver scroll-reveal buat elemen
-      // `.bezel` DIHAPUS -- itu bagian dari dark-glass theme yang baru
-      // dibuang (lihat markup.js/style.css), gak ada `.bezel` lagi di markup
-      // yang baru. activeObserver tetap dideklarasikan (let activeObserver =
-      // null; di atas) buat konsistensi shape unmount() sama modul lain,
-      // walau sekarang gak pernah diisi -- unmount()'s activeObserver?.disconnect()
-      // jadi no-op yang aman.
+      // activeObserver tidak pernah diisi; dipertahankan supaya bentuk unmount() sama dengan modul lain.
 
   // ── DELEGASI EVENT (pengganti inline onclick/oninput + window.* exposure) ──
   // Sama pola kayak dashboard (lihat komentar di sana): satu listener 'click'

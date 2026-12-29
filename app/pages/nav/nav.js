@@ -135,7 +135,7 @@ function wireCollapseToggle() {
   });
 }
 
-// CLEAN URLS (sesi lanjutan): this file's own links ('.pw-nav-item' /
+// CLEAN URLS: this file's own links ('.pw-nav-item' /
 // '.pw-nav-subitem', see nav-markup.js) are now real '/module[/sub]' paths,
 // not '#module' fragments — a plain click on those would otherwise trigger
 // a full-page reload. isInternalRoute()/navigateTo() below intercept ONLY
@@ -423,7 +423,7 @@ export async function navMount(container, activeId, activeSub) {
  * Call on every route change so the correct nav item (and, if the module
  * has a subnav, the correct sub-item + expanded accordion) highlights.
  *
- * UPDATE (sesi lanjutan): now takes an optional `sub` param. If the
+ * UPDATE: now takes an optional `sub` param. If the
  * ACTIVE MODULE changed (not just the sub-route within the same module),
  * a full re-render is needed — the accordion markup for the newly-active
  * module doesn't exist in the DOM yet (see navItemHtml: sub-items only

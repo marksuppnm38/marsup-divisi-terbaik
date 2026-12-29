@@ -1,11 +1,8 @@
-// CATATAN 2026-10-27: file ini dulu bernama search.js, tapi isinya bukan mesin pencarian: pintu
+// Isi file ini: pintu
 // Cari Cepat vs Konversi (switchDoor), pencarian exact-by-kode (findProdukByKodeExact/matchOneKode,
 // dipakai Converter dan Cari SET Mendekati), dan proses Converter. Mesin pencarian produk ada di
 // search.js (installSearch). Fungsi di sini: installConverter(S).
-// Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
-// 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
-// lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
-// di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+// Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 export function installConverter(S) {
 // ══════════════════════════════════════════
 // DUA PINTU: Cari Cepat (murni lookup, nol tulisan ke database) vs Konversi
@@ -50,7 +47,7 @@ S.switchDoor = switchDoor;
 // identik hasilnya, sekarang cukup 1x). Cache HANYA nyimpen hasil sukses
 // (produk ketemu ATAU genuinely not_found) — hasil error/timeout sengaja
 // TIDAK dicache, biar tombol "Proses Ulang yang Error" & percobaan
-// berikutnya tetap nembak RPC baru, bukan keulang errornya dari cache. — Claude
+// berikutnya tetap nembak RPC baru, bukan keulang errornya dari cache.
 // ══════════════════════════════════════════
 const kodeExactCache = new Map(); // kode (lowercase) -> { produk: row|null } — cuma hasil sukses
 S.kodeExactCache = kodeExactCache; // dibersihin Generator Link Katalog (/linkpalsugas) habis attach link_v6

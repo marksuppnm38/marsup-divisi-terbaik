@@ -1,21 +1,21 @@
 /* ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
-   2026-11-29: token --glass-* , --r-* , --hdr-h , --dock-h , --ease-lens + primitif .glass (+ fallback) ditambah setelah blok tema (DESIGN.md fase A). Aditif, tampilan lama tidak berubah. — Claude
-   2026-08-13: fix .modal-overlay yang dulu didefinisikan 2x (konversian pakai
+   token --glass-* , --r-* , --hdr-h , --dock-h , --ease-lens + primitif .glass (+ fallback) ditambah setelah blok tema (DESIGN.md fase A). Aditif, tampilan lama tidak berubah.
+   fix .modal-overlay yang dulu didefinisikan 2x (konversian pakai
    .show/solid-bg/z-999/center, crud-produk pakai .open/blur/z-60/top-align) —
    sama-sama nyasar selector .modal-overlay, jadi diam-diam saling menang di
-   cascade (persis kasus toast, lihat COORD LOG di shared/toast.js). Digabung
+   cascade (persis kasus toast.js). Digabung
    jadi SATU definisi kanonik (versi blur punya crud-produk), .open dan .show
    sekarang sama-sama trigger style yang sama. Efek visual ke modal konversian
-   nyaris nol karena versi blur ini emang udah menang duluan sebelum fix ini. — Claude
-   2026-11-18: blok TOAST ditulis ulang jadi satu sistem (#pnm-toasts + .pnm-toast--<type>, dibuat
+   nyaris nol karena versi blur ini emang udah menang duluan sebelum fix ini.
+   blok TOAST ditulis ulang jadi satu sistem (#pnm-toasts + .pnm-toast--<type>, dibuat
    shared/toast.js). Dua blok lama yang saling tindih (.toast legacy + #toast-container nowrap) dibuang;
-   .toast/.toast-success/.toast-error/.toast-presence sudah tidak ada. — Claude
-   2026-11-08: Fase A motion (transitions-dev) — token motion di :root, guard reduced-motion
+   .toast/.toast-success/.toast-error/.toast-presence sudah tidak ada.
+   Fase A motion (transitions-dev) — token motion di :root, guard reduced-motion
    global di akhir file, toast jadi satu sistem (transition + @starting-style, tanpa @keyframes
-   toastIn/toastOut), transition:all diganti properti eksplisit (--transition-state). — Claude
-   2026-12-14: patch chrome HP. (1) token --shadow-seg (bayangan segmen aktif, terang + gelap); (2) blok @media (max-width:640px) setelah
+   toastIn/toastOut), transition:all diganti properti eksplisit (--transition-state).
+   patch chrome HP. (1) token --shadow-seg (bayangan segmen aktif, terang + gelap); (2) blok @media (max-width:640px) setelah
    .cmdk-overlay yang mencabut blur + will-change dari .modal-overlay / .detail-modal-overlay / .cmdk-overlay di HP (alasan: performa dan
-   konsistensi "satu lapis kaca" = dock; scrim dinaikkan sedikit agar latar tetap redup). Blok itu berdiri sendiri: hapus bloknya = blur kembali. — Claude
+   konsistensi "satu lapis kaca" = dock; scrim dinaikkan sedikit agar latar tetap redup). Blok itu berdiri sendiri: hapus bloknya = blur kembali.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ============================================================
@@ -1431,7 +1431,7 @@ html[data-theme="dark"] [data-brand="picma"]{--lb:#8fa3ee;--lb-soft:rgba(143,163
 /* PROGRESS MODAL — .modal-overlay base rule dipindah, digabung ke satu
    definisi kanonik di section ================= MODAL ================= di
    bawah (dulu ada 2 blok .modal-overlay yang saling menang-kalahin di
-   cascade, lihat COORD LOG di atas file ini). .modal-box tetap di sini,
+   cascade. .modal-box tetap di sini,
    class ini gak collide sama apapun. */
 .modal-box{background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius);padding:28px 32px;width:360px;text-align:center}
 .modal-title{font-size:15px;font-weight:600;margin-bottom:6px}
@@ -1518,7 +1518,7 @@ html[data-theme="dark"] [data-brand="picma"]{--lb:#8fa3ee;--lb-soft:rgba(143,163
   .toggle-btn-label{display:none}
   .header-right .toggle-btn{padding:0 8px}
 
-  /* 2026-09-14: dulu cuma header yang disesuaikan di sini — sidebar (224px)
+  /* dulu cuma header yang disesuaikan di sini — sidebar (224px)
      dan panel-clip (340px) masih lebar tetap, jadi di window split-screen
      asli (bukan browser di-zoom-out) 2 kolom fixed ini ngabisin porsi
      kelewat besar dari viewport yang emang udah sempit, nyisain search/hasil
@@ -1728,7 +1728,7 @@ body.no-delete .perm-hapus,body.no-delete #deleteBtn,body.no-delete #deleteAkdBt
 .gate-footer{margin-top:18px;font-size:11px;color:var(--text-muted);text-align:center}
 
 /* ================= MODAL =================
-   Satu-satunya definisi .modal-overlay (dulu duplikat, lihat COORD LOG).
+   Satu-satunya definisi .modal-overlay (dulu duplikat.
    .open dipicu dari crud-produk.js, .show dipicu dari konversian.js — dua
    nama trigger class beda, tapi sekarang nyasar ke style yang SAMA persis,
    jadi tampilan modal seragam di semua modul. */

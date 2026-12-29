@@ -1,7 +1,4 @@
-// Modul hasil pecahan dari konversian/index.js. State lintas-file diakses lewat objek
-// 'S' yang dioper dari index.js (bukan window global; lihat `const S = {}` di mount()
-// lalu install*(S) dipanggil berurutan). Referensi ke variabel/fungsi yang didefinisikan
-// di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
+// Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 import { resolveItems, summarize, extractSpecs, buildVariants, understand, loadLexicon, makeFirmCheck, buatIndeks, KONTEKS } from './auto-konversi/index.js';
 import { tawarkan as anchorTawarkan, hitung as anchorHitung, labelOpsi as anchorLabelOpsi, labelSinyal as anchorLabelSinyal, ANCHOR_LEVEL } from './auto-konversi/anchor.js';
 import { bandingkan, tokensToHtml } from './auto-konversi/bandingkan.js';
@@ -2308,7 +2305,7 @@ S.markItemTerpenuhiWithProduk = markItemTerpenuhiWithProduk;
 // ══════════════════════════════════════════════════════════════════════════
 // CHECKLIST KEBUTUHAN RS (daftar item permintaan yang dicocokkan satu-satu ke produk):
 // render checklist + tab section + rollup, picker produk, sinkron qty ke clipboard,
-// auto-finalize permintaan. DIPINDAH dari dictionary.js (2026-10-27) — dulu numpang di sana karena
+// auto-finalize permintaan. DIPINDAH dari dictionary.js — dulu numpang di sana karena
 // waktu index.js dipecah, region ini belum punya file sendiri. Logic TIDAK diubah; cuma referensi ke
 // hal yang masih tinggal di
 // dictionary.js diganti jadi S.nama (S.dictSuggestionCache, S.renderDictSuggestionHtml,
@@ -2374,7 +2371,7 @@ function pickerStokBadge(c, need) {
   return c && c.stok_status ? S.stokBadgeHtml(c, !!c.is_set, need) : '';
 }
 
-// Fase 3 redesain panel (2026-11-25): picker = baris-klik (label) + chip terpilih + grup Cocok/Lainnya.
+// Fase 3 redesain panel: picker = baris-klik (label) + chip terpilih + grup Cocok/Lainnya.
 //   • Seluruh baris adalah <label class="kb-picker-row"> → klik di mana saja = toggle checkbox. Checkbox ASLI tetap ada
 //     (disembunyikan secara visual saja, bukan display:none) supaya Tab/Space dan shift-select.js (yang menyaring
 //     lewat getClientRects) jalan seperti semula. Atribut data-picker-check/data-kode/data-produk-id & input
@@ -2598,7 +2595,7 @@ function renderChecklistItemHtml(item) {
   } else if (paguChip) {
     compactMatchedTxt = `<div class="kb-item-compact-matched">${paguChip}</div>`; // belum ada produk: chip saja
   }
-  // SECURITY FIX 2026-08-14: raw_text itu teks bebas hasil paste/OCR user
+  // SECURITY: raw_text itu teks bebas hasil paste/OCR user
   // (Permintaan RS) yang disimpan ke DB & ditampilin ke semua kolaborator —
   // wajib di-escape sebelum masuk innerHTML (stored XSS fix).
   const headerHtml = `<div class="kb-item-header" data-action="toggle-expand" data-id="${item.id}">
@@ -2724,7 +2721,7 @@ function stokWarnIconKb(item) {
   const tip = kind === 'indent' ? 'Ada produk indent (stok kurang)' : 'Ada produk SET dengan stok belum lengkap';
   return `<i class="ti ${kind === 'indent' ? 'ti-clock' : 'ti-alert-triangle'} kb-warn-ic is-${kind}" role="img" title="${tip}" aria-label="${tip}"></i>`;
 }
-// ---- Pagu (Fase 2 redesain panel, 2026-11-25) ----
+// ---- Pagu ----
 // 150000000 -> "150jt", 1500000000 -> "1,5M", 750000 -> "750rb". Satuan sama dengan field Pagu di pencarian (parsePagu),
 // jadi apa yang terbaca di chip bisa diketik balik apa adanya.
 function paguRingkas(n) {
@@ -3061,7 +3058,7 @@ function renderChecklist() {
     : S.checklistPagu;
   const globalRollup = computeSectionRollup(S.checklistItems, globalPagu);
 
-  // SECURITY FIX 2026-08-14: checklistNamaRs juga free-text, escape dulu.
+  // SECURITY: checklistNamaRs juga free-text, escape dulu.
   S.kbSummary.innerHTML = `
     <div class="kb-summary-row"><span>Nama RS</span><b>${S.escapeHtmlAttr(S.checklistNamaRs || '-')}</b></div>
     ${kbRollupHtml(globalRollup, 'lg')}
@@ -3341,7 +3338,7 @@ function syncClipboardQtyForProduk(produkId, kode, override) {
   return false;
 }
 
-// DIPULIHKAN 2026-10-26: dua fungsi ini ikut kehapus waktu dictionary.js ditulis ulang di commit
+// DIPULIHKAN: dua fungsi ini ikut kehapus waktu dictionary.js ditulis ulang di commit
 // c4cfe6a ("inline dictionary yang lebih baik"), padahal masih dipanggil dari permintaan-rs.js
 // (markItemTerpenuhiWithSingleProduk / cascadeQtyChange) dan clipboard.js (badge "RS n").
 // Akibatnya "Pakai"/"Tambah & Pakai" dari saran Dictionary gagal di S.reconcileClipboardQty

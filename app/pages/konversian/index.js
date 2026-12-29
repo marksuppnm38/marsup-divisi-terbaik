@@ -69,7 +69,7 @@ import { queryPermintaan, kelompokkanPermintaan, BATAS_PERMINTAAN, frasaRe, peca
 // Independent vendor libs — gak saling bergantung satu sama lain, aman
 // di-Promise.all (pola sama kayak kompres-pdf).
 //
-// FIX (sesi lanjutan, bug ditemukan lewat testing browser beneran):
+// FIX:
 // /shared/toast.js, /shared/supabase-client.js, dan /shared/auth-session.js
 // di bawah ini SEMPET punya suffix `?v=...` (cache-busting) yang GAK ADA di
 // 4 modul lain yang juga muat file yang SAMA PERSIS (dashboard/stok/
@@ -435,26 +435,7 @@ export async function mount(container, initialSub) {
   // Diisi attachLinks(); per mount, jadi link yang baru dibenerin di modul lain ikut
   // ke-refresh begitu halaman ini dibuka lagi.
   S.linkCache = new Map();
-  // BUGFIX 2026-09-15: escapeHtmlAttr dulu cuma didefinisikan+ditempel ke S di
-  // dalam installPermintaanRs(S) (lihat permintaan-rs.js), yang baru dipanggil
-  // MENJELANG AKHIR mount() -- tapi installRealtime(S), yang dipanggil jauh
-  // lebih awal, langsung butuh S.escapeHtmlAttr secara SINKRON lewat
-  // setClipHeaderCollapsed(...) kalau CLIP_HEADER_COLLAPSE_KEY di sessionStorage
-  // udah kesimpen 'collapsed' dari sesi sebelumnya (updateClipHeaderCompact()
-  // manggil S.escapeHtmlAttr langsung pas install, bukan nunggu event). Efeknya:
-  // "S.escapeHtmlAttr is not a function" throw SINKRON di tengah mount(), yang
-  // bikin sisa mount() (termasuk installPermintaanRs/installDictionary yang
-  // ngerakit window.__konvBridge) gak pernah kejalanin -- router.js manggil
-  // `await mod.mount(...)` tanpa try/catch (lihat router.js render()), jadi
-  // currentPage juga gak pernah keisi, dan listener document-level yang udah
-  // sempet dipasang installClipboard(S) SEBELUM crash (__konvDismissAcOnOutsideClick)
-  // jadi gak pernah kelepas di unmount -- nempel selamanya dan makin lama makin
-  // numpuk tiap percobaan buka halaman ini gagal, tiap klik di halaman LAIN pun
-  // ikut lempar error karena '.search-wrap' punya halaman ini udah gak ada lagi
-  // di DOM. Fix: definisikan escapeHtmlAttr di sini, secepat mungkin setelah S
-  // dibikin -- sebelum install* manapun dipanggil -- biar gak lagi bergantung ke
-  // urutan install*(S). Definisi lokal di permintaan-rs.js (S.escapeHtmlAttr =
-  // escapeHtmlAttr) dibiarkan; dia cuma nimpa ulang fungsi yang identik.
+  // escapeHtmlAttr harus ada di S sebelum install* mana pun dipanggil: installRealtime(S) memakainya secara sinkron saat install.
   S.escapeHtmlAttr = function escapeHtmlAttr(s) {
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   };
@@ -507,10 +488,6 @@ export async function mount(container, initialSub) {
   await Promise.all([ensureStyle(), ensureVendorScripts()]);
   container.innerHTML = KONVERSIAN_MARKUP;
 
-  // ── theme-init: DIHAPUS dari sini. Dulu tiap halaman menyetel <html data-theme>
-  // sendiri saat mount() (fallback ke prefers-color-scheme), sementara halaman
-  // lain tidak -> tema "loncat" saat pindah halaman. Sekarang tema dipasang
-  // SEKALI, sinkron di <head>, oleh shared/theme-init.js (window.PNMTheme). ──
 
   // ── inline script #2 (conv-flow-ux) — "menumpang" di atas elemen export/
   // drive modal, gak pernah mengubah konversian.js. Diposisikan sebelum
@@ -972,37 +949,6 @@ export async function mount(container, initialSub) {
   }
 })();
 
-  // ── konversian.js + sph-module.js (urutan asli: konversian.js dulu, baru
-  // sph-module.js — sph-module.js baca fungsi/variabel dari konversian.js
-  // lewat shared scope, lihat komentar di kepala sph-module.js sendiri). ──
-// ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
-// 2026-12-10: EXPORT EXCEL — kolom "Pagu" di sheet KEBUTUHAN RS (clipboard.js + kebutuhan-kolom.js baru + tesnya). Kolom (pagu_satuan item, basis sama dgn kolom Harga) disisipkan setelah Qty Diminta HANYA kalau minimal satu item di sheet itu punya pagu; kalau tak ada pagu, layout identik export lama. Kolom Pagu ikut di-merge vertikal utk kebutuhan bundle & tampil juga di baris "Tidak tersedia". Nomor kolom sheet ini sekarang dari kolomKebutuhan(), bukan hardcode. SPH (sph.js) TIDAK tersentuh — SPH baca S.clipboard, bukan file Excel hasil export — Claude
-// 2026-11-25: REDESAIN PANEL KONVERSI Fase 4 (kepadatan & tata letak, front-end saja; markup.js + clipboard.js + permintaan-rs.js + style.css) — (a) header panel: Minta Bantuan, Ubah RS/Sales/PIC (#clip-header-toggle), Keluar dari Sesi (#btn-leave-sesi) dan Hapus semua (#btn-clear-all, tetap berkonfirmasi) pindah ke menu ⋯ (#clip-more-btn/#clip-more-menu, position:fixed, placeClipMore di clipboard.js); ID & handler lama TIDAK diubah, cuma pindah DOM; tombol ⋯ bertitik amber saat sesi "butuh bantuan"; Selesaikan Sesi tetap kelihatan. (b) badge tab Kebutuhan RS = jumlah PENDING (bukan total) + tooltip, centang hijau bila 0. (c) baris clipboard (renderClipItemHtml): nama+ikon verified/stok | harga+stepper, kode di baris 2; tag SET hanya bila campuran (#clip-list.is-mixed); chip "N stok belum lengkap" (#clip-stok-chip, klik = saring .only-stok-warn) menggantikan label berulang; stokKelas()/stokIkonHtml(). (d) baris Kebutuhan RS: ikon peringatan stok di baris ringkas (stokWarnIconKb), "Ubah produk"/"Batal" jadi <button class=kb-link-btn> (Batal netral); .mi tidak lagi mono. (e) footer: Record Konversi penuh lebar di atas, Export→Drive baris sekunder (CSS saja). Lebar panel/drag divider SUDAH ada (CLIP_WIDTH_KEY) — tidak dibuat ulang — Claude
-// 2026-11-25: REDESAIN PANEL Fase 1a — KOREKSI: CTA #btn-sesi-empty-start di empty state dihapus (dobel dengan #btn-sesi-baru di toolbar yang kini selalu tampil, dan gaya .pr-add-clip-btn jadi tile vertikal). Teks empty state menunjuk ke tombol toolbar; handler/referensi btnSesiEmptyStart di clipboard.js dibuang — Claude
-// 2026-11-25: REDESAIN PANEL KONVERSI Fase 3 (Picker produk, permintaan-rs.js + style.css + picker-relevansi.js baru, front-end saja) — baris picker tetap <label class="kb-picker-row"> (seluruh baris = toggle); checkbox asli disembunyikan SECARA VISUAL (class kb-picker-cb, opacity:0 — JANGAN display:none, shift-select.js menyaring lewat getClientRects). Terpilih = tint (.is-sel) + centang kanan, qty cuma di baris terpilih, chip produk terpilih di atas daftar (× = lepas centang lewat event change). Urutan/grup Cocok·Lainnya dari picker-relevansi.js (token nama kebutuhan vs kode+nama produk; Lainnya ciut, state di pickerMoreOpen; mengetik di kolom cari = daftar datar). Ringkasan "→ KODE" di atas picker dihapus saat mode pilih. Markup tombol "Centang yang tampil" (data-picker-selvis) dipulihkan — handler di shift-select.js masih ada tapi markup-nya hilang sejak clipboardPickerHtml pindah dari dictionary.js. Payload pick-confirm TIDAK berubah (atribut data-picker-check/data-kode/data-produk-id/data-picker-qty sama) — Claude
-// 2026-11-25: FIX popover lonceng aktivitas realtime (#rt-feed-wrap) terpotong/ketimpa di tepi kiri panel — jadi position:fixed, posisi dihitung dari tombol lonceng & dijepit ke viewport (realtime.js placeFeedPopover/setFeedOpen; style.css .rt-feed-collapsible). Tambahan: klik di luar & Esc menutup popover. Tanpa perubahan data — Claude
-// 2026-11-25: REDESAIN PANEL KONVERSI Fase 2 (Pagu, permintaan-rs.js + style.css, front-end saja) — baris kebutuhan: chip "Pagu 150jt" (button data-action=copy-pagu; klik = salin angka mentah, Shift+klik = isi #pagu-input; menggantikan teks " · pagu satuan Rp …") + "sisa/lebih" per baris untuk produk terpilih. Header #kb-summary: "Rp harga / Pagu Rp … · sisa …", bar progres mengikuti pagu (merah bila lebih), "Pagu —" = isi cepat pagu total (apiUpdatePermintaanPagu; kalau ada section → buka modal Edit). Rollup per section (sm) tidak diubah — Claude
-// 2026-11-25: REDESAIN PANEL KONVERSI Fase 1a — tombol "Mulai Sesi Baru" (#btn-sesi-baru) tampil lagi di Konversi Berjalan (aturan sembunyi 2026-11-17 dicabut karena S.switchSubTab sudah routed; pill #session-indicator.empty tetap disembunyikan di luar Cari Produk). CTA yang sama (#btn-sesi-empty-start) ditambahkan di empty state #sesi-list-empty, handler tetap startNewSesi (clipboard.js), tidak ada logika baru. Fase 1b: placeholder picker "Cari di clipboard…" — Claude
-// 2026-11-17: UX sesi baru — S.switchSubTab sekarang ROUTED (goSubTab: layar pindah + pnm:navigate biar URL & sorotan sidebar ikut; dulu dari Converter pencet "Mulai sesi baru" layar ke Cari Produk tapi sidebar tetap Converter); S.switchSubTabLocal = versi tanpa sinkron URL; setSubroute skip kalau tab sama (activeSubTab). "Mulai sesi baru" (pill idle + tombol di Konversi Berjalan) disembunyiin di luar Cari Produk lewat #app-root[data-subtab]; sesi aktif yang masih kosong gak dibikinin sesi kosong baru — Claude
-// 2026-11-12: SESI MACHINE (sesi-machine.js baru) — lifecycle sesi yang tadinya implisit (S.currentSesiId ditulis di 9 tempat, 5 salinan blok reset, ensureSesi() bisa bikin sesi dobel) jadi mesin fase eksplisit idle/creating/active/closed. Semua transisi lewat S.sesi.ensure/attach/close/detach; S.currentSesiId tinggal accessor BACA. Yang kesentuh: index.js (import+install, openSesi→attach, Record→close, resetLayarKalauSesiAktif→detach), clipboard.js (ensureSesi, Sesi Baru/Keluar/Selesaikan), dictionary.js (Muat Revisi), realtime.js (applySesiRow→close, seedKnownState). Fix ikutan: pagu sesi lama gak lagi kebawa ke sesi baru; ensureSesi gak lagi bikin sesi dobel — Claude
-// 2026-11-09: fix urutan "Paling relevan" — hit Dictionary (search_dictionary_hits, semua skor 1000) dulu selalu dipaksa ke atas, jadi cari "minor" menaruh MAYOR S. (dari riwayat customer) di atas MINOR S. Sekarang di mergeDictHits() (search.js) kalau pencarian biasa sudah punya kecocokan penuh (score >= 80), hit Dictionary tetap dapat badge tapi gak menyalip; yang belum ada di hasil utama ditaruh di bawah. Perilaku lama (naik ke atas) cuma jalan kalau hasil utama lemah/kosong — Claude
-// 2026-10-27: REORG checklist Kebutuhan RS — ±1000 baris (renderChecklist, tab section, rollup, picker produk, reconcileClipboardQty, autoFinalizePermintaan, callUpdatePermintaanItemMulti, normalizeMatchedItems) dipindah dari dictionary.js ke permintaan-rs.js. dictionary.js sekarang cuma Dictionary (saran inline + tab Dictionary) + modal generik + Riwayat SPH/Konversi (itu menyusul di langkah berikutnya). Tambahan ekspor: S.renderDictSuggestionHtml. Urutan install tidak berubah.
-// 2026-10-27: REORG search — mesin pencarian produk (runSearch/renderResults/applySort/paginasi/autocomplete + wiring input & filter) dipindah dari clipboard.js ke search.js (installSearch); search.js LAMA (switchDoor, exact-by-kode, proses Converter) diganti nama jadi converter.js (installConverter). Urutan install: Clipboard -> Search -> Converter -> ConverterBulk. Plus fix: Dictionary dicek saat hasil katalog kosong (kasus "korentang").
-// 2026-10-20: SHIFT-SELECT (shift-select.js baru): Shift+klik pilih rentang di .conv-check / picker Kebutuhan RS / .ek-cb Riwayat, + tombol "Centang yang tampil" di picker (dictionary.js: clipboardPickerHtml). Di file ini cuma: import+installShiftSelect(S) dan S.setKlikEkatMany (jalur batch buat ek-cb, karena toggleKlikEkat nge-refresh semua checkbox tiap panggilan). Logic centang lama TIDAK diubah — Claude
-// 2026-10-13: AUTO-RECORD + "Perlu tindakan" (auto-record.js): Record tahap database dibuat otomatis saat Export / Record SPH / sesi mandek ditutup sweep (cuma kalau sesi belum punya Record; sumber='auto_*'), Sheet tetap 1 ketukan manual. Sweep sekarang juga jalan saat app dibuka (sweepOnOpen). "Selesaikan Sesi" SENGAJA tidak auto-record. Perlu migration-auto-record.sql — Claude
-// 2026-10-12: FITUR BARU tab "Project" (project.js) — ngelompokin beberapa konversi satu instansi + catat item yang di-klik di e-Kat di level project, asal klik ditebak dari bukti (tanpa primary key). Perubahan di file ini cuma: import+installProject(S), subtab 'project' di switchSubTab/SUBTAB_LABELS, ref S.subtabProject/S.panelBodyProject. Perlu migration-project-konversi.sql dulu (tabel konversi_project, konversi_project_klik, kolom sesi_konversi.project_id) — Claude
-// 2026-09-25: AUDIT — badge jumlah sesi aktif (S.sesiBadge) diganti dari poll setInterval 30 detik ke channel Realtime (realtime.js: initSesiCountLive/handleSesiCountChange, channel 'konv-sesi-count', TIDAK difilter per sesi karena butuh total lintas tim) + resync REST tiap 5 menit sebagai fallback. Aman dari bug DELETE postgres_changes yang sudah didokumentasikan di file ini karena sesi 'berjalan' cuma pernah di-UPDATE (bukan di-DELETE) sampai statusnya 'selesai'. Bridge unmount() ikut berubah: heartbeatTimer -> sesiCountCleanup — Claude
-// 2026-08-18: SECURITY — RLS produk/produk_harga/produk_set_item/akd/produk_akd/master_produk diketatin dari publik jadi allowed_users-only (harga_swasta sempat bisa dibaca siapa aja tanpa login). getProdukId/rpc()/getSetItems/enrichStok diganti dari ANON_KEY mentah ke sesiFetch(token sesi). Login gate sekarang juga checkWhitelist() ke allowed_users (dulu cuma cek kredensial valid, gak cek whitelist) — Claude
-// 2026-08-13(7): 3 behavior fix fundamental (per diskusi manual): (a) isian tab Buat SPH nempel ke SPH terakhir — sph-module.js sekarang expose window.sphFlow.reset() dipanggil dari resetChecklistUI(); (b) nambah tombol "Keluar dari Sesi" (btn-leave-sesi) — beda dari Selesaikan Sesi, cuma bersihin tampilan lokal, GAK ngubah status server, sesi tetap 'berjalan'; (c) badge "Jadi Order"/"Ditutup Tanpa Order" di kartu riwayat dulu auto-derived dari ada-gaknya konversi_record (keliru — itu nunjukin "Record diklik", bukan "beneran jadi order"), sekarang dropdown manual hasil_order (kolom BARU sesi_konversi, perlu migration SQL manual dulu, lihat catatan terpisah), default null = "Menunggu Feedback Sales" — Claude
-// 2026-08-13(6): fix "notif kolaborator (mode harga, dll) kadang muncul kadang enggak" — syncRealtimeAuth() dulu baca stokAccessToken (cache) langsung buat auth socket Realtime, dan cuma kepanggil pas event TOKEN_REFRESHED/(re)subscribe channel. Kalau tab di-background lama, timer refresh SDK bisa ke-throttle, socket kepasang token basi, dan RLS DIAM-DIAM nge-filter postgres_changes tanpa error apapun (beda dari REST yang minimal 401 kelihatan). Sekarang syncRealtimeAuth() ambil token fresh (getFreshToken()) + dipaksa kepanggil ulang pas tab balik visible (bukan cuma nunggu TOKEN_REFRESHED) — Claude
-// 2026-08-13(5): fix "mode harga (Swasta/E-Katalog) gak ikut realtime" — modeSwastaOutput dulu variabel lokal per-tab doang, gak pernah ditulis/dibaca dari sesi_konversi, jadi kolaborator yang buka sesi yang sama selalu mulai dari default E-Katalog walau pembuat sesi udah set Swasta (bisa keluar harga salah di Record/Export/SPH tanpa tanda apapun). Sekarang persisted ke kolom BARU sesi_konversi.mode_harga_swasta (perlu migration SQL manual dulu sebelum dipush, lihat catatan terpisah) + disinkron lewat handleSesiRowChange() sama kayak pagu/butuh_bantuan — Claude
-// 2026-08-13(4): fix duplikasi search-by-kode — matchOneKode() (Converter, ada retry timeout) dan addSetKodeToClip() (Cari SET Mendekati, TANPA retry) tadinya 2 salinan terpisah dari logika "exact match by kode via search_produk_dengan_harga", plus gak ada cache jadi kode duplikat dalam 1 batch paste = RPC berulang. Disatukan ke findProdukByKodeExact() + kodeExactCache (cache cuma hasil sukses, error tetap fresh-retry) — Claude
-// 2026-08-13(3): fix "kekick ke login padahal masih kerja" — sesiFetch()/rpc-manual-berautentikasi/upload/openPrModal dulu baca variabel stokAccessToken langsung (bisa basi kalau tab sempat di-background), sekarang lewat getFreshToken() (panggil PNMAuth.getAccessToken() -> cek-dan-refresh di momen request, bukan nunggu timer) — Claude
-// 2026-08-13(2): fix stepper Export/Simpan ke Drive di konversian.html nyangkut nunjukin status sesi SEBELUMNYA pas Selesaikan Sesi/Mulai Sesi Baru/buka sesi lain — window.convFlow.reset() (baru) sekarang dipanggil dari resetChecklistUI(), plus lastExportBlob dkk ikut dikosongin di titik yang sama — Claude
-// 2026-08-13: fix bug "Sesi ini belum ada Permintaan RS (atau tanggalnya belum tercatat)" muncul palsu — startChecklistSession() gak pernah ngisi checklistTanggal pas Permintaan RS BARU disubmit (cuma loadChecklistForSesi yang ngisi, buat sesi yang DIBUKA ULANG). Sekarang startChecklistSession terima parameter tanggal & set checklistTanggal dari situ — Claude
-// 2026-08-12: shared auth layer + navigasi konversian<->crud-produk + theme-fix (single <html data-theme>) + cache-busting — Claude (sesi arsitektur)
-// Kalau kamu Claude/sesi lain yang mau edit file ini: tambahin baris baru di atas (jangan hapus riwayatnya), ringkas 1 baris apa yang berubah + tanggal.
-// ═══════════════════════════════════════════════════════════════════════════
 const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
 S.SUPABASE_URL = SUPABASE_URL;
 const ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
@@ -1010,7 +956,7 @@ S.ANON_KEY = ANON_KEY;
 
 // ── AUTO-UPLOAD KE GOOGLE DRIVE (via Edge Function proxy, BUKAN langsung ke
 // Apps Script dari client) ──
-// SECURITY FIX 2026-08-14: DRIVE_UPLOAD_URL & DRIVE_UPLOAD_TOKEN dulu ada di
+// SECURITY: DRIVE_UPLOAD_URL & DRIVE_UPLOAD_TOKEN dulu ada di
 // sini sebagai string hardcoded — artinya siapapun yang buka devtools/view
 // source bisa nyomot token itu dan manggil Apps Script langsung, bypass
 // login aplikasi ini sepenuhnya. Sekarang browser cuma manggil Edge Function
@@ -1240,16 +1186,6 @@ const penahanSesi = {
 S.tahanSesi = () => { _lepasSesi = window.PNMGate?.hold(penahanSesi) || null; };
 S.tahanSesi();
 
-// checkWhitelist() (dulu di sini, lihat "SECURITY FIX 2026-08-18" di git
-// history) SUDAH DIHAPUS — itu adalah query allowed_users KEDUA untuk
-// modul ini doang, dari jaman sebelum ada gate bersama. shared/auth-gate.js
-// (dipasang router.js, SEBELUM modul manapun di-mount()) sekarang sudah
-// ngecek allowed_users itu untuk SETIAP modul, satu kali, sebelum routing
-// bahkan dimulai — versi lokal di sini cuma nambah 1 round-trip network
-// redundan tiap kali halaman ini dibuka, bukan lapisan keamanan tambahan
-// (RLS server-side tetap satu-satunya pengaman beneran; ini murni UX).
-// Satu kebijakan whitelist, satu tempat — bukan dua salinan yang bisa
-// diam-diam beda kalau salah satu lupa diupdate.
 
 // initAuth() disederhanakan: session yang dibalikin PNMAuth.getSession() di
 // sini SUDAH PASTI ada dan SUDAH PASTI whitelisted — router.js gak akan
@@ -1285,15 +1221,7 @@ const __konvAuthUnsub = PNMAuth.onAuthStateChange((event, session) => {
 });
 S.__konvAuthUnsub = __konvAuthUnsub;
 
-// Login form (#gate-email/#gate-password/#gate-login-btn/#gate-status) DAN
-// listener-listenernya DIHAPUS bareng markup-nya (markup.js) — login
-// sekarang cuma lewat SATU form, milik shared/auth-gate.js, untuk seluruh
-// app. #btn-logout (tombol "Keluar" di .konv-legacy-controls, disembunyikan
-// lewat CSS — lihat markup.js) SENGAJA DIBIARKAN apa adanya: dia sudah
-// manggil PNMAuth.logout() langsung, pintu yang SAMA dipakai tombol logout
-// di sidebar global (app/pages/nav/) — jadi cuma dua tombol (satu di
-// antaranya disembunyikan) yang manggil fungsi identik, bukan dua cara
-// logout yang bisa berbeda perilaku.
+// #btn-logout (disembunyikan lewat CSS, lihat markup.js) memanggil PNMAuth.logout(), sama dengan tombol logout sidebar.
 const btnLogout = document.getElementById('btn-logout');
 if (btnLogout) {
   btnLogout.addEventListener('click', async () => {
@@ -1304,27 +1232,11 @@ if (btnLogout) {
 }
 
 initAuth();
-// SECURITY FIX (bucket 'thumbnails' jadi private): THUMB_BASE (URL public
-// deterministik) DIHAPUS. Semua tempat yang dulu pakai THUMB_BASE + kode + '.png'
-// sekarang lewat window.PNM_getSignedUrl()/window.PNM_getSignedUrls() (shared/
-// supabase-client.js) -- lihat openGambarModal(), handleGambarFileDropped(),
-// thumbKeyForItem()/resolveThumbUrls() di bawah, dan pemakainya di dictionary.js/
-// converter.js (S.thumbKeyForItem/S.resolveThumbUrls, dulu S.THUMB_BASE).
-//
-// SECURITY FIX (bucket 'lampiran-unit' jadi private, sama kayak 'thumbnails'):
-// LAMPIRAN_BASE di bawah SEKARANG CUMA PENANDA/PREFIX, BUKAN URL yang boleh
-// langsung dibuka -- URL public-nya sudah mati begitu bucket di-flag private.
-// Dua fungsi dipakai buat itu:
-//   - lampiranPath(x)      : URL lama (public/signed) ATAU nama file -> path
-//                            di bucket. Penting karena produk_media.url di DB
-//                            masih berisi URL public penuh dari sebelum bucket
-//                            diprivate-kan; format itu SENGAJA dipertahankan
-//                            (gak perlu migrasi data, rollback tinggal flip
-//                            bucket jadi public lagi).
-//   - lampiranSignedUrl(x) : path -> signed URL via window.PNM_getSignedUrl
-//                            (shared/supabase-client.js, cache + TTL 1 jam).
-// URL non-lampiran-unit (mis. link eksternal yang diisi manual di crud-produk)
-// dikembalikan apa adanya, gak disentuh.
+// Bucket 'thumbnails' dan 'lampiran-unit' private: akses lewat signed URL (shared/supabase-client.js).
+// LAMPIRAN_BASE cuma penanda/prefix, BUKAN URL yang bisa dibuka. produk_media.url di DB masih berisi URL public penuh
+// (sengaja dipertahankan, tidak perlu migrasi data).
+// - lampiranPath(x): URL lama (public/signed) atau nama file -> path di bucket.
+// - lampiranSignedUrl(x): path -> signed URL (cache, TTL 1 jam). URL di luar lampiran-unit dikembalikan apa adanya.
 const LAMPIRAN_BUCKET = 'lampiran-unit';
 const LAMPIRAN_BASE = SUPABASE_URL + '/storage/v1/object/public/lampiran-unit/';
 
@@ -1512,13 +1424,6 @@ function imageFileToPngBlob(file) {
   });
 }
 
-// pdfjsLib.GlobalWorkerOptions.workerSrc dipindah ke dalam ensurePdfJs()
-// (lihat di atas, dekat ensureVendorScripts) -- baris ini dulu jalan
-// TELANJANG di sini, diam-diam bergantung ke pdfjsLib yang cuma ada kalau
-// ensureVendorScripts() kebetulan udah nge-load-in duluan. Sekarang pdf.js
-// baru didownload lazy pas fitur Lampiran PDF beneran dipakai (lihat
-// getPdfPagesBase64/renderPdfFromUrl di bawah), jadi baris ini gak lagi
-// boleh diam-diam ngarep pdfjsLib udah ada di titik ini.
 
 const lampiranModal = document.getElementById('lampiran-modal');
 const lampiranTitle = document.getElementById('lampiran-title');
@@ -1944,7 +1849,7 @@ async function listLampiranBucket() {
   // gak perlu ikut dibuka ke non-user — sekarang pakai token sesi user yang login.
   const listToken = await getFreshToken();
   // SECURITY FIX (round 2): fallback `|| ANON_KEY` di sini sebenarnya membatalkan
-  // fix di comment lama di atas — kalau getFreshToken() balikin null (sesi habis),
+  // fix di comment lama di atas — kalau getFreshToken() balikin null,
   // request tetep jalan pakai anon key, jadi listing bucket bisa diakses ulang tanpa
   // login. Sekarang wajib ada token sesi; kalau nggak ada, gagal terang-terangan.
   if (!listToken) throw new Error('Sesi login sudah habis / belum login — silakan login ulang dulu.');
@@ -3445,13 +3350,13 @@ S.onGlobal(window, 'online', updateOnlineStatus);
 S.onGlobal(window, 'offline', updateOnlineStatus);
 updateOnlineStatus();
 
-// BUGFIX 2026-09-15: blok elemen Converter (convInput..btnConvAddAll) di bawah
+// BUGFIX: blok elemen Converter (convInput..btnConvAddAll) di bawah
 // ini tadinya ke-taruh jauh di bawah (dekat komentar "MODUL CONVERTER" aslinya,
 // setelah installRealtime(S)) — dipindah ke sini karena installConverter(S) (dulu bernama installSearch, baris
 // di bawah ini) langsung manggil S.btnConvProses.addEventListener(...) dkk SAAT
 // installConverter(S) jalan, padahal deklarasi constnya baru muncul ratusan baris
 // kemudian di file yang sama. Sama kelas bug persis kayak clipTabBtnKb/
-// kbEmptyCta yang sempat kena fix serupa di clipboard.js/realtime.js. — Claude
+// kbEmptyCta yang sempat kena fix serupa di clipboard.js/realtime.js.
 const convInput = document.getElementById('conv-input');
 S.convInput = convInput;
 const convStatus = document.getElementById('conv-status');
@@ -3549,7 +3454,7 @@ async function restoreNavContext() {
   // manual berikutnya gak nyoba resume/refresh ulang ke state basi. Link
   // ?sesi= murni (dari WhatsApp, tanpa resume=1) sengaja gak kena ini,
   // biar tetap bisa di-bookmark/dibagi ulang seperti sebelumnya.
-  // CLEAN URLS (sesi lanjutan): dulu ini juga harus nempelin balik
+  // CLEAN URLS: dulu ini juga harus nempelin balik
   // window.location.hash ('#konversian') biar gak ke-strip pas replaceState
   // -- gak perlu lagi sekarang, window.location.pathname sendiri SUDAH
   // '/konversian' (real path, bukan '/' + hash), jadi cukup pathname aja.
@@ -3598,7 +3503,7 @@ function setClipClosed(closed, auto) {
 }
 S.setClipClosed = setClipClosed;
 
-// Tab Project (2026-10-12, lihat project.js): ref elemennya ditangkep di sini, bukan di
+// Tab Project: ref elemennya ditangkep di sini, bukan di
 // clipboard.js bareng subtab lain, biar fitur ini gak nyentuh file itu.
 S.subtabProject = document.getElementById('subtab-project');
 S.panelBodyProject = document.getElementById('panel-body-project');
@@ -4087,7 +3992,7 @@ function roStatusHtml(id, value, pendek) {
 
 function riwayatBagian(s) {
   const itemCount = (s.sesi_konversi_item && s.sesi_konversi_item[0] && s.sesi_konversi_item[0].count) || 0;
-  // SECURITY FIX 2026-08-14: escape free-text sebelum masuk innerHTML (stored XSS).
+  // SECURITY: escape free-text sebelum masuk innerHTML (stored XSS).
   const namaSafe = S.escapeHtmlAttr(s.nama_rs || '(Nama RS belum diisi)');
   const picSafe = S.escapeHtmlAttr(s.pic_marsup || '-');
   const salesSafe = S.escapeHtmlAttr(s.nama_sales || '-');
@@ -5266,7 +5171,7 @@ function pasangAksiRiwayat(tokens) {
       } finally { btn.disabled = false; }
     });
   });
-  // Record cepat / kirim ke Sheet tanpa modal (auto-record.js) — 2026-10-13.
+  // Record cepat / kirim ke Sheet tanpa modal (auto-record.js).
   S.riwayatList.querySelectorAll('.riwayat-qrec-btn').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -5301,7 +5206,7 @@ function pasangAksiRiwayat(tokens) {
       S.openSphRiwayatModal(btn.dataset.id, btn.dataset.nama);
     });
   });
-  // Hapus riwayat (bersih-bersih sesi tes/junk) — 2026-10-16. Konfirmasi + cascade ada di deleteSesi().
+  // Hapus riwayat (bersih-bersih sesi tes/junk). Konfirmasi + cascade ada di deleteSesi().
   S.riwayatList.querySelectorAll('.riwayat-del-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -5714,7 +5619,7 @@ async function loadSesiList() {
   }
 }
 S.loadSesiList = loadSesiList;
-// Dipakai auto-record.js (kotak "Perlu tindakan" + Record cepat) — 2026-10-13.
+// Dipakai auto-record.js (kotak "Perlu tindakan" + Record cepat).
 S.openSesi = openSesi;
 S.deleteSesi = deleteSesi;
 S.pasangMenuBaris = pasangMenuSesi;
@@ -5722,7 +5627,7 @@ S.loadRiwayatList = loadRiwayatList;
 
 // Hapus sesi konversi secara permanen.
 //
-// 2026-10-16 (fix "sesi test gak bisa dihapus"): Record bisa muncul TANPA sengaja dibuat user — Export /
+// Record bisa muncul TANPA sengaja dibuat user — Export /
 // Record SPH / sesi mandek membuat Record otomatis (auto-record.js, sumber = 'auto_*'). Dulu sesi yang punya
 // Record dikunci selamanya (FK konversi_record_sesi_id_fkey tanpa cascade), jadi sesi tes pun nyangkut.
 // Sekarang dibedakan berdasarkan ISI Record-nya:
@@ -5831,8 +5736,7 @@ async function deleteSesi(id, nama, btn) {
 
 // opts (cuma diisi restoreSesiIfAny(); klik kartu / Buka & Record memanggil tanpa opts = perilaku lama):
 //  - restore: auto-resume dari pointer sessionStorage. Beda dengan buka biasa: VALIDASI DULU baru sentuh layar
-//    (sesi hilang / ditolak RLS / sudah selesai = pointer dibuang, TANPA toast, layar tetap seperti mount
-//    segar), dan gagal apa pun juga diam. Auto-resume itu bonus yang tidak diminta user, jadi tidak boleh
+//, dan gagal apa pun juga diam. Auto-resume itu bonus yang tidak diminta user, jadi tidak boleh
 //    bikin error muncul atau layar loncat.
 //  - stay: jangan pindahkan user ke sub 'cari' / tab clipboard HP; cuma pasang sesi ke panel kanan.
 // Segarkan item Clipboard dari data produk di latar belakang (tanpa menahan UI, tanpa toast: kalau ada yang berubah, daftar
@@ -5997,7 +5901,7 @@ S.resetChecklistUI = resetChecklistUI;
 // RECORD KONVERSI → GOOGLE SHEETS (Apps Script webhook)
 // ══════════════════════════════════════════
 
-// SECURITY FIX 2026-08-14: dulu manggil GAS_WEBHOOK_URL langsung dari
+// SECURITY: dulu manggil GAS_WEBHOOK_URL langsung dari
 // browser tanpa proteksi apapun (bukan cuma token doang yang gak ada — URL
 // Apps Script-nya sendiri jadi satu-satunya "kunci", padahal itu keliatan
 // telanjang di bundle JS publik). Sekarang lewat Edge Function
@@ -6299,11 +6203,6 @@ S.recordSubmitBtn.addEventListener('click', async () => {
 // dan integrasi tampilan/sort stok ke hasil search
 // ══════════════════════════════════════════
 
-// Upload/timpa stok sekarang jadi modul mandiri di stok.html (Modul 03 di
-// index) — divisi lain gak perlu lagi buka Konversian buat update stok
-// harian. Konversian tetap butuh status stok buat badge READY/INDENT di
-// hasil search, jadi bagian read-only (enrichResultsWithStok) di bawah ini
-// TETAP ada, cuma bagian upload/timpa-nya yang dipindah.
 
 // ---- Ambil status stok buat semua kode_asli yang muncul di hasil search ----
 // NOTE: SET gak punya baris di stok_produk (stoknya ditentukan dari komponen),
@@ -6378,7 +6277,7 @@ async function enrichSetStok(results) {
 // ══════════════════════════════════════════
 
 // ══════════════════════════════════════════
-// RESOLVE MANUAL BUAT BARIS YANG GAK KETEMU (2026-08-22): sebelum ini, baris
+// RESOLVE MANUAL BUAT BARIS YANG GAK KETEMU: sebelum ini, baris
 // "❌ Tidak ditemukan" / "🔄 Error" itu dead-end — checkbox-nya disabled dan
 // gak ada jalan lain selain pindah tab buat cari manual, kehilangan konteks
 // batch paste yang lagi dikerjain. Sekarang baris begitu jadi accordion
@@ -6386,7 +6285,7 @@ async function enrichSetStok(results) {
 // nambah CSS baru buat struktur), auto-expanded pas hasil pertama kali keluar,
 // isinya search manual ke katalog (RPC yang sama kayak search utama) — pilih
 // hasil langsung nge-update row itu jadi 'manual_matched' tanpa keluar dari
-// Converter. — Claude
+// Converter.
 // ══════════════════════════════════════════
 S.convExpandedIdx = new Set();   // idx baris yang accordion-nya lagi kebuka
 S.convManualResults = {};        // idx -> null | {loading:true} | {items:[...]} | {error:msg}
@@ -6689,8 +6588,7 @@ S.convManualSearch = convManualSearch;
     await rehidrasiSesiSetelahResume();
   }
 
-  // isDirty() SENGAJA sempit: true hanya kalau ada yang BENAR-BENAR belum tersimpan (sesi sedang dibuat, atau
-  // penulisan qty / item / header ke DB masih menggantung). Bukan sekadar "ada sesi aktif": sesinya aman di server
+  // isDirty() SENGAJA sempit: true hanya kalau ada yang BENAR-BENAR belum tersimpan. Bukan sekadar "ada sesi aktif": sesinya aman di server
   // dan dipulihkan lapis 2 (pointer), jadi Konversian boleh dibuang TTL / LRU.
   function isDirtyKonversian() {
     if (S.sesi.phase === 'creating') return true;

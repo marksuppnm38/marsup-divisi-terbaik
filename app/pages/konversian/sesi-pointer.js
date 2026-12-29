@@ -130,7 +130,7 @@ export function bisaDiResume(sesi) {
 
 /**
  * Sambungkan pointer ke mesin sesi (sesi-machine.js, `sesi.on`):
- *   fase active          → simpan id (sesi 'berjalan' yang kepegang)
+ *   fase active          → simpan id
  *   fase idle atau closed → buang (Sesi Baru / Keluar / Selesaikan / Hapus / Muat Revisi, atau Record /
  *                           ditutup rekan / sweep). closed sengaja masih dipegang layar buat Export -REVx,
  *                           tapi tidak di-resume lintas mount.

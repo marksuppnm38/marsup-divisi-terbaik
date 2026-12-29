@@ -1,11 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
    KONVERSIAN — lapisan HP (<=640px). Dimuat SETELAH style.css (lihat ensureStyle() di index.js).
    Hapus file ini + baris installMobileNav = kembali ke tampilan sebelumnya. Desktop/tablet tidak tersentuh.
-   2026-11-29 (DESIGN.md fase A-D): header kaca, dock kaca + lens, kartu produk Cari.
-   2026-12-12 (redesign HP, lihat mobile.js): header satu baris, dock 4 tujuan + tombol ＋, bar aksi kaca per layar, sheet kaca,
+   header kaca, dock kaca + lens, kartu produk Cari.
+   header satu baris, dock 4 tujuan + tombol ＋, bar aksi kaca per layar, sheet kaca,
    layar Tempel, Converter "Cek hasil", Clipboard kartu + geser-hapus, Kebutuhan/SPH/Riwayat/Dictionary jadi kartu satu kolom.
-   2026-12-14 (patch chrome HP): SATU lapis kaca = .kd-panel (bar aksi + nav dibungkus satu panel; bahan dari --dock-bg/--dock-blur di
-   mobile-shell.css). Header, tombol ＋, snackbar, sheet = solid. Sheet menempel ke bawah (sama dengan msh-). Radius memakai token --r-*. — Claude
+   SATU lapis kaca = .kd-panel (bar aksi + nav dibungkus satu panel; bahan dari --dock-bg/--dock-blur di
+   mobile-shell.css). Header, tombol ＋, snackbar, sheet = solid. Sheet menempel ke bawah (sama dengan msh-). Radius memakai token --r-*.
    Aturan: kaca (token --dock-bg/--dock-blur) HANYA di .kd-panel; header, sheet, snackbar, konten solid.
    Target sentuh >=44px, input 16px (cegah auto-zoom Android/Brave), tinggi pakai dvh, aman untuk notch / gesture bar,
    warna dari token pnm-universal.css (terang + gelap), fallback reduced-transparency / forced-colors, hormati reduced-motion.

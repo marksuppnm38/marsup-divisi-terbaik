@@ -165,7 +165,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 }
 
 /* ---- Search (real input + results dropdown) ----
-   UPDATE (sesi lanjutan): .pw-nav-search above (decorative <div>, "/" key
+   UPDATE: .pw-nav-search above (decorative <div>, "/" key
    focused nothing because there was nothing to focus) is REPLACED by this
    block -- kept the old rules above rather than deleting them outright
    since .pw-nav-search's shape/spacing is identical and still referenced

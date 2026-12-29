@@ -800,7 +800,7 @@ html[data-theme="dark"] .pm-logo.is-warna{align-self:flex-start;width:fit-conten
 .xp-go:disabled{opacity:.5;cursor:not-allowed}
 
 /* ============================================================
-   SHELL v2 -- 2026-11-11
+   SHELL v2 -
    Masalah yang dibereskan:
    1. Dua bar header bertumpuk (.pw-topbar + .topbar). Di view selain Produk, bar kedua cuma berisi satu
       tombol -> terlihat kosong dan melayang. Sekarang satu lapis: breadcrumb + aksi global di .pw-topbar,
@@ -892,7 +892,7 @@ html[data-theme="dark"] .pm-logo.is-warna{align-self:flex-start;width:fit-conten
 }
 
 /* ============================================================
-   POLISH TOOLBAR PRODUK -- 2026-11-11
+   POLISH TOOLBAR PRODUK -
    1. Searchbar, "Tambah Filter", dan toggle tampilan dulu tiga tinggi berbeda (searchbar paling tinggi, toggle paling pendek)
       sehingga barisnya tampak miring. Sekarang satu tinggi kontrol (--ctl-h), satu radius, satu warna garis.
    2. Hint pintasan (Ctrl K / ⌘K) tinggal di dalam searchbar, menggantikan baris "Cari produk" di sidebar.
@@ -924,7 +924,7 @@ html[data-theme="dark"] .pm-logo.is-warna{align-self:flex-start;width:fit-conten
 #tableBody tr.is-selected td{background:var(--accent-soft)}
 #tableBody tr.is-selected:hover td,#tableBody tr.is-selected:focus-visible td{background:var(--accent-soft)}
 
-/* Seleksi baris: tanpa kotak centang (Product Manager, 2026-11). Ctrl/Cmd+klik = pilih/lepas, Shift+klik = rentang,
+/* Seleksi baris: tanpa kotak centang. Ctrl/Cmd+klik = pilih/lepas, Shift+klik = rentang,
    tombol x = pilih baris yang difokus; di layar sentuh pakai tombol "Pilih" di toolbar. Penanda = latar aksen + garis di tepi kiri,
    digambar dengan box-shadow inset supaya tidak menggeser teks / lebar kolom. */
 #tableBody tr.is-selected td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
@@ -1341,7 +1341,7 @@ th.num .th-btn{justify-content:flex-end}
 .akd-masa.is-bad .akd-masa-hint{color:var(--rust-text)}
 
 /* =====================================================================
-   Rapikan Info dasar (2026-11-24)
+   Rapikan Info dasar
    1. Dropdown isian: varian .ui-select-field (shared/ui-select.js) menggantikan <select> bawaan; tampil sama tinggi dengan input.
    2. Header kartu identitas: baris pertama = logo brand (kiri) + Simpan (kanan); judul dan meta memakai lebar penuh.
    3. Pill bagian hanya muncul bila bagian itu berubah; textarea dan angka tanpa kontrol bawaan.
@@ -1414,7 +1414,7 @@ th.num .th-btn{justify-content:flex-end}
 }
 
 /* =====================================================================
-   Kontrol bawaan browser yang diganti (2026-11-24)
+   Kontrol bawaan browser yang diganti
    - Saran isian (ui-combo.js): menu memakai kelas .ui-select-menu / .ui-select-opt dari nav.css.
    - Tanggal (ui-date.js): tombol bergaya field + kalender.
    - Checkbox: kotak sendiri. Memakai :where() agar nol spesifisitas: aturan lama yang lebih spesifik (#viewSync) tetap menang.
@@ -1467,7 +1467,7 @@ html[data-theme="dark"] .set-detail-head[data-brand="picma"]{--lb:#8fa3ee;--lb-s
 .set-detail-head[data-brand]{box-shadow:inset 0 3px 0 var(--lb);background:var(--lb-soft)}
 .set-detail-head .pm-logo:not([hidden]){display:flex}
 
-/* ── Salin satu-satu (2026-12-10): tombol salin di label field, nilai read-only, header, tabel harga ──
+/* ── Salin satu-satu: tombol salin di label field, nilai read-only, header, tabel harga ──
    Dipakai untuk isian upload eKat: tiap isian disalin sendiri-sendiri. Handler: salinKlik() di index.js. */
 .prod-modal .f-lb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
 .prod-modal .f-lb label{margin:0}

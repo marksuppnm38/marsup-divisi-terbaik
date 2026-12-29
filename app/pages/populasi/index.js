@@ -2288,7 +2288,7 @@ function xlSetBusy(busy) {
 }
 
 // Nama file yang langsung jelas isinya saat dikirim ke orang lain, mis.
-// "Populasi Set instrumen - Jawa Tengah - 2026-11-06.xlsx". Versi internal diberi tanda supaya tidak terkirim tanpa sengaja.
+// "Populasi Set instrumen - Jawa Tengah.xlsx". Versi internal diberi tanda supaya tidak terkirim tanpa sengaja.
 function bersihNama(s) {
   return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
 }

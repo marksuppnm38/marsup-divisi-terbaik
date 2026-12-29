@@ -1,4 +1,4 @@
-// Auto-Record + "Perlu tindakan" — BARU 2026-10-13.
+// Auto-Record + "Perlu tindakan".
 //
 // MASALAH: user lupa Record, atau lupa nutup sesi -> sesi nyangkut di Konversi Berjalan,
 // konversi yang beneran kejadian (di-export / jadi SPH / di-klik e-Kat) gak punya Record.
@@ -200,7 +200,7 @@ export function installAutoRecord(S) {
     });
   }
 
-  // Sesi mana saja (dari database): dipakai sweep (sesi mandek) dan Record cepat dari daftar.
+  // Sesi mana saja (dari database): dipakai sweep dan Record cepat dari daftar.
   // opts.sumber: default 'auto_<reason>'; Record cepat (aksi manusia) pakai 'manual'.
   // opts.picFallback: nama PIC kalau sesinya gak nyimpen (cuma buat aksi manusia, bukan sweep).
   function autoRecordSesiById(sesiId, reason, opts) {

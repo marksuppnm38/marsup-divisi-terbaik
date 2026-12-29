@@ -122,7 +122,7 @@
   window.PNM_SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 
   // ══════════════════════════════════════════
-  // SIGNED URL HELPER (sesi keamanan, bucket 'thumbnails'/'lampiran-unit' privat)
+  // SIGNED URL HELPER
   // ══════════════════════════════════════════
   // Dulu semua modul nge-build URL gambar/lampiran langsung sebagai string
   // deterministik ('.../object/public/<bucket>/<kode>.png') karena bucketnya

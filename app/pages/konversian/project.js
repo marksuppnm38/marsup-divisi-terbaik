@@ -1,5 +1,5 @@
 import { namaSesiInternal } from './sesi-identitas.js';
-// Tab "Project" di Konversian — BARU 2026-10-12.
+// Tab "Project" di Konversian.
 //
 // MASALAH: satu instansi (mis. RSUD PANDEGA PANGANDARAN) bisa punya beberapa
 // konversi (sesi_konversi), dan yang akhirnya di-klik/dibeli di e-Katalog bisa

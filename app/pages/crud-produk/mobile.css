@@ -4,7 +4,7 @@
    supaya muat bersama cangkang itu. Hapus file ini + baris installCrudMobile = kembali ke tampilan sebelumnya.
    2026-11-29 (DESIGN.md diterapkan ke crud-produk), CAKUPAN SENGAJA SEMPIT: kerangka (tinggi dvh, kepala halaman,
    ruang dock, target sentuh, input 16px). Isi tabel / kartu produk / modal edit belum didesain ulang -- itu fase
-   berikutnya setelah kerangka ini terbukti di HP asli. — Claude
+   berikutnya setelah kerangka ini terbukti di HP asli.
    ══════════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 640px) {

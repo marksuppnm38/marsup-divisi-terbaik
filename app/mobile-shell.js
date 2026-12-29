@@ -12,13 +12,6 @@
 //     state yang bisa tertinggal dan mengunci navigasi di modul lain.
 //   - Awalan kelas `msh-` (bukan `konv-`) supaya tidak bentrok dengan konversian/mobile.css yang bisa terparkir
 //     di memori bersamaan.
-//
-// COORD LOG
-//   2026-11-29: file baru. Dipakai stok/mobile.js (dock = lompat antar kartu) dan crud-produk/mobile.js
-//   (dock = sub-view Products/Sets/AKD/KFA). Konversian belum dipindah ke sini (sengaja, supaya patch ini
-//   tidak menyentuh modul yang sudah diuji di HP). — Claude
-//   2026-12-14: header + kepala sheet jadi solid (kaca hanya di dock); dock memakai token --dock-bg/--dock-blur, bukan kelas
-//   .glass; sheet "Pindah modul" berkelompok lewat mobile-groups.js dan fillModuleList() (dipakai juga oleh konversian). — Claude
 
 import { groupModules } from './mobile-groups.js';
 import { isDesktopOnly } from './pages/nav/perm-view.js';

@@ -1,14 +1,5 @@
-// ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
-// 2026-11-18: toast jadi SATU sistem buat semua halaman — Claude
-//   · host tunggal #pnm-toasts di <body> (bukan lagi container per halaman, jadi toast gak ikut
-//     hilang waktu pindah modul), class baru .pnm-toast / .pnm-toast--<type>
-//   · teks pesan dirapikan otomatis: pesan panjang dipecah jadi judul + keterangan, titik akhir
-//     dan "✓" dibuang, durasi ikut panjang teks, error/warning punya tombol tutup
-//   · tipe baru: warning, info (success/error/presence tetap). opts: { detail, duration }
-//   · file ini idempotent (window.PNMToast, bukan `const`) — aman kalau ke-load dua kali
-// 2026-08-12: dibuat baru — shared toast/notification module — Claude (sesi arsitektur)
-// Kalau kamu Claude/sesi lain yang mau edit file ini: tambahin baris baru di atas (jangan hapus riwayatnya), ringkas 1 baris apa yang berubah + tanggal.
-// ═══════════════════════════════════════════════════════════════════════════
+// Toast bersama semua halaman: satu host #pnm-toasts di <body>, tipe success/error/warning/info/presence,
+// opts { detail, duration }. Idempotent (window.PNMToast), aman kalau ke-load dua kali.
 
 // shared/toast.js
 // ══════════════════════════════════════════

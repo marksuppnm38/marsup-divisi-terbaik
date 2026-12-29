@@ -1,4 +1,4 @@
-// picker-relevansi.js — urutan & pengelompokan picker produk di Kebutuhan RS (Fase 3 redesain panel, 2026-11-25).
+// picker-relevansi.js — urutan & pengelompokan picker produk di Kebutuhan RS.
 // ══════════════════════════════════════════
 // Memilah isi clipboard jadi "Cocok" dan "Lainnya" terhadap NAMA KEBUTUHAN, murni dari kecocokan token nama
 // (tanpa RPC, tanpa katalog). Tujuannya cuma urutan tampilan: yang disimpan ke server (link produk, qty_alokasi)

@@ -1,43 +1,8 @@
 // crud-produk page module: mount(container) / unmount().
-// Pendekatan sama kayak konversian's index.js (lihat komentar di file
-// itu): body ASLI crud-produk.js TIDAK di-rescope dari
-// document.getElementById(...) ke container.querySelector(...) di ratusan
-// titik pemanggilan -- itu berisiko tinggi buat file sebesar ini tanpa test
-// browser end-to-end. Aman karena document.getElementById tetap nemu elemen
-// yang benar selama cuma SATU halaman yang termount di satu waktu (dijamin
-// router.js: container.innerHTML dikosongin SEBELUM halaman baru di-mount).
-//
-// Yang BEDA dari konversian (yang "murni bungkus doang, auth udah PNMAuth
-// penuh"): file ini SEBELUMNYA masih "setengah jalan" kayak export-gambar
-// dulu -- sudah pakai window.pnmSupabase (shared client), tapi masih manggil
-// sb.auth.signInWithPassword/signOut/onAuthStateChange langsung, bukan
-// PNMAuth.*. Sekarang sudah diganti penuh ke PNMAuth.login/logout/
-// onAuthStateChange (lihat 4 titik bertanda "SPA migration" di bawah).
-// sb.auth.refreshSession() di tombol "Proses" Bulk INAPROC Tracker SENGAJA
-// TETAP dipakai langsung (bukan lewat PNMAuth) -- itu forced server-verify
-// sebelum batch panjang, beda dari getSession()/getAccessToken() yang cuma
-// baca cache lokal; PNMAuth belum punya wrapper buat ini, sama seperti
-// export-gambar sengaja mempertahankan sb.from('allowed_users') langsung.
-//
-// 4 patch bedah kecil lain (semua ditandai komentar "SPA migration" di
-// titik masing-masing):
-//   1. Listener document click (filter popover outside-click) dan window
-//      resize di-nama-in + ditangkep ke var module-scope, biar unmount()
-//      bisa lepas -- beda dari listener yang nempel di elemen DALAM
-//      container (otomatis ke-GC pas container.innerHTML dikosongin).
-//   2. Listener document keydown (Ctrl+K command palette) sama, di-nama-in.
-//   3. Listener window beforeunload (warning "ada perubahan belum
-//      disimpan") sama, di-nama-in -- WAJIB dilepas, kalau kebiarin bakal
-//      ngecek elemen modal yang udah detached dari DOM begitu user pindah
-//      ke halaman SPA lain.
-//   4. `window.openEdit = async function(...)` (monkey-patch buat nyisipin
-//      logic sembunyi-tab-kalau-SET) diubah jadi `openEdit = ...` tanpa
-//      `window.` -- classic-script sloppy-mode ngalias `window.foo` <->
-//      binding lokal `foo` buat top-level function declarations, tapi alias
-//      itu HILANG begitu kode ini pindah ke dalam function scope (mount()).
-//      Reassign binding lokal langsung balik kerja sama persis kayak
-//      sebelumnya, karena semua pemanggil `openEdit(...)` lain sekarang satu
-//      function scope yang sama.
+// document.getElementById tidak di-rescope ke container; aman selama cuma satu halaman termount (dijamin router.js).
+// Auth lewat PNMAuth.*; pengecualian: sb.auth.refreshSession() di tombol "Proses" Bulk INAPROC Tracker sengaja langsung
+// (verifikasi server sebelum batch panjang).
+// Listener document/window (click, resize, keydown, beforeunload) WAJIB dilepas di unmount().
 
 import { CRUD_PRODUK_MARKUP } from './markup.js';
 import { showToast, crudConfirm, crudAlert, renderPgBar, parseLinkV6, isAkdPlaceholder, sembunyikanAkdPlaceholder, guardHapus, barisTerhapus } from './ui-utils.js';
@@ -291,21 +256,6 @@ let dataFreshAt = 0;       // Date.now() saat daftar Produk terakhir selesai dim
 let copyKitDestroy = null; // copy.js: tutup popover salin + buang cache saat halaman di-unmount
 let shortcutsDispose = null; // shared/shortcuts.js: lepas listener keydown pintasan + tutup daftar pintasan (?)
 
-// ═══ COORD LOG (baca dulu sebelum edit — file ini kepakai/kesentuh 2+ sesi Claude paralel) ═══
-// 2026-11-29: lapisan HP (<=640px) DESIGN.md: header kaca + [≡] + dock kaca (Products/Sets/AKD/KFA + Lainnya) lewat app/mobile-shell.js + crud-produk/mobile.js/.css; di index.js hanya import, 2 link di ensureStyle, installCrudMobile() setelah markup dipasang, dan cleanup di unmount. switchView()/state view tidak disentuh; pindah view = event pnm:navigate seperti accordion rail — Claude
-// 2026-11-23: edit produk dari DAFTAR (goToProdukEdit / openProdukFromRoute) tampil sebagai HALAMAN detail: .modal-card yang sama dipindah (appendChild) ke #produkPageWrap, modalMode 'page' vs 'overlay'; state machine & form tidak disentuh. Tambah Produk / Edit Info Dasar dari Set / ?edit= tetap modal. shared/shortcuts.js: [data-page-dialog="open"] dihitung dialog — Claude
-// 2026-11-23: modal edit produk UNIT/INSTRUMENT punya URL sendiri /crud-produk/produk/<url_token> (pola sama dengan detail set): goToProdukEdit, openProdukFromRoute, resolveRoute('produk'), modalRoute + releaseProdukUrl di closeModal, Back browser lewat guard "belum disimpan" — Claude
-// 2026-11-17: pintasan keyboard lewat registry shared/shortcuts.js: Ctrl+S / Ctrl+Enter = Simpan di modal Produk/AKD/KFA, "/" fokus kolom cari tiap tab (mengalahkan "/" sidebar di halaman ini), j/k pindah baris list Produk, Alt+Shift+P Tambah Produk, Alt+Shift+F Tambah Filter (+ Esc nutup panelnya), "?" = daftar pintasan; kartu Produk jadi bisa difokus keyboard — Claude
-// 2026-11-12: alur "salin dulu" di list Produk (copy.js): ikon salin Kode/Nama, menu Salin per baris, centang + salin TSV ke Excel/Sheets,
-//   kolom aksi baru (colspan 6 -> 7), kotak pilih muncul saat hover, kolom AKD menampilkan nomor AKD (list, kartu, modal, set, export: istilah status AKD jadi "sudah ada AKD / belum"), fetchAkdNoMap dapat opsi {silent}, klik baris diabaikan saat teks sedang diblok — Claude
-// 2026-11-11: baris "Cari produk" di sidebar global dihapus (kembar sama searchbar Produk); hint Ctrl K pindah ke dalam searchbar Produk,
-//   dan Ctrl K di view Produk sekarang fokus ke searchbar itu (palette tetap kebuka di view lain / saat modal terbuka) — Claude
-// 2026-08-14: fix dedup bulk INAPROC tracker — status "Disetujui" menang duluan atas nomor
-//   permohonan duplikat, tanggal cuma dipakai buat tie-break (dulu murni tanggal terbaru,
-//   ada edge case "Disetujui" ketiban "Ditolak" dari baris duplikat bertanggal lebih baru) — Claude
-// 2026-08-12: shared auth layer + navigasi konversian<->crud-produk + theme-fix + cache-busting — Claude (sesi arsitektur)
-// Kalau kamu Claude/sesi lain yang mau edit file ini: tambahin baris baru di atas (jangan hapus riwayatnya), ringkas 1 baris apa yang berubah + tanggal.
-// ═══════════════════════════════════════════════════════════════════════════
 const SUPABASE_URL = window.PNM_CONFIG.SUPABASE_URL;
 const SUPABASE_ANON_KEY = window.PNM_CONFIG.SUPABASE_ANON_KEY;
 // Instance client SEKARANG dari shared/supabase-client.js (satu client, satu
@@ -355,10 +305,8 @@ function verifiedBadgeHtml(isVerified){
 const SK_BADGE = ' <span class="sk sk-badge" aria-hidden="true"></span>';
 
 
-// (Label "Baru diubah" di baris/kartu dihapus -- Product Manager, 2026-11: muncul di hampir semua baris = noise.
-// Urutan bawaan (terakhir diubah dulu) dan kolom opsional "Terakhir Diubah" tetap ada; filter "Terakhir diubah" menyusul di patch a2-02.)
 
-// BUGFIX (sesi keamanan, 15 September 2026): escapeHtml() dulu cuma
+// BUGFIX: escapeHtml() dulu cuma
 // dideklarasikan di dalam mount()'s closure (baris jauh di bawah), padahal
 // renderInaprocIndikator() ini -- pemanggilnya -- ada di scope MODUL (luar
 // mount()). ReferenceError: escapeHtml is not defined tiap buka detail
@@ -432,8 +380,6 @@ export async function mount(container, initialSub, initialParam) {
   try { _mobileCleanup = installCrudMobile(container); } catch (err) { console.error('crud-produk: lapisan HP gagal dipasang', err); }
   perfMark('markup-siap');
 
-  // ── theme-init: DIHAPUS dari halaman ini. Tema dipasang sekali, sinkron di
-  // <head>, oleh shared/theme-init.js (window.PNMTheme). ──
 
 // ---- Theme ----
 // NOTE: data-theme attribute is already set as early as possible by the
@@ -446,38 +392,10 @@ export async function mount(container, initialSub, initialParam) {
 // other change here. Single source of truth: <html data-theme>, not
 // <body> — pnm-universal.css only reacts to the attribute on <html>.
 
-// ---- Sidebar nav (stub views) ----
-// UPDATE (sesi lanjutan -- "double nav" fix): this page's own <aside
-// class="sidebar"> (5 data-view buttons + brand/collapse/user/logout) is
-// GONE from markup.js -- those 5 views now live in the GLOBAL sidebar's
-// accordion instead (app/pages/nav/, expands under crud-produk's item
-// automatically since crud-produk/subnav.js registers them). This was
-// the literal "double nav" complaint: two sidebars rendering side by
-// side, one from the shared shell and one from this page. switchView()
-// itself is UNCHANGED in what it does (still just toggles which
-// #view<Name> block is visible) -- only the "how do I get called" side
-// changed: previously a click listener on THIS page's own buttons,
-// now setSubroute() (module-level, see far below) is called by router.js
-// when the URL's sub-route changes, and an initial call happens at the
-// bottom of mount(). See crud-produk/subnav.js + router.js for the other
-// half of this.
-//
-// switchView() itself stays a NESTED function inside mount() (unchanged
-// from before this session) rather than moving to module top-level -- it
-// closes over DOM references cached earlier in mount()'s body, moving it
-// out would risk breaking those. Instead, mount() hands a reference to it
-// to `_switchView` (declared at true module top-level, above mount()) so
-// the real top-level `export function setSubroute` below can reach it.
-// (Fix: an EARLIER version of this edit put `export function setSubroute`
-// directly here, nested INSIDE mount()'s body -- invalid ES module syntax,
-// `export` must be top-level. node --check didn't catch it; a browser or
-// any real module-aware parser -- including the TS language server, which
-// is how this got caught -- does. This comment + the top-level
-// `_switchView`/`setSubroute` pair below is the fix.)
-// Same "Module / Page" breadcrumb pattern as konversian's switchSubTab()
-// -- see that function's comment for the reasoning. Keys match
-// CRUD_PRODUK_SUBNAV's ids (subnav.js) since both drive off the same
-// switchView(view) values.
+// ---- Sidebar nav ----
+// Sub-view (#view<Nama>) diatur sidebar global (app/pages/nav/, terdaftar di subnav.js). router.js memanggil setSubroute()
+// (export top-level) yang meneruskan ke switchView() lewat `_switchView`. switchView() tetap nested di mount()
+// karena memakai referensi DOM dari closure itu. Key view = id di CRUD_PRODUK_SUBNAV.
 const CRUD_VIEW_LABELS = {
   produk: 'Products',
   set: 'Sets',
@@ -548,43 +466,10 @@ function goView(view) {
 }
 
 // ---- Auth ----
-// Sesi kesembilan belas: per-page gate (gateWrap/loginFormWrap/gateMsg,
-// checkWhitelistAndShowApp(), local onAuthStateChange subscription for
-// gate purposes) DIHAPUS SELURUHNYA. router.js gak pernah mount() modul
-// ini sampai shared/auth-gate.js konfirmasi sesi valid + whitelisted
-// duluan -- jadi begitu mount() jalan, sesi SUDAH PASTI ada dan SUDAH
-// PASTI whitelisted.
-//
-// UPDATE (sesi lanjutan): userEmailLabel/logoutBtn (+ the PNMAuth.getUser()
-// call that filled the former) DIHAPUS -- keduanya cuma dupliat dari apa
-// yang GLOBAL nav udah tampilin (.pw-nav-user-name/.pw-nav-logoutBtn di
-// app/pages/nav/), sekarang satu-satunya sumber begitu sidebar page ini
-// sendiri dibongkar (lihat komentar switchView() di atas). Tetep langsung
-// load konten seperti biasa.
-//
-// FIX (koreksi lagi): 3 baris ini SEMPET ditaro persis di sini (posisi
-// paling awal, niatnya "fire secepat mungkin, paralel sama setup
-// lainnya" -- sama kayak sebelum sesi lanjutan) -- TAPI `loadProduk()`
-// baca/nulis `lastQuery`, sebuah `let` yang baru DIDEKLARASIKAN ratusan
-// baris di bawah sini (lihat dekat `topSearchInput`). Manggil fungsi yang
-// butuh binding `let` itu SEBELUM baris deklarasinya sendiri sempet
-// jalan = `ReferenceError: Cannot access 'lastQuery' before
-// initialization` (temporal dead zone) -- persis error yang user laporan
-// dari browser beneran. Dipindah ke UJUNG mount() (tepat sebelum
-// `switchView(initialSub || 'produk')` yang udah ada di situ) supaya
-// SEMUA `let`/`const` di seluruh body mount() udah pasti kejalanin
-// duluan -- satu-satunya titik yang dijamin aman dari TDZ tanpa harus
-// nelusurin semua dependency loadProduk()/refreshProdukFilterCounts()/
-// handleNavParamsIfAny() satu-satu. Delay-nya gak berarti (masih di
-// dalam pemanggilan mount() yang sama, sinkron, bukan nunggu event loop
-// balik dulu).
-// ?edit=<kode_produk> otomatis buka modal edit produk itu. ?return_to=konversian
-// (+ opsional &return_sesi=<id>) nampilin tombol balik yang bawa user ke
-// konversian.html?resume=1&refreshed=<kode>&sesi=<id> — refresh 1 kartu +
-// resume sesi lewat mekanisme ?sesi= yang emang udah ada di sana (dipakai
-// fitur share WhatsApp). Semua opt-in lewat query param; kalau halaman ini
-// diakses langsung (bukan dari alur ini), gak ada bedanya sama sekarang.
-// ══════════════════════════════════════════
+// Sesi sudah dipastikan valid + whitelisted oleh shared/auth-gate.js sebelum mount().
+// Muat awal dipanggil di ujung mount() supaya tidak kena temporal dead zone (mis. `lastQuery`).
+// ?edit=<kode_produk> membuka modal edit produk itu. ?return_to=konversian (+ opsional &return_sesi=<id>)
+// menampilkan tombol balik ke konversian yang me-refresh kartu dan me-resume sesi.
 let pnmReturnCtx = null; // {to, sesi, kode} — null kalau bukan hasil navigasi dari modul lain
 
 async function handleNavParamsIfAny() {
@@ -597,12 +482,7 @@ async function handleNavParamsIfAny() {
     const btn = document.getElementById('btnKembaliKonversi');
     btn.style.display = 'inline-flex';
     btn.addEventListener('click', () => {
-      // SPA migration: '/index.html' -> '/' (root jadi shell; /app/shell.html
-      // sudah dihapus). CLEAN URLS: target sekarang '/konversian'
-      // langsung (real path), bukan '/' + '#konversian' lagi. Ini genuine
-      // full-page navigation (bukan in-place SPA nav) — sama persis pola
-      // yang dipakai navigateToEditProduk() di konversian/index.js buat
-      // arah sebaliknya.
+      // Full-page navigation ke '/konversian' (bukan navigasi SPA), pola sama dengan navigateToEditProduk() di konversian/index.js.
       const url = new URL('/konversian', window.location.href);
       url.searchParams.set('resume', '1');
       if (pnmReturnCtx.kode) url.searchParams.set('refreshed', pnmReturnCtx.kode);
@@ -716,11 +596,6 @@ let mediaRows = [];
 let currentAkdLinks = [];
 let currentView = localStorage.getItem('produkView') || 'table';
 
-// showToast/crudConfirm/crudAlert/renderPgBar DIPINDAH ke ./ui-utils.js
-// (breakup sesi ini — 4 fungsi ini gak nyimpen/baca state apa pun selain
-// parameter + document.getElementById + window.PNMToast, jadi aman
-// diekspor langsung tanpa pola installXxx(S) kayak modul konversian).
-// Logic-nya TIDAK diubah, cuma dipindah lokasi + jadi named export.
 
 const tableBody = document.getElementById('tableBody');
 // Kolom kode (sticky) dapat bayangan tipis hanya saat isi tabel memang sedang tergeser ke kanan.
@@ -899,7 +774,7 @@ function applyProdukFilterToQuery(query, filterKey){
   return query;
 }
 
-// Brand (2026-11-20): produk.brand text nullable, nilai disimpan UPPERCASE (ROBUST, ADLER, ...). Filter "Tanpa brand"
+// Brand: produk.brand text nullable, nilai disimpan UPPERCASE (ROBUST, ADLER, ...). Filter "Tanpa brand"
 // memakai nilai khusus ini (harus sama dengan yang dikenali RPC get_produk_list -> sql/02_brand_produk.sql).
 const BRAND_NONE = '__NONE__';
 
@@ -913,12 +788,12 @@ headMenuSiap = true;
 // daftar yang memakainya dibaca langsung dari tabel produk (daftar-langsung.js).
 const perluJalurLangsung = () => !!produkSort || produkActiveFilters.some(butuhJalurLangsung);
 let produkDistinct = { tipe: [], golongan: [], status_inaproc: [], brand: [], keluarga: [] };
-// Keluarga set (2026-11-20): nama dasar set tanpa nomor varian (MAYOR S. 2 -> MAYOR S). Sumber: view v_keluarga_set /
+// Keluarga set: nama dasar set tanpa nomor varian (MAYOR S. 2 -> MAYOR S). Sumber: view v_keluarga_set /
 // v_produk_keluarga (supabase/03_keluarga_set.sql). Opsi filter dimuat sekali saat dimensi dibuka (cache sessionStorage 30 menit),
 // filternya sendiri dikerjakan di jalur client (lihat loadProduk) karena RPC get_produk_list tidak mengenal keluarga.
 let produkKeluargaN = new Map(); // nama keluarga -> jumlah varian (label opsi filter)
 const keluargaAktif = () => produkActiveFilters.some(f => f.dim === 'keluarga');
-// Kategori & Spesialisasi (2026-11-21; menggantikan sub-modul Kategori & Spesialisasi): atribut produk dari cache klasifikasi
+// Kategori & Spesialisasi: atribut produk dari cache klasifikasi
 // seluruh katalog (klasifikasi.js, dimuat sekali). Dimensi filternya (kategori, spes, klas_cek) hanya dikenal client --
 // RPC get_produk_list tidak mengenalnya -- jadi punya jalur client sendiri di loadProduk (pola sama dengan Keluarga set).
 const klasAktif = () => produkActiveFilters.some(f => isKlasDim(f.dim));
@@ -984,7 +859,7 @@ const PRODUK_FILTER_DIMS = [
       { value: 'ada', label: 'Sudah ada AKD' },
       { value: 'kosong', label: 'Belum ada AKD' },
   ]},
-  // Status (2026-11): nilai status_akd selain 'terhubung' (itu sudah "AKD: Sudah ada AKD"). Nilai DB tidak berubah, hanya labelnya.
+  // Status: nilai status_akd selain 'terhubung' (itu sudah "AKD: Sudah ada AKD"). Nilai DB tidak berubah, hanya labelnya.
   { key: 'status', label: 'Status', icon: 'ti-flag', options: [
       { value: 'belum_firm', label: 'Belum firm' },
       { value: 'di_luar_cakupan', label: 'Di luar cakupan' },
@@ -2761,7 +2636,7 @@ function renderProdukPageHead(){
   const sealIsi = modalState === 'loading' ? '' : sealHolder.innerHTML; // holder masih berisi produk sebelumnya selagi memuat
   const sealAkd = modalState === 'loading' ? null : sealHolder.querySelector('.seal-akd');
   const noAkdSeal = sealAkd && sealAkd.firstChild ? sealAkd.firstChild.textContent.trim() : '';
-  // 2026-12-10: nomor AKD di header bisa diklik untuk salin (sama seperti kode produk), buat isian upload eKat.
+  // nomor AKD di header bisa diklik untuk salin (sama seperti kode produk), buat isian upload eKat.
   const seal = noAkdSeal
     ? '<button type="button" class="pm-kode pm-akd" data-salin="' + escapeHtml(noAkdSeal) + '" data-salin-label="No. AKD" aria-label="Salin No. AKD ' + escapeHtml(noAkdSeal) + '">' + sealIsi + '<i class="ti ti-copy" aria-hidden="true"></i></button>'
     : sealIsi;
@@ -2807,7 +2682,7 @@ async function salinTeks(teks){
     return ok;
   } catch (e) { return false; }
 }
-// 2026-12-10: satu handler untuk SEMUA tombol salin di kartu detail produk (header, label field, nilai read-only, tabel harga).
+// satu handler untuk SEMUA tombol salin di kartu detail produk (header, label field, nilai read-only, tabel harga).
 //   [data-salin]       = nilai tetap yang disalin.
 //   [data-salin-from]  = id elemen sumber; nilainya dibaca saat klik (yang tampil / baru diketik).
 //   [data-salin-label] = nama field untuk toast ("Nama produk disalin"). Tanpa label = pesan kode lama.
@@ -3696,7 +3571,7 @@ function renderHargaGroupInto(tbody, rows, onAfterDelete){
     const group = byTahun.get(tahun);
     const ekat = group.EKATALOG;
     const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
-    // 2026-12-10: tombol salin angka polos (tanpa titik) per harga, buat isian upload eKat. Hapus diikat lewat .perm-hapus,
+    // tombol salin angka polos (tanpa titik) per harga, buat isian upload eKat. Hapus diikat lewat .perm-hapus,
     // bukan "tombol pertama di baris", karena sekarang ada tombol salin sebelum tombol hapus.
     const salinHarga = (n, label) => `<button type="button" class="salin-btn salin-btn-sm" data-salin="${angkaPolos(n)}" data-salin-label="${escapeHtml(label)}" aria-label="Salin ${escapeHtml(label)}" title="Salin angka polos, tanpa titik"><i class="ti ti-copy" aria-hidden="true"></i></button>`;
     const turunan = ['SWASTA', 'UPLOAD'].filter(j => group[j])
@@ -4890,15 +4765,7 @@ function applySetModalAdjustments(){
 // ---- Route klik SET dari Produk list & command palette ke Set Management ----
 const _origLoadProdukRowClick = null; // handled inline below via monkey-patch approach not needed; see loadProduk edits
 
-// ---- Muat awal saat pertama masuk view Set (lazy) ----
-// UPDATE (sesi lanjutan): logic ini (reload list Set setiap masuk view,
-// kecuali detail panel lagi kebuka) SEKARANG hidup di dalam switchView()
-// itu sendiri, dipicu dari sana -- listener terpisah yang nempel di sini
-// (`.sb-item[data-view="set"]`) DIHAPUS karena tombolnya sendiri udah gak
-// ada lagi di halaman ini (lihat switchView()'s komentar buat detail).
 
-  // ---- BULK EDIT (Harga / Link V6 / Inaproc Tracker) ----
-  // Dipindah ke ./bulk.js (breakup sesi ini, lanjutan akd-master.js + kfa.js).
   S.invalidateProdukStackCache = invalidateProdukStackCache;
   S.markProdukStale = markProdukStale; // dipakai kfa.js / akd-master.js / bulk*.js / orphan.js
   S.loadProduk = loadProduk;
@@ -5072,18 +4939,7 @@ function animateProdukRowOut(id){
   return new Promise(res => setTimeout(res, 260));
 }
 
-  // ---- AKD MANAGEMENT ----
-  // Dipindah ke ./akd-master.js (breakup sesi ini). Fungsi loadAkd/
-  // loadAkdDistinctValues yang dulu dipanggil langsung dari switchView()
-  // sekarang diakses lewat S.loadAkd()/S.loadAkdDistinctValues() (lihat
-  // akd-master.js baris paling bawah, yang nempelin keduanya ke S).
   installAkdMaster(S);
-  // ---- KFA MANAGEMENT + SINKRONISASI ----
-  // Dipindah ke ./kfa.js (breakup sesi ini, lanjutan akd-master.js). openAdd
-  // (masih di index.js -- bagian modal produk belum dipecah) dioper lewat
-  // S.openAdd; loadKfa/refreshKfaFilterCounts/loadSyncUnmatched/
-  // jumpToKfaSearch diakses balik lewat S (lihat switchView() & tombol
-  // jumpToKfaLink di modal produk).
   S.openAdd = openAdd;
   S.openEdit = openEdit;
   installKfa(S);
@@ -5295,7 +5151,7 @@ export function unmount() {
   // that read as a slight "zoom" jump). Same treatment font/tabler-icons
   // already had, noted in the line above.
 
-  // Fix (sesi kedua puluh dua, 28 Agustus 2026): style.css halaman ini
+  // Fix: style.css halaman ini
   // (page-crud-produk-style) juga TIDAK PERNAH dilepas -- kelas bug yang
   // sama dengan export-gambar/kompres-pdf, versi lebih ringan (cuma bare
   // `table`/`th`/`td`, bukan `:root`/`body`/`h1`), jadi dampaknya kebatas

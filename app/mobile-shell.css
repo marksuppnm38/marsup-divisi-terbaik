@@ -4,9 +4,9 @@
    Tampilan = DESIGN.md fase B+C. Semua kelas berawalan `msh-` (konversian tetap memakai `konv-`).
    Hanya memakai token yang sudah ada di pnm-universal.css (--glass-*, --r-*, --hdr-h, --dock-h, --tap, ...).
    Hapus file ini + panggilan installMobileShell = kembali ke tampilan lama; desktop/tablet tidak tersentuh.
-   2026-12-14 (patch chrome HP): satu lapis kaca saja = dock. Header, kepala sheet, sheet, snackbar solid. Bahan dock dibaca dari
+   satu lapis kaca saja = dock. Header, kepala sheet, sheet, snackbar solid. Bahan dock dibaca dari
    --dock-bg / --dock-blur (di bawah). Daftar "Pindah modul" berkelompok (.msh-group/.msh-list/.msh-row) juga dipakai konversian
-   lewat fillModuleList() di mobile-shell.js. — Claude
+   lewat fillModuleList() di mobile-shell.js.
    ══════════════════════════════════════════════════════════════════════ */
 
 .msh-dock, .msh-sheet, .msh-menu-btn { display: none; }

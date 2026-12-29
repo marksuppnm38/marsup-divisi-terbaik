@@ -3,7 +3,7 @@
 //
 // Definisi sheet: produk "tanpa AKD" = tidak punya NOMOR AKD ASLI. Placeholder "TIDAK ADA" (record di tabel akd, lihat ui-utils.js)
 // artinya memang tidak ada AKD, jadi tidak dihitung. Kolom produk.status_akd tidak cukup: produk yang hanya tertaut ke placeholder
-// bisa tetap berstatus 'terhubung' (verifikasi 2026-11-27: 212 produk dari 15.793; arah sebaliknya 0).
+// bisa tetap berstatus 'terhubung' (verifikasi: 212 produk dari 15.793; arah sebaliknya 0).
 //
 // Maka: tanpa AKD asli = status_akd BUKAN 'terhubung' ATAU id-nya ada di himpunan "hanya placeholder" (dimuat di sini).
 // Himpunan itu kecil (ratusan id): produk yang tertaut ke placeholder, dikurangi yang ternyata punya AKD asli.
