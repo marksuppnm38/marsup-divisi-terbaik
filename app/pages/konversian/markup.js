@@ -133,6 +133,7 @@ export const KONVERSIAN_MARKUP = `
           <button class="toggle-btn" id="tlink" type="button" aria-pressed="false" title="Hanya produk yang sudah punya link e-Katalog v6 (link bersih, tanpa catatan)"><i class="ti ti-link"></i> Ada link</button>
           <button class="toggle-btn" id="takd">AKD</button>
           <button class="toggle-btn" id="tswasta">Harga Swasta</button>
+          <button class="toggle-btn" id="tmore" type="button" aria-expanded="false" title="Tampilkan filter lain: Ada link, AKD"><i class="ti ti-adjustments-horizontal"></i> Filter</button>
           <label class="pagu-field" id="pagu-box" title="Pagu dari RS (opsional) — setiap harga diberi selisih terhadap pagu. Bisa diketik 150jt atau 150.000.000">
             <span class="pagu-lab">Pagu</span>
             <input id="pagu-input" type="text" inputmode="decimal" placeholder="Rp" autocomplete="off" spellcheck="false" aria-label="Pagu dalam Rupiah"/>
@@ -738,6 +739,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
       </div>
       <div class="clip-nego-row">
         <button type="button" class="clip-nego-btn" id="btn-hitung-nego" disabled title="Tambahkan produk ke Clipboard dulu"><i class="ti ti-percentage" aria-hidden="true"></i> Hitung nego</button>
+        <button type="button" class="clip-nego-btn" id="btn-salin-wa" title="Tempel di Sheet jadi tabel, di WhatsApp jadi teks rapi. Harga sesuai mode Harga"><i class="ti ti-copy" aria-hidden="true"></i> Salin daftar</button>
         <div class="clip-output-mode-row" id="clip-output-mode-row" title="Nentuin harga & kolom link e-Katalog yang dipakai di Clipboard, Record, Export Excel, dan SPH">
           <span class="clip-output-mode-label">Harga</span>
           <div class="clip-output-mode-toggle">

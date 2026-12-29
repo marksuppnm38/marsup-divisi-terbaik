@@ -117,14 +117,14 @@ export function kartuProdukHtml(S, r, { tipeCampur = false, ctaHtml = '', inClip
       <div class="rcard-meta">
         <span class="brand-slot">${brandChipHtml(r.brand, S.escapeHtmlAttr)}</span>
         <span class="mi mi-kode"${kode ? ` data-copy="${kode}" data-copy-label="Kode"` : ''} title="Kode produk — klik untuk salin"><span>${kode||'—'}</span></span>
-        ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc}</span></span>`:''}
+        ${r.no_akd?`<span class="mi mi-akd" data-copy="${noAkdEsc}" data-copy-label="No. AKD" title="No. AKD — klik untuk salin"><b class="mi-lab">AKD</b><span>${noAkdEsc.replace(/^\s*AKD[\s.:-]*(?=\d)/i, '')}</span></span>`:''}
         ${adaKodeAsli?`<span class="mi mi-asli" data-copy="${kodeAsli}" data-copy-label="Kode asli" title="Kode asli — klik untuk salin"><b class="mi-lab">ASLI</b><span>${kodeAsli}</span></span>`:''}
       </div>
       <div class="rcard-sub-wrap">${subHtml}</div>
       <div class="rcard-tools">
         <button type="button" class="rc-tool btn-banding${S.cmpPin === kode ? ' is-pin' : ' rc-tool-aux'}" data-kode="${kode}" aria-pressed="${S.cmpPin === kode}" title="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B' : 'Bandingkan'}" aria-label="${S.cmpPin === kode ? 'Batal pilih A' : S.cmpPin ? 'Jadikan B untuk dibandingkan' : 'Bandingkan produk'}">${S.cmpPin === kode ? '<b class="cmp-a">A</b>' : ''}<i class="ti ti-columns-2"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-lihat-gambar" data-kode="${kode}" data-kode-asli="${kodeAsli}" data-nama="${namaEsc}" title="Lihat gambar" aria-label="Lihat gambar"><i class="ti ti-eye"></i></button>
-        <button type="button" class="rc-tool rc-tool-aux btn-copy-produk" data-kode="${kode}" title="Copy info produk" aria-label="Copy info produk"><i class="ti ti-copy"></i></button>
+        <button type="button" class="rc-tool rc-tool-aux btn-copy-produk" data-kode="${kode}" title="Salin (tempel di Sheet atau WA)" aria-label="Salin info produk"><i class="ti ti-copy"></i></button>
         <button type="button" class="rc-tool rc-tool-aux btn-edit-produk" data-kode="${kode}" title="Edit produk ini" aria-label="Edit produk ini"><i class="ti ti-settings"></i></button>
         ${lampiran ? `<button type="button" class="rc-tool rc-tool-text btn-lampiran" data-kode="${kode}" data-is-set="${isSet}" title="Lihat lampiran${isSet ? ' (isi set)' : ''}" aria-label="Lihat lampiran"><i class="ti ti-file-text"></i>${isSet ? `<span data-lampiran-label="${kode}">${lampiranCardLabel(S.cachedSetItemCount(r))}</span>` : ''}</button>` : ''}
       </div>
@@ -156,7 +156,9 @@ export function stokBadgeHtml(S, r, isSet, qty) {
     const popAttrs = r.stok_komponen_total
       ? ` data-set-kode="${S.escapeHtmlAttr(r.kode_produk || '')}" data-terdata="${r.stok_komponen_terdata||0}" data-total="${r.stok_komponen_total}" style="cursor:help"`
       : '';
-    return `<span class="mi stok-warn"${popAttrs}><i class="ti ti-alert-triangle"></i><span>${r.stok_komponen_total ? 'Stok ' + (r.stok_komponen_terdata||0) + '/' + r.stok_komponen_total : 'Stok blm lengkap'}</span></span>`;
+    // terdata = jumlah komponen yang PUNYA data stok, bukan jumlah barang. Sebut yang kurang supaya tidak terbaca sebagai qty.
+    const tanpaData = (r.stok_komponen_total || 0) - (r.stok_komponen_terdata || 0);
+    return `<span class="mi stok-warn"${popAttrs}><i class="ti ti-alert-triangle"></i><span>${tanpaData > 0 ? tanpaData + ' item tanpa data stok' : 'Stok blm lengkap'}</span></span>`;
   }
   return `<span class="mi stok-unknown"><i class="ti ti-help"></i><span>Stok: -</span></span>`;
 }

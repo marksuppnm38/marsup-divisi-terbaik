@@ -4551,3 +4551,11 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .sph-record-status{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--success)}
 #app-root .sph-record-status[data-state="gagal"]{color:var(--danger)}
 #app-root .sph-record-status[hidden]{display:none}
+
+/* REG = keadaan normal: tetap tampil, tapi redup. Grub lain (MIK/PRO/ANO/...) tetap mencolok. */
+#app-root .grub-chip.is-reg{background:transparent;border-color:transparent;color:var(--text-muted);font-weight:500}
+/* Kebutuhan RS: nama produk hasil konversi boleh dua baris, jangan terpotong di satu baris. */
+#app-root .kb-item.terpenuhi.collapsed .kb-item-compact-matched{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden}
+
+/* Filter jarang dipakai: baru tampil kalau tombol Filter dibuka, atau kalau sedang aktif. */
+#app-root .filters:not(.show-more) :is(#tlink,#takd):not(.on){display:none}

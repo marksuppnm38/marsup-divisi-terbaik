@@ -5,7 +5,7 @@ import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.
 // di file LAIN ditulis S.nama (lihat COORD LOG di index.js).
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
 import { analisisBrand, teksPopupCampur, ringkasStatus, kenaDikotomi, samaIsi, potret } from './brand-sesi.js';
-import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang } from './daftar-teks.js';
+import { buatTeksDaftar, buatUrlWhatsApp, urlTerlaluPanjang, salinGanda, hargaSatuan, rupiahTeks } from './daftar-teks.js';
 import { bandingkanFieldMaster } from './link-master.js';
 import { buatGabungSesi } from './gabung-sesi.js';
 import { keywordNamaFile } from './sesi-identitas.js';
@@ -1765,7 +1765,12 @@ async function kirimDaftarProduk(aksi) {
       try { await navigator.clipboard.writeText(teks); return true; } catch (_) { return false; }
     };
     if (aksi === 'salin') {
-      if (await salin()) { showToast('Teks daftar produk disalin', 'success', tanpaHarga ? { detail: `${tanpaHarga} produk belum punya harga di mode ini.` } : undefined); return true; }
+      const mode = !!S.modeSwastaOutput;
+      const tabel = snap.map(it => {
+        const h = hargaSatuan(it, mode), q = parseInt(it.qty, 10) || 1;
+        return [it.kode_produk, it.nama_produk, q, h == null ? 'Harga belum ada' : rupiahTeks(h), h == null ? '' : rupiahTeks(h * q), mode ? '' : (S.cleanLinkV6?.(it.link_v6) || '')];
+      });
+      if (await salinGanda(teks, tabel) || await salin()) { showToast(`Teks daftar produk disalin, harga ${mode ? 'Swasta' : 'e-Katalog'}`, 'success', tanpaHarga ? { detail: `${tanpaHarga} produk belum punya harga di mode ini.` } : undefined); return true; }
       showToast('Gagal menyalin teks', 'error', { detail: 'Izin clipboard ditolak browser.' });
       return false;
     }
@@ -1788,6 +1793,7 @@ async function kirimDaftarProduk(aksi) {
   }
 }
 S.kirimDaftarProduk = kirimDaftarProduk;
+document.getElementById('btn-salin-wa')?.addEventListener('click', () => kirimDaftarProduk('salin'));
 
 function updateClipAggregates() {
   jadwalPeriksaBrand();

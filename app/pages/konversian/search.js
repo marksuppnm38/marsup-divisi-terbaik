@@ -9,6 +9,7 @@
 // S.handleClipToggleClick, S.cachedSetItemCount, S.hydrateSetCounts, S.panelBodyCari).
 // clipboard.js sendiri sekarang cuma butuh S.renderResults dari sini (dipanggil belakangan, bukan saat install).
 import { kartuProdukHtml, lampiranCardLabel, totalQty } from '../../../shared/kartu-produk.js';
+import { salinGanda } from './daftar-teks.js';
 import { grubSetChipHtml, punyaGrubSet, GRUB_DEFAULT, GRUB_SEMUA, labelGrub, hitungGrub, perluPilihGrub, saringGrub, muatGrubSet, kodeButuhGrubSet } from '../../../shared/grub-set.js';
 import { bacaKetikan } from './search-operator.js';
 import { cariSetMemuat } from './cari-diset.js';
@@ -871,9 +872,21 @@ function copyProdukToClipboard(kodeOrKodes) {
   const kodes = Array.isArray(kodeOrKodes) ? kodeOrKodes : [kodeOrKodes];
   const rows = kodes.map(k => S.lastResults.find(x => x.kode_produk === k)).filter(Boolean);
   if (!rows.length) return;
-  const text = rows.map(produkCopyLine).join('\n');
-  const okMsg = rows.length > 1 ? `${rows.length} produk disalin ✓` : 'Disalin ke clipboard ✓';
-  salinTeks(text, okMsg);
+  const tabel = rows.map(r => produkCopyLine(r).split('\t'));
+  const teksWa = rows.map(r => {
+    const harga = S.modeSwasta ? r.harga_swasta : r.harga_ekat;
+    return [
+      `*${r.nama_produk || '-'}*${r.brand ? ` (${r.brand})` : ''}`,
+      r.kode_produk || '-',
+      harga ? S.rupiah(harga) : 'Harga belum ada',
+      S.modeSwasta ? '' : (S.cleanLinkV6(r.link_v6) || '')
+    ].filter(Boolean).join('\n');
+  }).join('\n\n');
+  const okMsg = `${rows.length} produk disalin, harga ${S.modeSwasta ? 'Swasta' : 'e-Katalog'} ✓`;
+  salinGanda(teksWa, tabel).then(ok => {
+    if (ok) S.showToast(okMsg, 'success');
+    else salinTeks(tabel.map(r => r.join('\t')).join('\n'), okMsg); // browser lama: format Sheet seperti dulu
+  });
 }
 
 // KLIK-SALIN: klik nama, kode, AKD, kode asli, harga, atau status stok di kartu hasil = salin nilainya.
@@ -971,6 +984,12 @@ function reset() {
 }
 
 // EVENTS
+// Filter yang jarang dipakai disembunyikan lewat CSS; yang sedang AKTIF selalu tetap tampil.
+const tmore = document.getElementById('tmore');
+if (tmore) tmore.addEventListener('click', () => {
+  const buka = tmore.closest('.filters').classList.toggle('show-more');
+  tmore.setAttribute('aria-expanded', String(buka));
+});
 S.takd.addEventListener('click', () => { S.onlyAkd=!S.onlyAkd; S.takd.classList.toggle('on',S.onlyAkd); runSearch(); });
 if (S.tverif) S.tverif.addEventListener('click', () => { S.onlyVerified=!S.onlyVerified; S.tverif.classList.toggle('on',S.onlyVerified); runSearch(); });
 // Pill "Ada link": cuma produk dengan link e-Katalog v6 yang bersih (sama dengan label \"Ada di e-Katalog v6\").

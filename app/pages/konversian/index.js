@@ -5386,7 +5386,9 @@ function konvRiwayatPage(step, e) {
 // Klik tombol kalau kelihatan. Disabled = pintasan ditelan (tidak jatuh ke browser), sama dengan klik tombol mati.
 function konvClickIfShown(sel) {
   const btn = typeof sel === 'string' ? document.getElementById(sel) : sel;
-  if (!konvShown(btn)) return false;
+  // Chip yang disembunyikan di balik tombol Filter tetap bisa dipencet lewat shortcut.
+  const acuan = btn && btn.matches('#tlink,#takd') ? btn.closest('.filters') : btn;
+  if (!konvShown(acuan)) return false;
   if (!btn.disabled) btn.click();
   return true;
 }

@@ -51,3 +51,17 @@ export function buatTeksDaftar({ namaRs, items, modeSwasta, link } = {}) {
 
 export const buatUrlWhatsApp = (teks) => `https://wa.me/?text=${encodeURIComponent(String(teks == null ? '' : teks))}`;
 export const urlTerlaluPanjang = (url) => String(url || '').length > MAKS_PANJANG_URL_WA;
+
+// SATU salinan, DUA bentuk: Sheet/Excel membaca text/html (jadi kolom), WhatsApp membaca text/plain (teks rapi).
+// Mengembalikan true hanya kalau KEDUANYA tersalin; false = pemanggil pakai cara lama (teks saja).
+export async function salinGanda(teks, baris) {
+  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = `<table>${baris.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/plain': new Blob([teks], { type: 'text/plain' }),
+      'text/html': new Blob([html], { type: 'text/html' }),
+    })]);
+    return true;
+  } catch (_) { return false; }
+}
