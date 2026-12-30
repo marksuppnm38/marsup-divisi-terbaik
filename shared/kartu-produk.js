@@ -76,7 +76,7 @@ export function kartuProdukHtml(S, r, { tipeCampur = false, ctaHtml = '', inClip
     const selisih = adaPagu ? hargaNum - S.pagu : 0;
     const lebihPagu = adaPagu && selisih > 0;
     const priceHtml = hargaNum
-      ? `<span class="rcard-price${lebihPagu ? ' is-over' : ''}" data-copy="${S.escapeHtmlAttr(S.rupiah(hargaNum))}" data-copy-label="Harga" title="${S.modeSwasta ? 'Harga swasta' : 'Harga e-Katalog'}${tahunEsc ? ' ' + tahunEsc : ''} — klik untuk salin">${S.rupiah(hargaNum)}</span>`
+      ? `<span class="rcard-price${lebihPagu ? ' is-over' : ''}" data-copy="${S.escapeHtmlAttr(S.rupiah(hargaNum))}" data-copy-label="Harga" title="${S.modeSwasta ? 'Harga swasta' : 'Harga e-Katalog'}${tahunEsc ? ' ' + tahunEsc : ''} — klik untuk salin, dobel-klik untuk kalikan qty">${S.rupiah(hargaNum)}</span>`
       : `<span class="rcard-price is-empty">${S.modeSwasta ? 'Harga swasta belum ada' : 'Harga belum ada'}</span>`;
     let subHtml = '';
     if (adaPagu) {

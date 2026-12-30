@@ -215,6 +215,9 @@ export function installSetBanding(S) {
   }
   function bukaLayarPenuh() {
     if (!A || !B || A.kind !== 'produk' || B.kind !== 'produk' || !gbr.a || !gbr.b) return;
+    tampilLayarPenuh(A, B, gbr.a, gbr.b);
+  }
+  function tampilLayarPenuh(a, b, urlA, urlB) {
     if (!lightbox) {
       lightbox = document.createElement('div');
       lightbox.className = 'cmp-lb';
@@ -224,8 +227,8 @@ export function installSetBanding(S) {
       lightbox.addEventListener('click', e => { if (!e.target.closest('.cmp-lb-img')) tutupLayarPenuh(); });
       (document.getElementById('app-root') || document.body).appendChild(lightbox);
     }
-    const panel = (k, x, u) => `<figure class="cmp-lb-fig"><div class="cmp-lb-img"><img src="${esc(u)}" alt="${esc(x.row.nama_produk || x.row.kode_produk)}"></div><figcaption><span class="cmp-side-k">${k.toUpperCase()}</span>${esc(x.row.nama_produk || x.row.kode_produk)}<span class="cmp-lb-kode">${esc(x.row.kode_produk)}</span></figcaption></figure>`;
-    lightbox.innerHTML = `<button type="button" class="cmp-lb-x" aria-label="Tutup layar penuh (Esc)"><i class="ti ti-x"></i><span class="cmp-lb-x-t">Esc</span></button><div class="cmp-lb-grid">${panel('a', A, gbr.a)}${panel('b', B, gbr.b)}</div>`;
+    const panel = (k, x, u) => `<figure class="cmp-lb-fig"><div class="cmp-lb-img">${u ? `<img src="${esc(u)}" alt="${esc(x.row.nama_produk || x.row.kode_produk)}">` : '<span class="sb-none">Belum ada gambar</span>'}</div><figcaption><span class="cmp-side-k">${k.toUpperCase()}</span>${esc(x.row.nama_produk || x.row.kode_produk)}<span class="cmp-lb-kode">${esc(x.row.kode_produk)}</span></figcaption></figure>`;
+    lightbox.innerHTML = `<button type="button" class="cmp-lb-x" aria-label="Tutup layar penuh (Esc)"><i class="ti ti-x"></i><span class="cmp-lb-x-t">Esc</span></button><div class="cmp-lb-grid">${panel('a', a, urlA)}${panel('b', b, urlB)}</div>`;
     lightbox.querySelector('.cmp-lb-x').addEventListener('click', tutupLayarPenuh);
     lbFokusBalik = document.activeElement;
     lightbox.classList.add('on');
@@ -760,4 +763,18 @@ export function installSetBanding(S) {
     setPin(row);
   };
   S.bukaBandingSet = kode => S.klikBanding(kode); // nama lama, dipertahankan
+
+  // Dua kartu terpilih di Cari Produk: langsung bandingkan, tanpa langkah pilih A lalu B.
+  S.bandingkanDua = (rowA, rowB) => {
+    if (pin) setPin(null);
+    buka({ kind: 'produk', row: rowA }, { kind: 'produk', row: rowB });
+  };
+  // Tombol mata dengan dua kartu terpilih: langsung gambar A dan B berdampingan layar penuh.
+  S.bandingkanGambarDua = async (rowA, rowB) => {
+    let peta = new Map();
+    try { peta = await S.resolveThumbUrls([rowA, rowB]); }
+    catch (_) { S.showToast('Gambar gagal dimuat, coba lagi', 'error'); return; }
+    const url = r => peta.get(S.thumbKeyForItem(r)) || '';
+    tampilLayarPenuh({ row: rowA }, { row: rowB }, url(rowA), url(rowB));
+  };
 }

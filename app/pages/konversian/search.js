@@ -740,7 +740,11 @@ function renderResults(data) {
     });
   });
   S.resultsEl.querySelectorAll('.btn-banding').forEach(btn => {
-    btn.addEventListener('click', (e) => { e.stopPropagation(); S.klikBanding(btn.dataset.kode); });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const dua = duaTerpilih(btn.dataset.kode);
+      if (dua) S.bandingkanDua(...dua); else S.klikBanding(btn.dataset.kode);
+    });
   });
   S.resultsEl.querySelectorAll('.btn-lampiran').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -758,7 +762,9 @@ function renderResults(data) {
   S.resultsEl.querySelectorAll('.btn-lihat-gambar').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      S.openGambarModal(btn.dataset.kodeAsli, btn.dataset.kode, btn.dataset.nama);
+      const dua = duaTerpilih(btn.dataset.kode);
+      if (dua) S.bandingkanGambarDua(...dua);
+      else S.openGambarModal(btn.dataset.kodeAsli, btn.dataset.kode, btn.dataset.nama);
     });
   });
   S.resultsEl.querySelectorAll('.btn-copy-produk').forEach(btn => {
@@ -818,6 +824,14 @@ function kbdSelectedKodes() {
     .filter(Boolean);
 }
 
+// Tepat 2 kartu terpilih DAN tombol yang diklik ada di salah satunya -> [barisAtas, barisBawah]; selain itu null.
+function duaTerpilih(kode) {
+  const kodes = kbdSelectedKodes();
+  if (kodes.length !== 2 || !kodes.includes(kode)) return null;
+  const rows = kodes.map(k => S.lastResults.find(x => x.kode_produk === k));
+  return rows.every(Boolean) ? rows : null;
+}
+
 // COPY PRODUK: kode, deskripsi, harga, link — siap paste ke WA.
 // Satu kode (tombol Copy di kartu) atau array kode (Shift+↑↓ lalu Ctrl+C) — satu produk
 // satu baris, kolom dipisah tab, jadi paste ke Sheets langsung rapi per baris.
@@ -868,7 +882,8 @@ function salinTeks(text, okMsg, toastOpts) {
   return Promise.resolve(false);
 }
 
-function copyProdukToClipboard(kodeOrKodes) {
+// untukSheet (Ctrl+C): teks polos ber-tab saja, supaya tempel ke Sheet selalu satu produk satu baris.
+function copyProdukToClipboard(kodeOrKodes, { untukSheet = false } = {}) {
   const kodes = Array.isArray(kodeOrKodes) ? kodeOrKodes : [kodeOrKodes];
   const rows = kodes.map(k => S.lastResults.find(x => x.kode_produk === k)).filter(Boolean);
   if (!rows.length) return;
@@ -883,6 +898,7 @@ function copyProdukToClipboard(kodeOrKodes) {
     ].filter(Boolean).join('\n');
   }).join('\n\n');
   const okMsg = `${rows.length} produk disalin, harga ${S.modeSwasta ? 'Swasta' : 'e-Katalog'} ✓`;
+  if (untukSheet) { salinTeks(tabel.map(r => r.join('\t')).join('\n'), okMsg); return; }
   salinGanda(teksWa, tabel).then(ok => {
     if (ok) S.showToast(okMsg, 'success');
     else salinTeks(tabel.map(r => r.join('\t')).join('\n'), okMsg); // browser lama: format Sheet seperti dulu
@@ -894,11 +910,62 @@ function copyProdukToClipboard(kodeOrKodes) {
 // punya popover rincian (data-set-kode) dibiarkan: itu punya aksi sendiri.
 // Satu listener di #results (kartu dirender ulang tiap pencarian). Seret-blok teks (mouse bergeser
 // >4px) dan klik kedua dari dobel-klik tidak menyalin, jadi memblok sebagian teks tetap bisa.
+// KALKULATOR HARGA: dobel-klik harga di kartu -> isi qty -> total. Enter atau klik total = salin. Esc / klik luar / gulir = tutup.
+let tutupKalkulator = () => {};
+function bukaKalkulator(el) {
+  const kode = el.closest('.rcard')?.dataset.kode;
+  const r = S.lastResults.find(x => x.kode_produk === kode);
+  const harga = Number(r && (S.modeSwasta ? r.harga_swasta : r.harga_ekat));
+  if (!harga) return;
+  tutupKalkulator();
+  window.getSelection()?.removeAllRanges();
+  const pop = document.createElement('div');
+  pop.className = 'harga-kalk';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Kalkulator harga');
+  pop.innerHTML = `<label>${S.escapeHtmlAttr(S.rupiah(harga))} × <input type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="Qty"></label><button type="button" title="Klik atau Enter untuk salin total"></button>`;
+  (document.getElementById('app-root') || document.body).appendChild(pop);
+  const inp = pop.querySelector('input'), hasil = pop.querySelector('button');
+  const total = () => harga * Math.max(0, Math.floor(Number(inp.value) || 0));
+  const hitung = () => { hasil.textContent = '= ' + S.rupiah(total()); };
+  const luar = (e) => { if (!pop.contains(e.target)) tutup(); };
+  const gulir = (e) => { if (!pop.contains(e.target)) tutup(); };
+  function tutup() {
+    document.removeEventListener('mousedown', luar, true);
+    document.removeEventListener('scroll', gulir, true);
+    pop.remove();
+  }
+  tutupKalkulator = tutup;
+  const salin = () => {
+    const teks = S.rupiah(total());
+    tutup();
+    salinTeks(teks, 'Total disalin ✓', { detail: teks });
+  };
+  inp.addEventListener('input', hitung);
+  pop.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tutup(); S.searchInput.focus(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); salin(); }
+  });
+  hasil.addEventListener('click', salin);
+  hitung();
+  const k = el.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(k.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = (k.bottom + pop.offsetHeight + 6 > window.innerHeight ? k.top - pop.offsetHeight - 6 : k.bottom + 6) + 'px';
+  document.addEventListener('mousedown', luar, true);
+  document.addEventListener('scroll', gulir, true);
+  inp.focus();
+  inp.select();
+}
+
 let _klikSalinTerpasang = false;
 function pasangKlikSalin() {
   if (_klikSalinTerpasang || !S.resultsEl) return;
   _klikSalinTerpasang = true;
   let down = null;
+  S.resultsEl.addEventListener('dblclick', (e) => {
+    const harga = e.target.closest('.rcard-price:not(.is-empty)');
+    if (harga) bukaKalkulator(harga);
+  });
   S.resultsEl.addEventListener('mousedown', (e) => { down = { x: e.clientX, y: e.clientY }; });
   S.resultsEl.addEventListener('click', (e) => {
     if (e.target.closest('a, button, input, select, textarea, [data-role="link-katalog"]')) return;
@@ -1058,7 +1125,7 @@ S.searchInput.addEventListener('keydown', e => {
     const inp = S.searchInput;
     if (cur >= 0 && inp.selectionStart === inp.selectionEnd) {
       const kodes = kbdSelectedKodes();
-      if (kodes.length) { e.preventDefault(); copyProdukToClipboard(kodes); }
+      if (kodes.length) { e.preventDefault(); copyProdukToClipboard(kodes, { untukSheet: true }); }
     }
     return;
   }
