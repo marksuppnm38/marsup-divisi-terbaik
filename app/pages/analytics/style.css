@@ -138,3 +138,10 @@ table.an-t{ width:100%; border-collapse:collapse; font-size:13px; font-variant-n
 .an-list .an-tag{ flex:none; }
 @media (max-width:1100px){ .an-split{ grid-template-columns:1fr; } .an-detail{ max-height:none; } .an-list{ max-height:320px; } }
 @media (max-width:760px){ #app-root main.an-main{ padding:0 16px 40px; } }
+
+/* HP: cangkang bersama (app/mobile-shell.js). Beri ruang untuk dock. */
+@media (max-width: 640px) {
+  #app-root main.an-main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+  #app-root .an-tabs, #app-root .an-fresh, #app-root .pw-topbar-actions [data-tab="kesiapan"] { display: none; }
+  #app-root .pw-topbar-actions .an-btn { white-space: nowrap; }
+}

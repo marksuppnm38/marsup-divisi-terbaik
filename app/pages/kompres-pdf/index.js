@@ -13,6 +13,7 @@
 // buat alasan lengkap kenapa halaman ini tetap pakai nama class dia
 // sendiri, di-scope di bawah `.kp-page`.
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { KOMPRES_PDF_MARKUP } from './markup.js';
 
 // SECURITY FIX: this file renders `File.name` (and names derived from it,
@@ -135,6 +136,7 @@ function ensureVendorScripts() {
 
 function ensureStyle() {
   return Promise.all([
+    loadMobileShellCss(),
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-kompres-pdf-style', new URL('./style.css', import.meta.url).href),
   ]);
@@ -142,6 +144,7 @@ function ensureStyle() {
 
 let mountedContainer = null;
 
+let shell = null; // header + dock HP
 export async function mount(container) {
   mountedContainer = container;
   // Sesi kesepuluh fix (FOUC/flash bug — sama kelas bug yang dibenerin di
@@ -153,6 +156,19 @@ export async function mount(container) {
   await Promise.all([ensureStyle(), ensureVendorScripts()]);
   container.classList.add('kp-page'); // was 'wrap' -- see style.css's header comment
   container.innerHTML = KOMPRES_PDF_MARKUP;
+  const tabEls = [...container.querySelectorAll('.tab')];
+  shell = installMobileShell({
+    root: container,
+    label: 'Perkakas PDF',
+    dests: [
+      { id: 'compress', label: 'Kompres', icon: 'ti-file-zip' },
+      { id: 'split', label: 'Pisah', icon: 'ti-cut' },
+      { id: 'merge', label: 'Gabung', icon: 'ti-files' },
+    ],
+    getActive: () => tabEls.find((b) => b.classList.contains('active'))?.dataset.tab,
+    onSelect: (id) => tabEls.find((b) => b.dataset.tab === id)?.click(),
+    watch: tabEls,
+  });
 
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   
@@ -1257,6 +1273,7 @@ export function unmount() {
   // No document/window-level listeners were attached — everything lived inside `container`, so the router's
   // container.innerHTML = '' already tears it all down. Only undo what we
   // set on the container itself:
+  shell?.cleanup(); shell = null;
   mountedContainer?.classList.remove('kp-page');
   mountedContainer = null;
 

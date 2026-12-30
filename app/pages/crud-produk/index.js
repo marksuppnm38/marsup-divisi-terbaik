@@ -1843,7 +1843,10 @@ filterPopOutsideClickHandler = (e) => {
   }
 };
 globalBindings.pasang(document, 'click', filterPopOutsideClickHandler);
-resizeHandler = () => { if (produkAddFilterPop.classList.contains('open')) positionAddFilterPop(); };
+resizeHandler = () => {
+  if (produkAddFilterPop.classList.contains('open')) positionAddFilterPop();
+  if (!exportPop.hidden) fitExportPop();
+};
 globalBindings.pasang(window, 'resize', resizeHandler);
 function positionAddFilterPop(){
   // Popover default nempel rata kiri ke tombol; kalau bakal kepotong tepi kanan
@@ -2380,6 +2383,13 @@ function setExportMenu(open){
   if (open) paintExportInfo();
   exportPop.hidden = !open;
   exportToggle.setAttribute('aria-expanded', String(open));
+  if (open) fitExportPop();
+}
+// Tinggi panel dihitung dari posisinya supaya tidak keluar di bawah layar. HP (<=640px) diatur CSS (bottom sheet).
+function fitExportPop(){
+  exportPop.style.maxHeight = '';
+  if (window.innerWidth <= 640) return;
+  exportPop.style.maxHeight = Math.max(240, Math.floor(window.innerHeight - exportPop.getBoundingClientRect().top - 12)) + 'px';
 }
 exportPanelRepaint = () => { if (!exportPop.hidden) paintExportInfo(); };
 exportToggle.addEventListener('click', () => setExportMenu(exportPop.hidden));

@@ -218,3 +218,8 @@
   .pg-page .pg-hist-table tbody tr:last-child td { border-bottom: 0; }
   .pg-page .pg-hist-table .state-row { display: table-row; }
 }
+
+/* HP: cangkang bersama (app/mobile-shell.js). Beri ruang untuk dock. */
+@media (max-width: 640px) {
+  .pg-page .pg-main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+}

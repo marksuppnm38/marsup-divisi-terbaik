@@ -23,6 +23,7 @@
 // Listener dipasang di elemen di dalam container (ikut hilang saat router mengosongkan container), kecuali
 // keydown pintasan (shared/shortcuts.js) dan popover data-table: dua-duanya dilepas di unmount().
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { PENGATURAN_MARKUP } from './markup.js';
 import { createDataTable, filterRows, sortRows } from '../../../shared/data-table.js';
 import { installShortcuts, applyShortcutHints } from '../../../shared/shortcuts.js';
@@ -52,6 +53,7 @@ function loadLink(id, href) {
 
 function ensureStyle() {
   return Promise.all([
+    loadMobileShellCss(),
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-pengaturan-style', new URL('./style.css', import.meta.url).href),
   ]);
@@ -163,6 +165,7 @@ function applyView(sub) {
   view = sub === 'riwayat' ? 'riwayat' : 'user-management';
   const akun = $('#pgViewAkun');
   if (akun) akun.hidden = view !== 'user-management';
+  shell?.sync();
   // Crumb ada di .pw-topbar, DI LUAR #pgRoot (yang dicari $()), jadi dicari dari container.
   const crumb = mountedContainer && mountedContainer.querySelector('#pgCrumb');
   if (crumb) crumb.textContent = view === 'riwayat' ? 'Riwayat Perubahan' : 'User Management';
@@ -214,11 +217,22 @@ function focusSearch() {
 
 // ── Mount / unmount ──────────────────────────────────────────────────────────────────────────
 
+let shell = null; // header + dock HP
 export async function mount(container, initialSub) {
   mountedContainer = container;
   await ensureStyle();
   container.classList.add('pg-page');
   container.innerHTML = PENGATURAN_MARKUP;
+  shell = installMobileShell({
+    root: container,
+    label: 'Bagian pengaturan',
+    dests: [
+      { id: 'user-management', label: 'Akun', icon: 'ti-users' },
+      { id: 'riwayat', label: 'Riwayat', icon: 'ti-history' },
+    ],
+    getActive: () => view,
+    onSelect: (id) => document.querySelector(`#app-nav .pw-nav-subitem[data-module="pengaturan"][data-sub="${id}"]`)?.click(),
+  });
   root = container.querySelector('#pgRoot');
 
   // router.js sudah menolak non-admin sebelum sampai sini; ini sabuk kedua kalau halaman di-mount dari jalur lain.
@@ -307,6 +321,7 @@ export function unmount() {
   if (drawer) { drawer.destroy(); drawer = null; }
   if (riwayat) { riwayat.destroy(); riwayat = null; }
   if (dt) { dt.destroy(); dt = null; }
+  shell?.cleanup(); shell = null;
   mountedContainer?.classList.remove('pg-page');
   mountedContainer = null;
   root = null;

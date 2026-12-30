@@ -60,14 +60,14 @@ html[data-theme="dark"] .kp-page{
    660px/centered, then widened to edge-to-edge to match every other
    module. UPDATE (visual polish pass): kp-main itself stays edge-to-edge
    (padding/background below, unchanged), but its actual content is now
-   wrapped in .kp-col, a centered 640px column -- reintroducing a
+   wrapped in .kp-col, a left-aligned 640px column -- reintroducing a
    comfortable reading/form width WITHOUT undoing the fullbleed request,
    same reasoning as export-gambar's .eg-col (see that page's style.css).
    Compress/split/merge are single-column workflows; letting the dropzone,
    segmented controls and result cards stretch to a 1600px+ viewport just
    made every row of controls harder to scan, not more spacious. */
-.kp-page .kp-main{max-width:none;margin:0;padding:40px 20px 64px;}
-.kp-page .kp-col{max-width:640px;margin:0 auto;}
+.kp-page .kp-main{max-width:none;margin:0;padding:20px 20px 64px;}
+.kp-page .kp-col{max-width:640px;margin:0;}
 
 .kp-page .tabbar{
   display:flex;gap:4px;background:var(--border);padding:4px;border-radius:var(--radius-lg);
@@ -84,19 +84,7 @@ html[data-theme="dark"] .kp-page{
 .kp-page .panel{display:none;}
 .kp-page .panel.active{display:block;}
 
-.kp-page header.page-head{margin-bottom:24px;}
-.kp-page h1{
-  font-size:24px;
-  font-weight:700;
-  letter-spacing:-.01em;
-  margin:0 0 4px;
-}
-.kp-page .sub{
-  color:var(--ink-soft);
-  font-size:13px;
-  line-height:1.5;
-  margin:0;
-}
+.kp-page h1.content-title{margin:0;}
 
 .kp-page .card{
   background:var(--surface);
@@ -377,3 +365,8 @@ html[data-theme="dark"] .kp-page .btn:hover:not(:disabled){background:#5aa6ff;}
 
 /* Fokus keyboard terlihat di tombol/link (sebelumnya modul ini tidak punya aturan :focus-visible). */
 .kp-page :is(button, a[href], summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* HP: cangkang bersama (app/mobile-shell.js). Beri ruang untuk dock. */
+@media (max-width: 640px) {
+  .kp-page .kp-main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+  .kp-page .tabbar { display: none; }
+}

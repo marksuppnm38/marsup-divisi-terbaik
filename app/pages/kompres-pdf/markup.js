@@ -18,10 +18,12 @@ export const KOMPRES_PDF_MARKUP = `
 <div class="kp-main">
 <div class="kp-col">
 
-  <header class="page-head">
-    <h1>Perkakas PDF</h1>
-    <p class="sub">Kompres, pisah, atau gabungkan file PDF langsung di browser Anda.</p>
-  </header>
+  <div class="content-head">
+    <div>
+      <h1 class="content-title">Perkakas PDF</h1>
+      <div class="content-sub">Kompres, pisah, atau gabungkan file PDF langsung di browser Anda.</div>
+    </div>
+  </div>
 
   <div class="tabbar" id="tabbar">
     <button class="tab active" data-tab="compress">

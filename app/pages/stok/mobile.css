@@ -27,6 +27,7 @@
   #app-root .stk-head-actions { width: 100%; margin-left: 0; }
   #app-root .stk-head-actions .stk-btn { flex: 1 1 0; }
   #app-root .stk-gap { min-height: var(--tap); }
+  #app-root .stk-sort { min-height: 32px; }
   #app-root .file-row .mini-btn { min-width: var(--tap); }
 
   #app-root .precheck { gap: 6px 20px; }

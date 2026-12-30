@@ -2409,9 +2409,9 @@ function syncControls() {
 // Pencarian BARU dijalankan saat Enter (atau saat kotak dikosongkan lewat tombol x). Ketikan hanya mengisi
 // draft; state (yang dipakai filterParams) tidak berubah sebelum Enter, jadi tidak ada panggilan ke database per ketikan.
 const CARI = {
-  produk: { ph: 'mis. drill, centrifuge, obgyn, tubectomy · tekan Enter', aria: 'Cari nama set atau produk, tekan Enter untuk mencari' },
-  rs: { ph: 'mis. soetrasno · tekan Enter', aria: 'Cari rumah sakit, tekan Enter untuk mencari' },
-  rmp: { ph: 'mis. 25-054 (beberapa nomor: pisahkan koma) · tekan Enter', aria: 'Cari No. RMP, tekan Enter untuk mencari' },
+  produk: { ph: 'mis. drill, obgyn · Enter', aria: 'Cari nama set atau produk, tekan Enter untuk mencari' },
+  rs: { ph: 'mis. soetrasno · Enter', aria: 'Cari rumah sakit, tekan Enter untuk mencari' },
+  rmp: { ph: 'mis. 25-054, 25-055 · Enter', aria: 'Cari No. RMP, tekan Enter untuk mencari' },
 };
 const scopeOf = (v) => (v === 'rs' || v === 'rmp' ? v : 'produk');
 const cariDraft = { produk: '', rs: '', rmp: '' };

@@ -177,7 +177,7 @@ export const KONVERSIAN_MARKUP = `
       <div id="sesi-list-error" style="display:none;color:var(--danger);font-size:12px;padding:8px 2px;line-height:1.5"></div>
       <div class="clip-empty" id="sesi-list-empty" style="display:none">
         <i class="ti ti-list-details"></i>
-        <p>Belum ada konversi yang berjalan.<br><span class="teks-desktop">Klik “Mulai Sesi Baru” di atas</span><span class="teks-hp">Ketuk tombol + lalu “Sesi baru”</span>, sesinya muncul di sini.</p>
+        <p>Belum ada konversi yang berjalan.<br><span class="teks-desktop">Klik “Sesi baru” di atas</span><span class="teks-hp">Ketuk tombol + lalu “Sesi baru”</span>, sesinya muncul di sini.</p>
       </div>
       <!-- Kotak "Perlu tindakan" (auto-record.js): sembunyi sendiri kalau gak ada yang perlu dikerjain. -->
       <div id="todo-inbox" style="display:none"></div>
@@ -384,7 +384,7 @@ RB999-KE921-B99-U109&#9;THT COMPLETE S. 2"></textarea>
       <div class="dict-toolbar">
         <div class="search-wrap dict-search">
           <i class="ti ti-search"></i>
-          <input id="dict-search-input" class="dict-search-input" type="text" placeholder="Cari istilah, kode, atau nama produk" aria-label="Cari di dictionary" autocomplete="off"/>
+          <input id="dict-search-input" class="dict-search-input" type="text" placeholder="Cari istilah atau produk" aria-label="Cari di dictionary" autocomplete="off"/>
           <button class="clear-btn" id="dict-clear-btn" type="button" aria-label="Bersihkan pencarian"><i class="ti ti-x"></i></button>
         </div>
         <select class="filter-select" id="dict-filter-select" aria-label="Filter status">

@@ -30,4 +30,26 @@
   #appWrap .top-search input, #appWrap .vtools input[type="text"], #appWrap .vtools select { font-size: 16px; min-height: var(--tap); }
   #appWrap .top-search .clear-btn { width: var(--tap); height: var(--tap); }
   #appWrap .vtools .btn-cols, #appWrap .add-filter-btn { min-height: var(--tap); }
+
+  /* Popover Filter & Export jadi bottom sheet di atas dock. .vtools membentuk stacking context,
+     jadi ia dinaikkan melewati dock (z 50) hanya selama sheet terbuka. */
+  #appWrap .vtools:has(.add-filter-pop.open, .export-pop:not([hidden])) { z-index: 60; }
+  #appWrap .add-filter-pop.open, #appWrap .export-pop {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 60;
+    width: auto; max-width: none; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+  #appWrap .add-filter-pop.open { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  #appWrap .export-pop .xp-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Tabel produk: kolom Kode & aksi diperkecil supaya Nama terbaca */
+  #appWrap #tableWrap tbody tr:not(.state-row) td:first-child { width: 1%; min-width: 112px; white-space: normal; overflow-wrap: anywhere; padding-right: 4px; }
+  #appWrap #tableWrap tbody tr:not(.state-row) td:nth-child(2) { min-width: 150px; }
+  #appWrap #tableWrap th.c-act, #appWrap #tableWrap td.c-act { padding-left: 4px; padding-right: 8px; }
+  #appWrap #tableWrap td.c-act .cp-more span { display: none; }
+
+  /* Target sentuh minimal 32px */
+  #appWrap #tableWrap .cp-btn { min-width: 32px; min-height: 32px; }
+  #appWrap #tableWrap .cp-more { min-width: 32px; height: 32px; justify-content: center; }
+  #appWrap #viewSync .sync-tabs button { min-height: 32px; }
 }

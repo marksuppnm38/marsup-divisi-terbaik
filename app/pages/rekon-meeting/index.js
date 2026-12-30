@@ -12,6 +12,7 @@
 // Pola mount/auth/vendor-load disalin dari app/pages/stok/index.js: router.js baru mount() setelah
 // shared/auth-gate.js memastikan sesi valid + whitelisted, jadi di sini PNMAuth sudah pasti ada.
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { RK_MARKUP } from './markup.js';
 import * as C from './core.js';
 
@@ -59,6 +60,7 @@ function loadLink(id, href) {
   });
 }
 const ensureStyle = () => Promise.all([
+  loadMobileShellCss(),
   ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
   loadLink('page-rekon-meeting-style', new URL('./style.css', import.meta.url).href),
 ]);
@@ -380,11 +382,19 @@ function onInput(e) { if (e.target.id === 'rkSearch') { S.q = e.target.value; re
 function onKeydown(e) { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.kw != null) { e.preventDefault(); applyKeywords(e.target.dataset.key); } }
 
 // ── mount / unmount ─────────────────────────────────────────────────────────
+let shell = null; // header + dock HP
 export async function mount(container) {
   root = container;
   await Promise.all([ensureStyle(), ensureVendorScripts()]);
   root.classList.add('rk-page');
   root.innerHTML = RK_MARKUP;
+  shell = installMobileShell({
+    root: container,
+    label: 'Rekon Meeting',
+    dests: [{ id: 'rekon', label: 'Rekon', icon: 'ti-scale' }],
+    getActive: () => 'rekon',
+    onSelect: () => container.querySelector('.pw-topbar')?.scrollIntoView({ block: 'start' }),
+  });
   S = freshState();
 
   // tema: dipasang global oleh shared/theme-init.js (window.PNMTheme), bukan di sini.
@@ -401,6 +411,7 @@ export async function mount(container) {
 }
 
 export function unmount() {
+  shell?.cleanup(); shell = null;
   if (root) {
     root.removeEventListener('click', onClick);
     root.removeEventListener('change', onChange);

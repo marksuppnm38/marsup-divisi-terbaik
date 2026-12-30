@@ -7,6 +7,7 @@
 // Event: satu set listener delegasi di container (data-action / data-nav), tanpa handler inline dan tanpa fungsi di window.*.
 // Logika murni (format, filter, TSV, kuadran, what-if) ada di logic.js dan dites; normalisasi teks/keluarga/sebab hidup di SQL.
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { ANALYTICS_MARKUP } from './markup.js';
 import { apiRpc } from '../../../shared/api.js';
 import { writeTableXlsx } from '../../../shared/exports/tabel-xlsx.js';
@@ -60,6 +61,7 @@ function loadLink(id, href) {
 }
 function ensureStyle() {
   return Promise.all([
+    loadMobileShellCss(),
     ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href)),
     loadLink('page-analytics-style', new URL('./style.css', import.meta.url).href),
   ]);
@@ -163,6 +165,7 @@ function renderTabs() {
   $('an-tabs').innerHTML = L.TABS.filter((t) => !t.tombol).map((t) => `<button type="button" role="tab" class="an-tab" id="an-tab-${t.id}" data-action="tab" data-tab="${t.id}" aria-selected="${t.id === S.ui.tab}" aria-controls="an-${t.id}" tabindex="${t.id === S.ui.tab || (S.ui.tab === 'kesiapan' && t.id === 'demand') ? 0 : -1}">${esc(t.label)}</button>`).join('');
   const aktif = L.TABS.find((t) => t.id === S.ui.tab);
   $('an-filter').hidden = !(aktif && aktif.pakaiFilter);      // filter hanya muncul di tab yang memakainya
+  shell?.sync();
 }
 const BUSY = '<div class="an-busy">Memuat…</div>';
 const PANEL_LOADERS = { kesiapan: ['kesiapan'], demand: ['demand'], miss: ['miss'], dvd: ['dvd'], dampak: [] };
@@ -570,6 +573,7 @@ function goTo(path) {
 }
 
 // ── Mount / unmount ────────────────────────────────────────────────────────────────────
+let shell = null; // header + dock HP
 export async function mount(container) {
   mountedContainer = container;
   const my = ++mountSeq;
@@ -602,6 +606,19 @@ export async function mount(container) {
   };
   container.addEventListener('click', clickHandler);
   container.addEventListener('keydown', keyHandler);
+  shell = installMobileShell({
+    root: container,
+    label: 'Bagian analitik',
+    dests: [
+      { id: 'demand', label: 'Permintaan', icon: 'ti-chart-bar' },
+      { id: 'miss', label: 'Gagal', icon: 'ti-alert-circle' },
+      { id: 'dvd', label: 'Vs order', icon: 'ti-arrows-diff' },
+      { id: 'dampak', label: 'Harga', icon: 'ti-cash' },
+    ],
+    more: [{ id: 'kesiapan', label: 'Kualitas data', icon: 'ti-database' }],
+    getActive: () => S?.ui.tab,
+    onSelect: showTab,
+  });
   showTab(S.ui.tab);
 }
 
@@ -613,6 +630,7 @@ export function unmount() {
     if (keyHandler) mountedContainer.removeEventListener('keydown', keyHandler);
   }
   clickHandler = null; keyHandler = null;
+  shell?.cleanup(); shell = null;
   Object.keys(TBL).forEach((k) => delete TBL[k]);
   // pnm-universal.css dan font/ikon TIDAK dilepas (link permanen, supaya tidak berkedip saat pindah modul).
   document.getElementById('page-analytics-style')?.remove();

@@ -13,6 +13,7 @@
 // toast() lokal di file ini sekarang pembungkus tipis ke shared/toast.js (PNMToast),
 // satu sistem dengan modul lain (dulu implementasi sendiri + #toastRoot).
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { EXPORT_GAMBAR_MARKUP } from './markup.js';
 import { mountBulkThumb } from './bulk-thumb.js';
 import {
@@ -110,7 +111,7 @@ function ensureStyle() {
     link.onerror = () => resolve(); // don't block forever if this fails
     document.head.appendChild(link);
   });
-  return Promise.all([ownStyle, ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href))]);
+  return Promise.all([loadMobileShellCss(), ownStyle, ...SHARED_LINKS.map(({ id, href }) => loadLink(id, href))]);
 }
 
 let mountedContainer = null;
@@ -140,6 +141,7 @@ let unmountBulkThumbFn = null;  // tab Bulk (bulk-thumb.js)
 const FILE_LIST_TTL_MS = 5 * 60 * 1000;
 let fileListCache = null; // { files: [{id,name}], at: ms }
 
+let shell = null; // header + dock HP
 export async function mount(container) {
   mountedContainer = container;
   isMounted = true;
@@ -148,6 +150,18 @@ export async function mount(container) {
   // sama ensureVendorScripts() (dua-duanya independen, gak saling nunggu).
   await Promise.all([ensureStyle(), ensureVendorScripts()]);
   container.innerHTML = EXPORT_GAMBAR_MARKUP;
+  const tabEls = [...container.querySelectorAll('.eg-tab')];
+  shell = installMobileShell({
+    root: container,
+    label: 'Mode gabung gambar',
+    dests: [
+      { id: 'single', label: 'Satuan', icon: 'ti-layout-grid' },
+      { id: 'bulk', label: 'Bulk', icon: 'ti-stack-2' },
+    ],
+    getActive: () => tabEls.find((b) => b.classList.contains('active'))?.dataset.tab,
+    onSelect: (id) => tabEls.find((b) => b.dataset.tab === id)?.click(),
+    watch: tabEls,
+  });
 
       // SECURITY FIX: bucket "thumbnails" SEKARANG PRIVATE (dulu public, key by
       // kode_asli, siapa aja bisa GET langsung tanpa login). URL/anon key project
@@ -828,6 +842,7 @@ export async function mount(container) {
 
 export function unmount() {
   isMounted = false;
+  shell?.cleanup(); shell = null;
   if (unmountBulkThumbFn) { unmountBulkThumbFn(); unmountBulkThumbFn = null; }
   activeObserver?.disconnect();
   activeObserver = null;

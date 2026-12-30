@@ -3,6 +3,7 @@
 // Logika baris MASTER ada di build.js (murni, dites di tests/uploader-wiki.test.mjs); pembuatan zip di bundle.js
 // (memakai generator PDF/gambar yang sama dengan tab Bulk di Document Maker).
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { UPLOADER_WIKI_MARKUP } from './markup.js';
 import SEED from './seed.js';
 import {
@@ -62,14 +63,22 @@ let isMounted = false;
 let mountedContainer = null;
 let handlers = [];
 
+let shell = null; // header + dock HP
 export async function mount(container) {
   isMounted = true;
   mountedContainer = container;
   container.innerHTML = UPLOADER_WIKI_MARKUP;
-  await Promise.all([ensureStyle(), ensureVendorScripts()]);
+  await Promise.all([ensureStyle(), ensureVendorScripts(), loadMobileShellCss()]);
   if (!isMounted) return;
 
   const $ = (id) => container.querySelector(`#${id}`);
+  shell = installMobileShell({
+    root: container,
+    label: 'Uploader Wiki',
+    dests: [{ id: 'wiki', label: 'Paket', icon: 'ti-package' }],
+    getActive: () => 'wiki',
+    onSelect: () => container.querySelector('.pw-topbar')?.scrollIntoView({ block: 'start' }),
+  });
   const sb = () => window.pnmSupabase;
   const seed = SEED;
 
@@ -672,6 +681,7 @@ export async function mount(container) {
 
 export function unmount() {
   isMounted = false;
+  shell?.cleanup(); shell = null;
   handlers.forEach((off) => off());
   handlers = [];
   mountedContainer = null;

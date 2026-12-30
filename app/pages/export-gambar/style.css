@@ -245,3 +245,8 @@
 .eg-page .eg-bulk-field { display: flex; flex-direction: column; gap: 3px; }
 .eg-page .eg-bulk-field > span { font-size: 11px; color: var(--text-muted); }
 .eg-page .eg-bulk-field select { min-width: 130px; }
+/* HP: cangkang bersama (app/mobile-shell.js). Beri ruang untuk dock. */
+@media (max-width: 640px) {
+  .eg-page main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+  .eg-page .eg-toolbar .eg-seg { display: none; }
+}

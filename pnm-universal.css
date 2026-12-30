@@ -1643,6 +1643,7 @@ html[data-theme="dark"] .theme-switch .knob{transform:translateX(23px);color:#ff
 .add-filter-wrap{position:relative}
 .add-filter-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;border:1.3px dashed var(--border-strong);background:none;color:var(--text-secondary);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;transition:border-color .12s,color .12s}
 .add-filter-btn:hover{border-color:var(--accent);color:var(--accent-text)}
+[hidden]{display:none!important}
 .add-filter-pop{position:absolute;top:calc(100% + 10px);left:0;z-index:20;background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;width:320px;padding:16px;display:none}
 .add-filter-pop.align-right{left:auto;right:0}
 .add-filter-pop.open{display:block;animation:afpIn .14s ease-out}

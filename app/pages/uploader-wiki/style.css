@@ -1,7 +1,8 @@
 /* uploader-wiki -- semua selector di-scope di bawah .uw-page (nol bare selector). */
-.uw-page { max-width: 920px; margin: 0 auto; padding: 24px 20px 64px; }
+.uw-page .uw-main { max-width: 960px; padding: 20px 20px 64px; }
+.uw-page h1.content-title { margin: 0; }
 .uw-page .uw-card { padding: 18px 20px; margin-top: 16px; }
-.uw-page .uw-note { border-left: 3px solid var(--accent); font-size: 13px; line-height: 1.55; }
+.uw-page .uw-note { font-size: 13px; line-height: 1.55; }
 .uw-page .uw-step { font-weight: 600; margin-bottom: 12px; cursor: default; }
 .uw-page summary.uw-step { cursor: pointer; }
 .uw-page .uw-check { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
@@ -114,3 +115,7 @@
 
 /* Fokus keyboard terlihat di tombol/link (sebelumnya modul ini tidak punya aturan :focus-visible). */
 .uw-page :is(button, a[href], summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* HP: cangkang bersama (app/mobile-shell.js). Beri ruang untuk dock. */
+@media (max-width: 640px) {
+  .uw-page .uw-main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
+}

@@ -35,6 +35,7 @@
 //     bukan di elemen dalam. Kalau tidak dilepas, klik/tombol di modul lain ikut menjalankan
 //     handler modul ini (banyak modul memakai data-action yang sama) -- lihat bindings/detachListeners.
 
+import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { SPEK_MAKER_MARKUP } from './markup.js';
 import { buildSpekPdf, loadSpekFonts, fileSafeName } from './pdf.js';
 import { mountStruktur } from './struktur-ui.js';
@@ -866,11 +867,27 @@ function takeSnapshot() {
 }
 
 // ---- mount / unmount -----------------------------------------------------
+let shell = null; // header + dock HP
 export async function mount(container) {
-  await loadLink(STYLE_ID, new URL('./style.css', import.meta.url).href);
+  await Promise.all([loadLink(STYLE_ID, new URL('./style.css', import.meta.url).href), loadMobileShellCss()]);
   const uidPromise = Promise.resolve(window.PNMAuth?.getUser?.()).then((u) => (u && u.id) || null).catch(() => null);
 
   container.innerHTML = SPEK_MAKER_MARKUP;
+  const tabEls = [...container.querySelectorAll('.sm-tab')];
+  shell = installMobileShell({
+    root: container,
+    label: 'Jenis dokumen',
+    dests: [
+      { id: 'spek', label: 'Spek', icon: 'ti-file-description' },
+      { id: 'struktur', label: 'Harga', icon: 'ti-receipt-2' },
+      { id: 'spp', label: 'SPP', icon: 'ti-presentation' },
+      { id: 'lampiran', label: 'Lampiran', icon: 'ti-list-details' },
+    ],
+    more: [{ id: 'mockakd', label: 'Mock AKD', icon: 'ti-git-merge' }, { id: 'bulk', label: 'Bulk', icon: 'ti-stack-2' }],
+    getActive: () => tabEls.find((b) => b.classList.contains('active'))?.dataset.tab,
+    onSelect: (id) => tabEls.find((b) => b.dataset.tab === id)?.click(),
+    watch: tabEls,
+  });
   root = container;
   alive = true;
   items = [];
@@ -1007,6 +1024,7 @@ export function unmount() {
   // Dibongkar saat masih terparkir (LRU / TTL / logout): snapshot sudah diambil di suspend(). JANGAN ambil lagi:
   // `root` adalah container bersama router, yang sekarang kosong atau berisi DOM modul lain.
   if (!suspended) takeSnapshot();
+  shell?.cleanup(); shell = null;
   TAB_ORDER.forEach(unmountSub);
   if (decor.spek) { decor.spek(); decor.spek = null; }
   alive = false;
