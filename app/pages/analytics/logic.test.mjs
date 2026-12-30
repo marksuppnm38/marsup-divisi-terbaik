@@ -24,16 +24,16 @@ test('fmtTanggal / fmtBulan tidak bergeser zona waktu', () => {
 });
 
 test('normalizeFilter: nilai asing jatuh ke bawaan, konteks dibesarkan', () => {
-  assert.deepEqual(L.normalizeFilter(null), { periode: '90', konteks: '' });
+  assert.deepEqual(L.normalizeFilter(null), { periode: '90', konteks: 'INSTRUMENT' });
   assert.deepEqual(L.normalizeFilter({ periode: '30', konteks: 'set' }), { periode: '30', konteks: 'SET' });
-  assert.deepEqual(L.normalizeFilter({ periode: '7', konteks: 'x; drop' }), { periode: '90', konteks: '' });
-  assert.deepEqual(L.parseFilter('{rusak'), { periode: '90', konteks: '' });
+  assert.deepEqual(L.normalizeFilter({ periode: '7', konteks: 'x; drop' }), { periode: '90', konteks: 'INSTRUMENT' });
+  assert.deepEqual(L.parseFilter('{rusak'), { periode: '90', konteks: 'INSTRUMENT' });
   assert.deepEqual(L.parseFilter(L.serializeFilter({ periode: 'semua', konteks: 'UNIT' })), { periode: 'semua', konteks: 'UNIT' });
 });
 
 test('filterToParams: periode jadi p_dari; semua = tanpa batas; konteks kosong = null', () => {
   const hari = new Date(2026, 10, 30);
-  assert.deepEqual(L.filterToParams({ periode: '30', konteks: '' }, hari), { p_dari: '2026-10-31', p_sampai: null, p_konteks: null });
+  assert.deepEqual(L.filterToParams({ periode: '30', konteks: '' }, hari), { p_dari: '2026-10-31', p_sampai: null, p_konteks: 'INSTRUMENT' });
   assert.deepEqual(L.filterToParams({ periode: 'semua', konteks: 'SET' }, hari), { p_dari: null, p_sampai: null, p_konteks: 'SET' });
   assert.equal(L.filterToParams({ periode: '90' }, hari).p_dari, '2026-09-01');
 });
@@ -124,8 +124,8 @@ test('tab: normalisasi, panah memutar, filter hanya untuk tab yang memakainya', 
   assert.equal(L.normalizeTab('miss'), 'miss');
   assert.equal(L.normalizeTab('ngawur'), 'demand');
   assert.equal(L.normalizeTab(null), 'demand');
-  assert.equal(L.tabBerikut('demand', -1), 'kesiapan');
-  assert.equal(L.tabBerikut('kesiapan', 1), 'demand');
+  assert.equal(L.tabBerikut('demand', -1), 'dampak');
+  assert.equal(L.tabBerikut('dampak', 1), 'demand');
   assert.equal(L.tabBerikut('demand', 1), 'miss');
   assert.deepEqual(L.TABS.filter((x) => x.pakaiFilter).map((x) => x.id), ['demand', 'miss', 'dvd']);
 });

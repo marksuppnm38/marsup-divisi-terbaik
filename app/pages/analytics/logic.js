@@ -5,7 +5,7 @@
 
 export const FILTER_KEY = 'pnm_analytics_filter_v1';          // sessionStorage (bukan table-preset: itu serah-terima sekali pakai)
 export const PERIODE = ['30', '90', 'semua'];
-export const KONTEKS = ['', 'SET', 'INSTRUMENT', 'UNIT'];     // '' = semua
+export const KONTEKS = ['SET', 'INSTRUMENT', 'UNIT'];         // tanpa 'semua': set, instrumen, unit tak sebanding dalam satu ranking
 export const KANAL = ['', 'RMP EKAT', 'RETAIL', 'KONSINYASI'];  // '' = semua (kartu 3)
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -68,7 +68,7 @@ export function normalizeFilter(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const periode = PERIODE.includes(String(r.periode)) ? String(r.periode) : '90';
   const k = String(r.konteks || '').toUpperCase();
-  return { periode, konteks: KONTEKS.includes(k) ? k : '' };
+  return { periode, konteks: KONTEKS.includes(k) ? k : 'INSTRUMENT' };
 }
 /** Teks tersimpan di sessionStorage -> filter sah (rusak / kosong -> bawaan). */
 export function parseFilter(text) {
@@ -216,17 +216,18 @@ export const LINK_KATALOG = '/konversian/cari';       // cari kandidat produk un
 // ── Tab & halaman (supaya halaman tidak memanjang tanpa batas) ───────────────────────────
 export const TAB_KEY = 'pnm_analytics_tab_v1';
 export const TABS = [
-  { id: 'demand', label: 'Demand', pakaiFilter: true },
-  { id: 'miss', label: 'Miss', pakaiFilter: true },
-  { id: 'dampak', label: 'Dampak harga', pakaiFilter: false },
+  { id: 'demand', label: 'Permintaan', pakaiFilter: true },
+  { id: 'miss', label: 'Tidak terpenuhi', pakaiFilter: true },
   { id: 'dvd', label: 'Diminta vs dipesan', pakaiFilter: true },
-  { id: 'kesiapan', label: 'Kesiapan data', pakaiFilter: false },
+  { id: 'dampak', label: 'Dampak harga', pakaiFilter: false },
+  { id: 'kesiapan', label: 'Kualitas data', pakaiFilter: false, tombol: true },   // dibuka dari topbar, bukan tab
 ];
 export function normalizeTab(t) { return TABS.some((x) => x.id === t) ? t : 'demand'; }
 /** Tab berikutnya (delta +1 / -1), memutar. Dipakai tombol panah pada tablist. */
 export function tabBerikut(cur, delta) {
-  const i = Math.max(0, TABS.findIndex((x) => x.id === cur));
-  return TABS[(i + (delta < 0 ? -1 : 1) + TABS.length) % TABS.length].id;
+  const t = TABS.filter((x) => !x.tombol);
+  const i = Math.max(0, t.findIndex((x) => x.id === cur));
+  return t[(i + (delta < 0 ? -1 : 1) + t.length) % t.length].id;
 }
 export const UKURAN_HALAMAN = 15;
 /** Potong baris per halaman; nomor halaman dijepit ke rentang sah. */

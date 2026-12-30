@@ -1,6 +1,6 @@
 // app/pages/analytics/index.js : modul "Analytics & Trends" (Fase 1).
 // Halaman tunggal, HANYA MEMBACA: semua data lewat RPC get_analytics_* (shared/api.js apiRpc), tanpa query ke tabel mentah.
-// Susunan: TAB (satu bagian terlihat per waktu), urutan: Demand, Miss (+ kandidat), Dampak harga, Diminta vs dipesan, Kesiapan data.
+// Susunan: TAB (satu bagian terlihat per waktu), Permintaan, Tidak terpenuhi, Diminta vs dipesan, Dampak harga; Kualitas data lewat tombol topbar.
 // Angka dihitung berkala di DB (materialized view); tombol "Hitung ulang" memaksa refresh.
 // Tab dimuat saat pertama dibuka; tabel dipotong per halaman (15 baris). Satu RPC gagal tidak menjatuhkan panel lain.
 // Respons telat dibuang lewat mountSeq.
@@ -83,7 +83,7 @@ function freshState() {
     filter: L.parseFilter(f),
     page: {}, loaded: {},
     status: null, kesiapan: null, demand: null, miss: null, kandidat: null, dvd: null, dampak: null,
-    ui: { tab: L.normalizeTab(tab), missView: 'sebab', sebab: '', kanal: '', periodeSama: false, kuadran: '', kode: '', harga: '', dampakBusy: false,
+    ui: { tab: L.normalizeTab(tab), missView: 'sebab', sebab: '', kanal: '', periodeSama: true, kuadran: '', kode: '', harga: '', dampakBusy: false,
           drill: { demand: null, miss: null, dvd: null } },
     sort: {},
   };
@@ -157,10 +157,10 @@ function renderFilter() {
   const seg = (aksi, opsi, aktif) => `<span class="an-seg">${opsi.map(([v, t]) => `<button type="button" data-action="${aksi}" data-val="${esc(v)}" aria-pressed="${aktif === v}">${esc(t)}</button>`).join('')}</span>`;
   $('an-filter').innerHTML =
     `<span><span class="an-lbl">Periode</span>${seg('periode', [['30', '30 hari'], ['90', '90 hari'], ['semua', 'Semua']], S.filter.periode)}</span>` +
-    `<span><span class="an-lbl">Konteks</span>${seg('konteks', [['', 'Semua'], ['SET', 'SET'], ['INSTRUMENT', 'Instrumen'], ['UNIT', 'Unit']], S.filter.konteks)}</span>`;
+    `<span><span class="an-lbl">Konteks</span>${seg('konteks', [['SET', 'SET'], ['INSTRUMENT', 'Instrumen'], ['UNIT', 'Unit']], S.filter.konteks)}</span>`;
 }
 function renderTabs() {
-  $('an-tabs').innerHTML = L.TABS.map((t) => `<button type="button" role="tab" class="an-tab" id="an-tab-${t.id}" data-action="tab" data-tab="${t.id}" aria-selected="${t.id === S.ui.tab}" aria-controls="an-${t.id}" tabindex="${t.id === S.ui.tab ? 0 : -1}">${esc(t.label)}</button>`).join('');
+  $('an-tabs').innerHTML = L.TABS.filter((t) => !t.tombol).map((t) => `<button type="button" role="tab" class="an-tab" id="an-tab-${t.id}" data-action="tab" data-tab="${t.id}" aria-selected="${t.id === S.ui.tab}" aria-controls="an-${t.id}" tabindex="${t.id === S.ui.tab || (S.ui.tab === 'kesiapan' && t.id === 'demand') ? 0 : -1}">${esc(t.label)}</button>`).join('');
   const aktif = L.TABS.find((t) => t.id === S.ui.tab);
   $('an-filter').hidden = !(aktif && aktif.pakaiFilter);      // filter hanya muncul di tab yang memakainya
 }
@@ -222,25 +222,28 @@ function renderDemand() {
   const b = $('an-demand-body'); const rows = S.demand;
   if (!b || !rows) return;
   if (!rows.length) { b.innerHTML = '<div class="an-empty">Tidak ada permintaan pada filter ini.</div>'; return; }
-  const top = rows.slice(0, 10);
-  const maks = Math.max(1, ...top.map((r) => num0(r.n_rs)));
-  const bars = top.map((r) => `<li data-action="demand-drill" data-keluarga="${esc(r.keluarga)}" title="Klik untuk tren bulanan dan item aslinya"><span class="an-key">${esc(r.keluarga)}</span><span class="tr"><i style="width:${L.lebarBar(r.n_rs, maks)}%"></i></span><span class="v">${L.fmtInt(r.n_rs)} RS</span></li>`).join('');
+  const maks = Math.max(1, ...rows.map((r) => num0(r.n_rs)));
+  const pilih = S.ui.drill.demand && S.ui.drill.demand.keluarga;
   const cols = [
-    { key: 'keluarga', label: 'Keluarga barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
-    { key: 'n_rs', label: 'RS meminta', fmt: 'int', num: true },
-    { key: 'n_permintaan', label: 'Permintaan', fmt: 'int', num: true },
+    { key: 'keluarga', label: 'Barang', render: (r) => `<button type="button" class="an-pilih" aria-pressed="${r.keluarga === pilih}">${esc(r.keluarga)}</button>` },
+    { key: 'n_rs', label: 'RS yang meminta', num: true, render: (r) => `<span class="an-mini"><span><i style="width:${L.lebarBar(r.n_rs, maks)}%"></i></span>${L.fmtInt(r.n_rs)}</span>` },
     { key: 'qty', label: 'Qty', fmt: 'int', num: true },
-    { key: 'n_terpenuhi', label: 'Terpenuhi', fmt: 'int', num: true },
-    { key: 'n_miss', label: 'Miss', fmt: 'int', num: true },
-    { key: 'n_belum_diproses', label: 'Belum diproses', fmt: 'int', num: true },
+    { key: 'n_miss', label: 'Gagal', fmt: 'int', num: true },
   ];
-  b.innerHTML =
-    `<h3 class="an-sub2">10 teratas menurut jumlah RS</h3>` +
-    `<ul class="an-bars an-bars-klik">${bars}</ul>` +
-    `<h3 class="an-sub2">Semua keluarga (${L.fmtInt(rows.length)})</h3>` +
-    tabel('demand', cols, rows, { rowAttrs: (r) => `data-action="demand-drill" data-keluarga="${esc(r.keluarga)}" title="Klik untuk tren bulanan dan item aslinya"`, meta: { sheet: 'Demand', title: 'Demand per keluarga barang', file: 'analytics-demand' } }) +
-    `<p class="an-info">Klik batang atau baris untuk melihat tren per bulan dan item permintaannya. Sudah ada di Dashboard: “Kebutuhan customer ke SKU”, top distributor, forecast stok, leaderboard sales. <a href="/dashboard" data-nav="/dashboard">Buka Dashboard</a></p>` +
-    drillBox('demand', S.ui.drill.demand);
+  b.innerHTML = `<div class="an-split"><div>${tabel('demand', cols, rows, { rowAttrs: (r) => `data-action="demand-drill" data-keluarga="${esc(r.keluarga)}"`, meta: { sheet: 'Permintaan', title: 'Permintaan per barang', file: 'analytics-permintaan' } })}</div>${detailDemand()}</div>`;
+}
+function detailDemand() {
+  const d = S.ui.drill.demand;
+  if (!d) return '';
+  let isi = '<div class="an-busy">Memuat…</div>';
+  if (d.err) isi = `<div class="an-err">${esc(d.err)}</div>`;
+  else if (!d.loading) {
+    const rows = d.rows || [];
+    TBL['demand-drill'] = { rows, meta: { sheet: 'Item', title: d.label, file: 'analytics-item' }, cols: [{ key: 'tanggal', label: 'Tanggal' }, { key: 'nama_rs', label: 'RS' }, { key: 'pic_sales', label: 'Sales' }, { key: 'raw_text', label: 'Teks permintaan' }, { key: 'qty', label: 'Qty' }, { key: 'kelas', label: 'Kelas' }] };
+    isi = `<ul class="an-list">${rows.map((r) => `<li><span>${esc(r.nama_rs || '—')}<small>${esc(L.fmtTanggal(r.tanggal))}, qty ${L.fmtInt(r.qty)}</small></span>${tag(L.LABEL_KELAS[r.kelas] || r.kelas, r.kelas === 'miss' ? 'warn' : '')}</li>`).join('')}</ul>` +
+      `<div class="an-tools"><a class="an-btn an-btn-p" href="${L.LINK_KATALOG}" data-nav="${L.LINK_KATALOG}">Buka di Konversian</a><button type="button" class="an-btn" data-action="salin-rs">Salin RS</button><button type="button" class="an-btn" data-action="copy-tsv" data-tbl="demand-drill">Salin item</button></div>`;
+  }
+  return `<aside class="an-detail"><h2 class="an-h2">${esc(d.keluarga)}</h2>${trenChart(d.keluarga)}${isi}</aside>`;
 }
 const num0 = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -251,7 +254,7 @@ function trenChart(keluarga) {
   const bulan = L.daftarBulan(S.demand);
   const bars = L.trenBars(row.tren, bulan, 'n_rs');
   return `<div class="an-tren" role="img" aria-label="Jumlah RS yang meminta ${esc(keluarga)} per bulan">${bars.map((x) => `<div class="c"><span class="n">${x.nilai}</span><span class="b" style="height:${Math.round(x.tinggi * 0.8)}px"></span><span class="m">${esc(L.fmtBulan(x.bulan))}</span></div>`).join('')}</div>` +
-    `<p class="an-info">Jumlah RS yang meminta barang ini tiap bulan. Bulan terakhir bisa belum penuh.</p>`;
+    `<p class="an-info">RS per bulan</p>`;
 }
 
 // Kotak drill-down item permintaan (dipakai tab Demand dan Miss).
@@ -275,51 +278,30 @@ function drillBox(slot, d) {
 }
 
 // ══ 3. Miss per sebab (+ kandidat) ═════════════════════════════════════════════════════
+const AKSI = { kamus: ['Tambah alias', L.LINK_KAMUS], katalog: ['Cari di katalog', L.LINK_KATALOG] };
 function renderMiss() {
   const b = $('an-miss-body'); const m = S.miss;
   if (!b || !m) return;
-  const kls = {}; (m.per_kelas || []).forEach((x) => { kls[x.kelas] = x; });
-  const miss = kls.miss || { n_item: 0, qty: 0 }; const bd = kls.belum_diproses || { n_item: 0, qty: 0 };
-  const sb = {}; (m.per_sebab || []).forEach((x) => { sb[x.sebab] = x; });
-  const urut = L.URUT_SEBAB.filter((s) => sb[s]).concat(Object.keys(sb).filter((s) => !L.URUT_SEBAB.includes(s)));
-  const maks = Math.max(1, ...urut.map((s) => sb[s].n_item));
-  const bars = urut.map((s) => `<li class="${s === 'tanpa_log' ? 'dim' : ''}"><span>${(s === 'kamus' || s === 'katalog') ? tag('bisa ditindak', 'hi') + ' ' : ''}${esc(L.labelSebab(s))}</span><span class="tr"><i style="width:${L.lebarBar(sb[s].n_item, maks)}%"></i></span><span class="v">${L.fmtInt(sb[s].n_item)} item</span></li>`).join('');
-  const rowsAll = (m.baris || []).filter((r) => !S.ui.sebab || r.sebab === S.ui.sebab);
+  const semua = [
+    ...((S.kandidat && S.kandidat.baris) || []).map((r) => ({ ...r, status: 'Belum diproses' })),
+    ...(m.baris || []).map((r) => ({ ...r, status: 'Gagal' })),
+  ].map((r) => ({ ...r, teks: r.contoh || r.keluarga, grup: AKSI[r.sebab] ? r.sebab : 'lain', sebab_label: L.labelSebab(r.sebab) }))
+    .sort((x, y) => num0(y.n_rs) - num0(x.n_rs) || num0(y.n_item) - num0(x.n_item));
+  const rows = semua.filter((r) => !S.ui.sebab || r.grup === S.ui.sebab);
+  const chips = [['', 'Semua'], ['kamus', 'Tambah alias'], ['katalog', 'Cari di katalog'], ['lain', 'Sebab lain']]
+    .map(([v, t]) => `<button type="button" class="an-chip" data-action="miss-sebab" data-val="${v}" aria-pressed="${S.ui.sebab === v}">${t}</button>`).join('');
   const cols = [
-    { key: 'sebab_label', label: 'Sebab', render: (r) => tag(r.sebab_label, r.sebab === 'kamus' || r.sebab === 'katalog' ? 'hi' : '') },
-    { key: 'keluarga', label: 'Keluarga barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
-    { key: 'n_item', label: 'Item', fmt: 'int', num: true }, { key: 'n_rs', label: 'RS', fmt: 'int', num: true }, { key: 'qty', label: 'Qty', fmt: 'int', num: true },
+    { key: 'teks', label: 'Barang / teks dari RS', render: (r) => `<span class="an-key">${esc(r.teks)}</span>` },
+    { key: 'n_item', label: 'Item', fmt: 'int', num: true },
+    { key: 'n_rs', label: 'RS', fmt: 'int', num: true },
+    { key: 'sebab_label', label: 'Sebab' },
+    { key: 'status', label: 'Status' },
+    { key: 'aksi', label: '', render: (r) => AKSI[r.sebab] ? `<a class="an-btn" href="${AKSI[r.sebab][1]}" data-nav="${AKSI[r.sebab][1]}">${AKSI[r.sebab][0]}</a>` : '' },
   ];
-  const chips = [['', 'Semua sebab']].concat(urut.map((s) => [s, L.labelSebab(s)])).map(([v, t]) => `<button type="button" class="an-chip" data-action="miss-sebab" data-val="${esc(v)}" aria-pressed="${S.ui.sebab === v}">${esc(t)}</button>`).join('');
-  const logMulai = S.status && S.status.log_mulai;
-  const lihat = S.ui.missView === 'kandidat' ? 'kandidat' : 'sebab';
-  const toggle = `<div class="an-seg an-seg-blok" role="group" aria-label="Tampilan miss"><button type="button" data-action="miss-view" data-val="sebab" aria-pressed="${lihat === 'sebab'}">Per sebab</button><button type="button" data-action="miss-view" data-val="kandidat" aria-pressed="${lihat === 'kandidat'}">Kandidat miss (indikasi)</button></div>`;
-  const perSebab =
-    (urut.length ? `<ul class="an-bars">${bars}</ul>` : '<div class="an-empty">Tidak ada miss pada filter ini.</div>') +
-    (sb.tanpa_log ? `<div class="an-warn">“Tanpa log” ${L.fmtPersen(sb.tanpa_log.n_item, miss.n_item)} dari miss: log automatch baru ada sejak ${esc(L.fmtTanggal(logMulai))}, jadi sebab miss sebelum itu tidak bisa dipulihkan. Ini bukan data hilang di layar.</div>` : '') +
-    (sb.lain_brand ? `<p class="an-info">“Ada di brand lain” bukan miss sungguhan bagi sales (ada alternatif brand); jangan dijumlahkan ke “tidak bisa dipenuhi”.</p>` : '') +
-    (urut.length ? `<div class="an-chips" role="group" aria-label="Saring sebab">${chips}</div>` +
-      tabel('miss', cols, rowsAll.map((r) => ({ ...r, sebab_label: L.labelSebab(r.sebab) })), { rowAttrs: (r) => `data-action="miss-drill" data-sebab="${esc(r.sebab)}" data-keluarga="${esc(r.keluarga)}" title="Klik untuk melihat item asli"`, meta: { sheet: 'Miss', title: 'Miss per sebab × keluarga', file: 'analytics-miss' } }) : '') +
+  b.innerHTML = `<div class="an-chips" role="group" aria-label="Saring tindakan">${chips}</div>` +
+    (rows.length ? tabel('miss', cols, rows, { rowAttrs: (r) => r.status === 'Gagal' ? `data-action="miss-drill" data-sebab="${esc(r.sebab)}" data-keluarga="${esc(r.keluarga)}"` : '', meta: { sheet: 'Tidak terpenuhi', title: 'Tidak terpenuhi', file: 'analytics-tidak-terpenuhi' } })
+      : '<div class="an-empty">Tidak ada yang perlu ditindak pada filter ini.</div>') +
     drillBox('miss', S.ui.drill.miss);
-  b.innerHTML =
-    `<dl class="an-stats">${stat('Miss', L.fmtInt(miss.n_item), `item · qty ${L.fmtInt(miss.qty)}`)}${stat('Belum diproses (terpisah)', L.fmtInt(bd.n_item), `item · qty ${L.fmtInt(bd.qty)}; bukan miss`, 'an-muted')}</dl>` +
-    toggle + (lihat === 'sebab' ? perSebab : renderKandidat());
-}
-function renderKandidat() {
-  const kd = S.kandidat;
-  if (!kd) return '';
-  const rows = (kd.baris || []).map((r) => ({ ...r, sebab_label: L.labelSebab(r.sebab) }));
-  const cols = [
-    { key: 'sebab_label', label: 'Sebab', render: (r) => tag(r.sebab_label, 'hi') },
-    { key: 'keluarga', label: 'Keluarga barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
-    { key: 'contoh', label: 'Contoh teks' },
-    { key: 'n_item', label: 'Item', fmt: 'int', num: true }, { key: 'n_rs', label: 'RS', fmt: 'int', num: true },
-    { key: 'aksi', label: '', render: (r) => r.sebab === 'kamus'
-      ? `<a class="an-btn" href="${L.LINK_KAMUS}" data-nav="${L.LINK_KAMUS}">Tambah alias</a>`
-      : `<a class="an-btn" href="${L.LINK_KATALOG}" data-nav="${L.LINK_KATALOG}">Cari di katalog</a>` },
-  ];
-  return `<p class="an-info">Dari ${L.fmtInt(kd.total_ber_log)} item belum diproses yang sudah punya log. Ini <b>indikasi</b>, belum miss: perbaiki kamus atau katalog, lalu proses ulang. Halaman ini tidak menulis apa pun.</p>` +
-    (rows.length ? tabel('kandidat', cols, rows, { ukuran: 10, meta: { sheet: 'Kandidat', title: 'Kandidat miss (indikasi)', file: 'analytics-kandidat' } }) : '<div class="an-empty">Tidak ada kandidat pada filter ini.</div>');
 }
 
 // ══ 4. Dampak harga ════════════════════════════════════════════════════════════════════
@@ -328,9 +310,9 @@ function renderDampakShell() {
   if (!b) return;
   b.innerHTML =
     `<div class="an-form">` +
-      `<label>Kode produk (boleh banyak, pisah koma) atau potongan nama<input id="an-dampak-kode" type="text" autocomplete="off" spellcheck="false" placeholder="mis. RB999-KE921-B99-U182, laparotomy" value="${esc(S.ui.kode)}"></label>` +
-      `<label>Harga baru (what-if, tidak disimpan)<input id="an-dampak-harga" class="s" type="text" inputmode="decimal" autocomplete="off" placeholder="opsional, mis. 110.000.000" value="${esc(S.ui.harga)}"></label>` +
-      `<button type="button" class="an-btn an-btn-p" data-action="dampak-cari"><i class="ti ti-search"></i> Cari konversi terdampak</button>` +
+      `<label>Produk<input id="an-dampak-kode" type="text" autocomplete="off" spellcheck="false" placeholder="Kode (pisah koma) atau nama" value="${esc(S.ui.kode)}"></label>` +
+      `<label>Harga baru<input id="an-dampak-harga" class="s" type="text" inputmode="decimal" autocomplete="off" placeholder="Opsional" value="${esc(S.ui.harga)}"></label>` +
+      `<button type="button" class="an-btn an-btn-p" data-action="dampak-cari">Cari</button>` +
     `</div><div id="an-dampak-hasil"></div>`;
   renderDampakHasil();
 }
@@ -339,7 +321,7 @@ function renderDampakHasil() {
   if (!h) return;
   if (S.ui.dampakBusy) { h.innerHTML = '<div class="an-busy">Mencari…</div>'; return; }
   const d = S.dampak;
-  if (!d) { h.innerHTML = '<div class="an-info">Ketik kode atau nama produk. “Terdampak” berarti pernah dikonversi dengan produk itu (semua sesi sudah selesai), bukan sedang dikerjakan.</div>'; return; }
+  if (!d) { h.innerHTML = ''; return; }
   if (d.err) { h.innerHTML = `<div class="an-err">${esc(d.err)}</div>`; return; }
   if (!d.n_baris) { h.innerHTML = '<div class="an-empty">Tidak ada konversi yang memuat produk itu.</div>'; return; }
   const adaHarga = d.harga_baru != null;
@@ -406,29 +388,22 @@ async function cariDampak() {
 function renderDvd() {
   const b = $('an-dvd-body'); const d = S.dvd;
   if (!b || !d) return;
-  const hit = L.hitungKuadran(d.baris || []);
-  const rowsAll = hit.rows.filter((r) => !S.ui.kuadran || r.kuadran === S.ui.kuadran)
-    .map((r) => ({ ...r, kuadran_label: L.LABEL_KUADRAN[r.kuadran] }));
+  const rows = (d.baris || []).filter((r) => num0(r.qty_diminta) > 0)
+    .sort((x, y) => (y.qty_diminta - y.qty_dipesan) - (x.qty_diminta - x.qty_dipesan));
+  const porsi = (r) => Math.min(100, Math.round((num0(r.qty_dipesan) / r.qty_diminta) * 100));
   const cols = [
-    { key: 'keluarga', label: 'Keluarga barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
-    { key: 'kuadran_label', label: 'Kuadran', render: (r) => tag(r.kuadran_label, r.kuadran === 'laku' ? 'ok' : r.kuadran === 'tak_dipesan' ? 'warn' : '') },
-    { key: 'n_rs_diminta', label: 'RS meminta', fmt: 'int', num: true },
-    { key: 'qty_diminta', label: 'Qty diminta', fmt: 'int', num: true },
-    { key: 'qty_dipesan', label: 'Qty dipesan (perkiraan)', fmt: 'int', num: true },
-    { key: 'qty_mentah', label: 'Qty order mentah', fmt: 'int', num: true },
-    { key: 'n_baris_order', label: 'Baris order', fmt: 'int', num: true },
-    { key: 'n_customer', label: 'Customer', fmt: 'int', num: true },
+    { key: 'keluarga', label: 'Barang', render: (r) => `<span class="an-key">${esc(r.keluarga)}</span>` },
+    { key: 'n_rs_diminta', label: 'RS', fmt: 'int', num: true },
+    { key: 'qty_diminta', label: 'Diminta', fmt: 'int', num: true },
+    { key: 'qty_dipesan', label: 'Dipesan (perkiraan)', fmt: 'int', num: true },
+    { key: 'porsi', label: 'Jadi order', num: true, render: (r) => `<span class="an-mini"><span><i style="width:${porsi(r)}%"></i></span>${porsi(r)}%</span>` },
   ];
-  const kanalChips = L.KANAL.map((v) => `<button type="button" class="an-chip" data-action="kanal" data-val="${esc(v)}" aria-pressed="${S.ui.kanal === v}">${esc(v || 'Semua kanal')}</button>`).join('');
-  const kuadChips = [['', 'Semua kuadran']].concat(Object.keys(L.LABEL_KUADRAN).map((q) => [q, `${L.LABEL_KUADRAN[q]} (${hit.hitung[q]})`]))
-    .map(([v, t]) => `<button type="button" class="an-chip" data-action="kuadran" data-val="${esc(v)}" aria-pressed="${S.ui.kuadran === v}">${esc(t)}</button>`).join('');
+  const chips = L.KANAL.map((v) => `<button type="button" class="an-chip" data-action="kanal" data-val="${esc(v)}" aria-pressed="${S.ui.kanal === v}">${esc(v || 'Semua kanal')}</button>`).join('');
   b.innerHTML =
-    `<div class="an-chips" role="group" aria-label="Kanal order">${kanalChips}<button type="button" class="an-chip" data-action="periode-sama" aria-pressed="${S.ui.periodeSama}">Periode sama (order dibatasi ke rentang permintaan)</button></div>` +
-    `<p class="an-info"><b>Permintaan:</b> ${rentang(d.perm_dari, d.perm_sampai)} · <b>Order:</b> ${rentang(d.order_dari, d.order_sampai)}${S.ui.periodeSama ? ' (periode sama)' : ' (jendela berbeda; order tercatat sejak 2024)'}.</p>` +
-    `<div class="an-warn">Qty dipesan = terkirim + proses + pindahan: <b>perkiraan</b>, tafsir status order belum dikonfirmasi; “Qty order mentah” = semua baris order aktif sebagai pembanding. Keluarga permintaan (dari tautan/log/teks) dan order (dari kode produk) dibentuk berbeda, jadi satu barang bisa muncul di dua baris. Batas kuadran = median di antara baris yang nilainya &gt; 0 (${L.fmtInt(hit.ambang.diminta)} diminta, ${L.fmtInt(hit.ambang.dipesan)} dipesan).</div>` +
-    `<div class="an-chips" role="group" aria-label="Saring kuadran">${kuadChips}</div>` +
-    (rowsAll.length ? tabel('dvd', cols, rowsAll, { rowAttrs: (r) => (r.n_baris_order > 0 ? `data-action="order-drill" data-keluarga="${esc(r.keluarga)}" title="Klik untuk melihat baris order"` : ''), meta: { sheet: 'Diminta vs dipesan', title: 'Diminta vs dipesan per keluarga', file: 'analytics-diminta-vs-dipesan' } })
-                    : '<div class="an-empty">Tidak ada baris pada filter ini.</div>') +
+    `<div class="an-chips" role="group" aria-label="Kanal order">${chips}<button type="button" class="an-chip" data-action="periode-sama" aria-pressed="${S.ui.periodeSama}">Periode sama</button></div>` +
+    `<p class="an-info">Permintaan ${rentang(d.perm_dari, d.perm_sampai)}. Order ${rentang(d.order_dari, d.order_sampai)}.</p>` +
+    (rows.length ? tabel('dvd', cols, rows.map((r) => ({ ...r, porsi: porsi(r) })), { rowAttrs: (r) => (r.n_baris_order > 0 ? `data-action="order-drill" data-keluarga="${esc(r.keluarga)}"` : ''), meta: { sheet: 'Diminta vs dipesan', title: 'Diminta vs dipesan', file: 'analytics-diminta-vs-dipesan' } })
+      : '<div class="an-empty">Tidak ada baris pada filter ini.</div>') +
     drillOrder();
 }
 function drillOrder() {
@@ -463,7 +438,7 @@ async function muat(panel, jobs, selesai) {
 }
 const LOADERS = {
   kesiapan: () => muat('kesiapan', [{ key: 'kesiapan', fn: 'get_analytics_kesiapan_data', params: {} }], (d) => { S.kesiapan = d; renderKesiapan(); }),
-  demand: () => muat('demand', [{ key: 'demand', fn: 'get_analytics_demand', params: params() }], (d) => { S.demand = d; renderDemand(); }),
+  demand: () => muat('demand', [{ key: 'demand', fn: 'get_analytics_demand', params: params() }], (d) => { S.demand = d; S.ui.drill.demand = null; if (d && d.length) pilihBarang(d[0].keluarga, true); else renderDemand(); }),
   miss: () => muat('miss', [
     { key: 'miss', fn: 'get_analytics_miss_ringkas', params: params() },
     { key: 'kandidat', fn: 'get_analytics_kandidat_miss', params: params() },
@@ -483,7 +458,17 @@ async function drill(slot, fn, p, label, panel, extra = {}) {
     S.ui.drill[slot] = { label, err: pesanError(e), ...extra };
   }
   RENDER[panel]();
+  if (extra.diam) return;
   const kotak = $(`an-drill-${slot}`); if (kotak && kotak.scrollIntoView) kotak.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function pilihBarang(keluarga, diam) {
+  drill('demand', 'get_analytics_miss_item', { p_sebab: null, p_keluarga: keluarga, p_kelas: null, ...params(), p_limit: 200, p_offset: 0 }, `Item permintaan: ${keluarga}`, 'demand', { keluarga, diam });
+}
+async function salinRS() {
+  const d = S.ui.drill.demand;
+  const rs = [...new Set(((d && d.rows) || []).map((r) => r.nama_rs).filter(Boolean))];
+  try { await navigator.clipboard.writeText(rs.join('\n')); toast(`${rs.length} RS disalin.`, 'success'); }
+  catch (e) { toast('Gagal menyalin ke clipboard.', 'error'); }
 }
 const RENDER = { demand: () => renderDemand(), miss: () => renderMiss(), dvd: () => renderDvd(), dampak: () => renderDampakHasil(), kandidat: () => renderMiss() };
 
@@ -557,7 +542,6 @@ const ACTIONS = {
     S.page[id] = (S.page[id] || 1) + Number(el.dataset.dir);
     (RENDER[id.split('-')[0]] || (() => {}))();
   },
-  'miss-view': (el) => { S.ui.missView = el.dataset.val; renderMiss(); },
   'sort': (el) => {
     const id = el.dataset.tbl, key = el.dataset.key, cur = S.sort[id];
     S.page[id] = 1;
@@ -566,7 +550,8 @@ const ACTIONS = {
   },
   'copy-tsv': (el) => salinTSV(el.dataset.tbl),
   'export-xlsx': (el) => exportExcel(el.dataset.tbl),
-  'demand-drill': (el) => drill('demand', 'get_analytics_miss_item', { p_sebab: null, p_keluarga: el.dataset.keluarga, p_kelas: null, ...params(), p_limit: 200, p_offset: 0 }, `Item permintaan: ${el.dataset.keluarga}`, 'demand', { keluarga: el.dataset.keluarga }),
+  'demand-drill': (el) => pilihBarang(el.dataset.keluarga, true),
+  'salin-rs': () => salinRS(),
   'miss-sebab': (el) => { S.ui.sebab = el.dataset.val; delete S.page.miss; renderMiss(); },
   'miss-drill': (el) => drill('miss', 'get_analytics_miss_item', { p_sebab: el.dataset.sebab, p_keluarga: el.dataset.keluarga, p_kelas: 'miss', ...params(), p_limit: 200, p_offset: 0 }, `Miss ${L.labelSebab(el.dataset.sebab)}: ${el.dataset.keluarga}`, 'miss'),
   'kanal': (el) => { S.ui.kanal = el.dataset.val; S.ui.drill.dvd = null; S.page = {}; LOADERS.dvd(); },
