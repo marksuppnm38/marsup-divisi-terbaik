@@ -18,12 +18,10 @@ export const ANALYTICS_MARKUP = `
 </div>
 
 <main class="an-main">
-  <div class="an-head">
-    <h1 class="an-title">Analytics &amp; Trends</h1>
+  <div class="an-bar">
+    <nav class="an-tabs" id="an-tabs" role="tablist" aria-label="Bagian analitik"></nav>
     <div class="an-filter" id="an-filter" role="group" aria-label="Filter periode dan konteks"></div>
   </div>
-
-  <nav class="an-tabs" id="an-tabs" role="tablist" aria-label="Bagian analitik"></nav>
 
   ${PANEL('demand', 'Permintaan')}
   ${PANEL('miss', 'Tidak terpenuhi')}

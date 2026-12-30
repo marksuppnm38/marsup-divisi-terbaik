@@ -146,7 +146,7 @@ function tabel(id, cols, rows, opt = {}) {
   const body = pg.rows.map((r) => `<tr${opt.rowAttrs ? ' ' + opt.rowAttrs(r) : ''}>${cols.map((c) => `<td class="${c.num ? 'r' : ''}">${c.render ? c.render(r) : esc(tampil(c, r))}</td>`).join('')}</tr>`).join('');
   const tools = opt.tanpaAlat ? '' : `<div class="an-tools"><button type="button" class="an-btn" data-action="copy-tsv" data-tbl="${esc(id)}" title="Menyalin semua ${data.length} baris"><i class="ti ti-copy"></i> Salin TSV</button><button type="button" class="an-btn" data-action="export-xlsx" data-tbl="${esc(id)}" title="Mengekspor semua ${data.length} baris"><i class="ti ti-file-spreadsheet"></i> Export Excel</button></div>`;
   const pager = pg.total === 0 ? '' : `<div class="an-pager"><span>${L.fmtInt(pg.dari)}–${L.fmtInt(pg.sampai)} dari ${L.fmtInt(pg.total)} baris</span>${pg.pages > 1 ? `<span class="an-pager-nav"><button type="button" class="an-btn" data-action="page" data-tbl="${esc(id)}" data-dir="-1"${pg.page <= 1 ? ' disabled' : ''}>‹ Sebelumnya</button><span>Hal. ${pg.page} / ${pg.pages}</span><button type="button" class="an-btn" data-action="page" data-tbl="${esc(id)}" data-dir="1"${pg.page >= pg.pages ? ' disabled' : ''}>Berikutnya ›</button></span>` : ''}</div>`;
-  return `${tools}<div class="an-tablewrap"><table class="an-t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${pager}`;
+  return `<div class="an-tablewrap"><table class="an-t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><div class="an-foot">${pager}${tools}</div>`;
 }
 const tag = (txt, kelas = '') => `<span class="an-tag ${kelas}">${esc(txt)}</span>`;
 const stat = (label, nilai, kecil, kelas = '') => `<div class="an-stat ${kelas}"><dt>${esc(label)}</dt><dd>${nilai}${kecil ? `<small>${esc(kecil)}</small>` : ''}</dd></div>`;
@@ -253,8 +253,7 @@ function trenChart(keluarga) {
   if (!row) return '';
   const bulan = L.daftarBulan(S.demand);
   const bars = L.trenBars(row.tren, bulan, 'n_rs');
-  return `<div class="an-tren" role="img" aria-label="Jumlah RS yang meminta ${esc(keluarga)} per bulan">${bars.map((x) => `<div class="c"><span class="n">${x.nilai}</span><span class="b" style="height:${Math.round(x.tinggi * 0.8)}px"></span><span class="m">${esc(L.fmtBulan(x.bulan))}</span></div>`).join('')}</div>` +
-    `<p class="an-info">RS per bulan</p>`;
+  return `<p class="an-info">RS per bulan</p><div class="an-tren" role="img" aria-label="Jumlah RS yang meminta ${esc(keluarga)} per bulan">${bars.map((x) => `<div class="c"><span class="n">${x.nilai}</span><span class="b" style="height:${Math.round(x.tinggi * 0.8)}px"></span><span class="m">${esc(L.fmtBulan(x.bulan))}</span></div>`).join('')}</div>`;
 }
 
 // Kotak drill-down item permintaan (dipakai tab Demand dan Miss).
