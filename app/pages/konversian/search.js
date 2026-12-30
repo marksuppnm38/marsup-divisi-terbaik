@@ -882,8 +882,7 @@ function salinTeks(text, okMsg, toastOpts) {
   return Promise.resolve(false);
 }
 
-// untukSheet (Ctrl+C): teks polos ber-tab saja, supaya tempel ke Sheet selalu satu produk satu baris.
-function copyProdukToClipboard(kodeOrKodes, { untukSheet = false } = {}) {
+function copyProdukToClipboard(kodeOrKodes) {
   const kodes = Array.isArray(kodeOrKodes) ? kodeOrKodes : [kodeOrKodes];
   const rows = kodes.map(k => S.lastResults.find(x => x.kode_produk === k)).filter(Boolean);
   if (!rows.length) return;
@@ -898,7 +897,6 @@ function copyProdukToClipboard(kodeOrKodes, { untukSheet = false } = {}) {
     ].filter(Boolean).join('\n');
   }).join('\n\n');
   const okMsg = `${rows.length} produk disalin, harga ${S.modeSwasta ? 'Swasta' : 'e-Katalog'} ✓`;
-  if (untukSheet) { salinTeks(tabel.map(r => r.join('\t')).join('\n'), okMsg); return; }
   salinGanda(teksWa, tabel).then(ok => {
     if (ok) S.showToast(okMsg, 'success');
     else salinTeks(tabel.map(r => r.join('\t')).join('\n'), okMsg); // browser lama: format Sheet seperti dulu
@@ -1125,7 +1123,7 @@ S.searchInput.addEventListener('keydown', e => {
     const inp = S.searchInput;
     if (cur >= 0 && inp.selectionStart === inp.selectionEnd) {
       const kodes = kbdSelectedKodes();
-      if (kodes.length) { e.preventDefault(); copyProdukToClipboard(kodes, { untukSheet: true }); }
+      if (kodes.length) { e.preventDefault(); copyProdukToClipboard(kodes); }
     }
     return;
   }
