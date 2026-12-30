@@ -4053,7 +4053,13 @@ function renderRiwayatDaftar(s) {
   const g = b.sumberGabung;
   const d = tanggalLokal((b.latest && b.latest.tanggal) || s.updated_at);
   const tip = d ? `${b.latest && b.latest.tanggal ? 'Konversi' : 'Selesai'} ${d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  const tglPendek = d ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }) : '';
+  const fileUrl = b.latest && b.latest.link && S.isSafeHttpUrl(b.latest.link) ? b.latest.link : '';
+  const ikonFile = fileUrl
+    ? `<a class="record-link-chip rd-file" href="${S.escapeHtmlAttr(fileUrl)}" target="_blank" rel="noopener" title="Buka file di Drive" aria-label="Buka file di Drive"><i class="ti ti-external-link"></i></a>`
+    : '<span class="rd-file" aria-hidden="true"></span>';
   const sub = [
+    tglPendek ? `<span>${tglPendek}</span>` : '',
     `<span>${b.salesSafe}</span>`,
     `<span>${b.picSafe}</span>`,
     b.perluRecord ? '<span class="rb-warn" title="Ditutup otomatis karena mandek, belum pernah di-Record">Belum di-Record</span>' : '',
@@ -4071,7 +4077,7 @@ function renderRiwayatDaftar(s) {
       <div class="rd-cek">${S.centangGabung(s, b.itemCount, namaSesiInternal(s))}</div>
       <div class="rb-rs" title="${tip}"><div class="rb-nama">${nama}</div><div class="rb-sub">${sub} ${chipKlik}</div></div>
       <div class="rd-barang"><button type="button" class="rd-isi" aria-expanded="false" title="${S.escapeHtmlAttr(isi)}">${b.itemCount} produk${isi ? ' · ' + S.escapeHtmlAttr(isi) : ''}</button></div>
-      <div class="rb-nilai">${nilai}</div>
+      <div class="rb-nilai">${nilai}${ikonFile}</div>
       <div class="rd-status">${roStatusHtml(s.id, s.hasil_order, true)}</div>
       <div class="rd-menu-wrap">
         <button type="button" class="rd-titik" aria-haspopup="menu" aria-expanded="false" aria-label="Menu sesi" title="Menu sesi"><i class="ti ti-dots"></i></button>

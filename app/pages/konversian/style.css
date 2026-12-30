@@ -4420,12 +4420,15 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 /* ===== Riwayat: daftar default (baris ringkas + panel isi) ===== */
 #app-root .rd-grup .rb-judul{text-transform:none}
 #app-root .rd-grup:has(.ro-open,.rd-menu-open){position:relative;z-index:6}
-#app-root .riwayat-card.rd .rb-row{grid-template-columns:20px minmax(150px,1.4fr) minmax(180px,2.2fr) 130px 112px 36px;grid-template-areas:"cek rs brg nil st menu"}
+#app-root .riwayat-card.rd .rb-row{grid-template-columns:20px minmax(150px,1.4fr) minmax(180px,2.2fr) 164px 112px 36px;grid-template-areas:"cek rs brg nil st menu"}
 #app-root .rd-cek{grid-area:cek}
 #app-root .rd .rb-rs{grid-area:rs}
 #app-root .rd-barang{grid-area:brg}
 #app-root .rd .rb-nilai{grid-area:nil;font-weight:600;color:var(--text)}
 #app-root .rd-status{grid-area:st}
+#app-root .rd-file{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:4px;vertical-align:middle;border-radius:7px;color:var(--text-secondary)}
+#app-root a.rd-file:hover{color:var(--accent-text);background:var(--accent-bg)}
+#app-root .rd-status .ro-pill.ro-nunggu{color:var(--text-muted)}
 #app-root .rd-menu-wrap{grid-area:menu;position:relative}
 #app-root .rb-row>.rd-status,#app-root .rb-row>.rd-menu-wrap{overflow-wrap:normal}
 #app-root .gabung-cek{width:15px;height:15px;cursor:pointer;accent-color:var(--accent)}
