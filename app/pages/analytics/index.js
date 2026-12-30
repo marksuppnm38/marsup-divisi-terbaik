@@ -1,6 +1,7 @@
 // app/pages/analytics/index.js : modul "Analytics & Trends" (Fase 1).
 // Halaman tunggal, HANYA MEMBACA: semua data lewat RPC get_analytics_* (shared/api.js apiRpc), tanpa query ke tabel mentah.
-// Susunan: TAB (satu bagian terlihat per waktu), urutan plan §7: Kesiapan data, Demand, Miss (+ kandidat), Dampak harga, Diminta vs dipesan.
+// Susunan: TAB (satu bagian terlihat per waktu), urutan: Demand, Miss (+ kandidat), Dampak harga, Diminta vs dipesan, Kesiapan data.
+// Angka dihitung berkala di DB (materialized view); tombol "Hitung ulang" memaksa refresh.
 // Tab dimuat saat pertama dibuka; tabel dipotong per halaman (15 baris). Satu RPC gagal tidak menjatuhkan panel lain.
 // Respons telat dibuang lewat mountSeq.
 // Event: satu set listener delegasi di container (data-action / data-nav), tanpa handler inline dan tanpa fungsi di window.*.
@@ -81,7 +82,7 @@ function freshState() {
   return {
     filter: L.parseFilter(f),
     page: {}, loaded: {},
-    kesiapan: null, demand: null, miss: null, kandidat: null, dvd: null, dampak: null,
+    status: null, kesiapan: null, demand: null, miss: null, kandidat: null, dvd: null, dampak: null,
     ui: { tab: L.normalizeTab(tab), missView: 'sebab', sebab: '', kanal: '', periodeSama: false, kuadran: '', kode: '', harga: '', dampakBusy: false,
           drill: { demand: null, miss: null, dvd: null } },
     sort: {},
@@ -98,12 +99,13 @@ function toast(msg, type) {
 }
 
 // ── RPC ────────────────────────────────────────────────────────────────────────────────
-async function rpc(key, fn, params) {
+async function rpc(key, fn, params, timeout) {
   if (ctrls[key]) ctrls[key].abort();
   const ctrl = new AbortController();
   ctrls[key] = ctrl;
   const r = await apiRpc(fn, params || {}, {
     signal: ctrl.signal,
+    timeout,
     token: () => window.PNMAuth.getAccessToken(),
     onUnauthorized: () => window.PNMAuth.logout(),
   });
@@ -289,7 +291,7 @@ function renderMiss() {
     { key: 'n_item', label: 'Item', fmt: 'int', num: true }, { key: 'n_rs', label: 'RS', fmt: 'int', num: true }, { key: 'qty', label: 'Qty', fmt: 'int', num: true },
   ];
   const chips = [['', 'Semua sebab']].concat(urut.map((s) => [s, L.labelSebab(s)])).map(([v, t]) => `<button type="button" class="an-chip" data-action="miss-sebab" data-val="${esc(v)}" aria-pressed="${S.ui.sebab === v}">${esc(t)}</button>`).join('');
-  const logMulai = S.kesiapan && S.kesiapan.log_mulai;
+  const logMulai = S.status && S.status.log_mulai;
   const lihat = S.ui.missView === 'kandidat' ? 'kandidat' : 'sebab';
   const toggle = `<div class="an-seg an-seg-blok" role="group" aria-label="Tampilan miss"><button type="button" data-action="miss-view" data-val="sebab" aria-pressed="${lihat === 'sebab'}">Per sebab</button><button type="button" data-action="miss-view" data-val="kandidat" aria-pressed="${lihat === 'kandidat'}">Kandidat miss (indikasi)</button></div>`;
   const perSebab =
@@ -454,14 +456,13 @@ async function muat(panel, jobs, selesai) {
     const hasil = await Promise.all(jobs.map((j) => rpc(j.key, j.fn, j.params)));
     if (my !== mountSeq) return;
     selesai(...hasil);
-    const f = $('an-fresh'); if (f) f.textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
     if (abortError(e) || my !== mountSeq) return;
     showErr(panel, e);
   }
 }
 const LOADERS = {
-  kesiapan: () => muat('kesiapan', [{ key: 'kesiapan', fn: 'get_analytics_kesiapan_data', params: {} }], (d) => { S.kesiapan = d; renderKesiapan(); renderMiss(); }),
+  kesiapan: () => muat('kesiapan', [{ key: 'kesiapan', fn: 'get_analytics_kesiapan_data', params: {} }], (d) => { S.kesiapan = d; renderKesiapan(); }),
   demand: () => muat('demand', [{ key: 'demand', fn: 'get_analytics_demand', params: params() }], (d) => { S.demand = d; renderDemand(); }),
   miss: () => muat('miss', [
     { key: 'miss', fn: 'get_analytics_miss_ringkas', params: params() },
@@ -485,6 +486,36 @@ async function drill(slot, fn, p, label, panel, extra = {}) {
   const kotak = $(`an-drill-${slot}`); if (kotak && kotak.scrollIntoView) kotak.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 const RENDER = { demand: () => renderDemand(), miss: () => renderMiss(), dvd: () => renderDvd(), dampak: () => renderDampakHasil(), kandidat: () => renderMiss() };
+
+// ── Umur data & hitung ulang ───────────────────────────────────────────────────────────
+function renderStatus(d) {
+  S.status = d;
+  const f = $('an-fresh');
+  if (f && d && d.data_per) f.textContent = 'Data per ' + new Date(d.data_per).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  renderMiss();
+}
+async function muatStatus() {
+  const my = mountSeq;
+  try {
+    const d = await rpc('status', 'get_analytics_status');
+    if (my === mountSeq) renderStatus(d);
+  } catch (e) { /* migration 20261231 belum jalan atau jaringan putus: label dibiarkan kosong */ }
+}
+async function hitungUlang(el) {
+  const my = mountSeq;
+  el.disabled = true; el.textContent = 'Menghitung…';
+  try {
+    const d = await rpc('refresh', 'refresh_analytics', {}, 60000);
+    if (my !== mountSeq) return;
+    renderStatus(d);
+    S.loaded = {}; S.page = {}; S.ui.drill = { demand: null, miss: null, dvd: null };
+    ensureTab(S.ui.tab);
+  } catch (e) {
+    if (abortError(e) || my !== mountSeq) return;
+    toast('Hitung ulang gagal: ' + pesanError(e), 'error');
+  }
+  el.disabled = false; el.textContent = 'Hitung ulang';
+}
 
 // ── Salin / Export ─────────────────────────────────────────────────────────────────────
 async function salinTSV(id) {
@@ -512,7 +543,7 @@ function simpanFilter() { try { sessionStorage.setItem(L.FILTER_KEY, L.serialize
 function gantiFilter(ubah) {
   S.filter = L.normalizeFilter({ ...S.filter, ...ubah });
   simpanFilter(); S.ui.drill = { demand: null, miss: null, dvd: null }; S.ui.sebab = ''; S.ui.kuadran = '';
-  S.page = {}; S.loaded = { kesiapan: true };            // tab lain dimuat ulang saat dibuka (dengan filter baru)
+  S.page = {}; S.loaded = S.loaded.kesiapan ? { kesiapan: true } : {};   // kesiapan tak ikut filter; tab lain dimuat ulang saat dibuka (dengan filter baru)
   renderFilter();
   ensureTab(S.ui.tab);
 }
@@ -547,6 +578,7 @@ const ACTIONS = {
   },
   'drill-close': (el) => { S.ui.drill[el.dataset.slot] = null; RENDER[el.dataset.slot](); },
   'dampak-cari': () => cariDampak(),
+  'hitung-ulang': (el) => hitungUlang(el),
 };
 function goTo(path) {
   const p = L.deepLink(path);
@@ -563,7 +595,7 @@ export async function mount(container) {
   container.innerHTML = ANALYTICS_MARKUP;
   renderFilter();
   renderDampakShell();
-  S.loaded.kesiapan = true; LOADERS.kesiapan();   // dipakai tab Miss (log_mulai) juga
+  muatStatus();
 
   clickHandler = (e) => {
     const el = e.target.closest('[data-action],[data-nav]');

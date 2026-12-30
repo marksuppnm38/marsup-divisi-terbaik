@@ -216,13 +216,13 @@ export const LINK_KATALOG = '/konversian/cari';       // cari kandidat produk un
 // ── Tab & halaman (supaya halaman tidak memanjang tanpa batas) ───────────────────────────
 export const TAB_KEY = 'pnm_analytics_tab_v1';
 export const TABS = [
-  { id: 'kesiapan', label: 'Kesiapan data', pakaiFilter: false },
   { id: 'demand', label: 'Demand', pakaiFilter: true },
   { id: 'miss', label: 'Miss', pakaiFilter: true },
   { id: 'dampak', label: 'Dampak harga', pakaiFilter: false },
   { id: 'dvd', label: 'Diminta vs dipesan', pakaiFilter: true },
+  { id: 'kesiapan', label: 'Kesiapan data', pakaiFilter: false },
 ];
-export function normalizeTab(t) { return TABS.some((x) => x.id === t) ? t : 'kesiapan'; }
+export function normalizeTab(t) { return TABS.some((x) => x.id === t) ? t : 'demand'; }
 /** Tab berikutnya (delta +1 / -1), memutar. Dipakai tombol panah pada tablist. */
 export function tabBerikut(cur, delta) {
   const i = Math.max(0, TABS.findIndex((x) => x.id === cur));

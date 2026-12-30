@@ -122,10 +122,10 @@ test('umurLabel dan deepLink: hanya tujuan yang dikenal', () => {
 
 test('tab: normalisasi, panah memutar, filter hanya untuk tab yang memakainya', () => {
   assert.equal(L.normalizeTab('miss'), 'miss');
-  assert.equal(L.normalizeTab('ngawur'), 'kesiapan');
-  assert.equal(L.normalizeTab(null), 'kesiapan');
-  assert.equal(L.tabBerikut('kesiapan', -1), 'dvd');
-  assert.equal(L.tabBerikut('dvd', 1), 'kesiapan');
+  assert.equal(L.normalizeTab('ngawur'), 'demand');
+  assert.equal(L.normalizeTab(null), 'demand');
+  assert.equal(L.tabBerikut('demand', -1), 'kesiapan');
+  assert.equal(L.tabBerikut('kesiapan', 1), 'demand');
   assert.equal(L.tabBerikut('demand', 1), 'miss');
   assert.deepEqual(L.TABS.filter((x) => x.pakaiFilter).map((x) => x.id), ['demand', 'miss', 'dvd']);
 });
