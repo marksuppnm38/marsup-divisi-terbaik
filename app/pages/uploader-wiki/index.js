@@ -75,7 +75,7 @@ export async function mount(container) {
   const $ = (id) => container.querySelector(`#${id}`);
   shell = installMobileShell({
     root: container,
-    label: 'Uploader Wiki',
+    label: 'Unggah Wiki',
     dests: [{ id: 'wiki', label: 'Paket', icon: 'ti-package' }],
     getActive: () => 'wiki',
     onSelect: () => container.querySelector('.pw-topbar')?.scrollIntoView({ block: 'start' }),

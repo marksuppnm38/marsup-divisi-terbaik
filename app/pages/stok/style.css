@@ -36,17 +36,17 @@
 
 /* ---- Header satu baris ---- */
 #app-root .stk-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-#app-root .stk-head h1{ margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
-#app-root .stk-info{ font-size: 13px; color: var(--text-muted); }
+#app-root .stk-head h1{ margin: 0; font-size: var(--fs-xl); font-weight: 600; color: var(--text); }
+#app-root .stk-info{ font-size: var(--fs-md); color: var(--text-muted); }
 #app-root .stk-head-actions{ display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 #app-root .stk-btn,
 #app-root .stk-chip{
-  min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; white-space: nowrap;
+  min-height: 34px; padding: 0 12px; font: inherit; font-size: var(--fs-md); white-space: nowrap;
   color: var(--text); background: transparent; border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); cursor: pointer;
 }
 #app-root .stk-warn{ color: var(--warning); border-color: var(--warning-border); }
-#app-root .stk-chip{ border-radius: var(--r-pill); font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+#app-root .stk-chip{ border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary); }
 #app-root .stk-chip[aria-pressed="true"],
 #app-root .stk-btn[data-go][aria-pressed="true"]{ color: var(--accent-text); background: var(--accent-bg); border-color: var(--accent); }
 #app-root .stk-chip[aria-pressed="true"]{ font-weight: 600; }
@@ -61,10 +61,10 @@
 #app-root .stk-export summary{ display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
 #app-root .stk-export summary::-webkit-details-marker{ display: none; }
 #app-root .stk-export > div{
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column;
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-30); display: flex; flex-direction: column;
   min-width: 170px; padding: 4px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
 }
-#app-root .stk-export > div button{ min-height: 34px; padding: 0 10px; font: inherit; font-size: 13px; text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; }
+#app-root .stk-export > div button{ min-height: 34px; padding: 0 10px; font: inherit; font-size: var(--fs-md); text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; }
 #app-root .stk-export > div button:hover{ background: var(--surface-2); }
 #app-root .stk-sort,
 #app-root .stk-gap{ padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -72,12 +72,12 @@
 #app-root .data-table tr.stk-indent{ cursor: pointer; }
 #app-root .data-table .stk-gap-row td{ background: var(--surface-2); cursor: default; }
 #app-root #siap-card .data-wrap{ max-height: 65vh; }
-#app-root .stk-hint{ margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
+#app-root .stk-hint{ margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
 
 /* ---- Kode dilewati (upload terakhir) ---- */
 #app-root .stk-skip-dialog{ width: min(440px, calc(100vw - 32px)); margin: auto; padding: 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-#app-root .stk-skip-dialog h3{ margin: 0 0 6px; font-size: 14px; }
-#app-root .stk-skip-dialog p{ margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
+#app-root .stk-skip-dialog h3{ margin: 0 0 6px; font-size: var(--fs-lg); }
+#app-root .stk-skip-dialog p{ margin: 0 0 8px; font-size: var(--fs-md); color: var(--text-muted); }
 #app-root .stk-skip-dialog pre{ max-height: 45vh; overflow: auto; margin: 0 0 12px; padding: 8px; font: 12px/1.6 var(--font-mono); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 
 /* ---- Card: datar, garis tipis, tanpa hover-lift ---- */
@@ -97,11 +97,11 @@
   align-items: center;
 }
 #app-root .card-head-text h2{
-  font-size: 14px;
+  font-size: var(--fs-lg);
   font-weight: 600;
 }
 #app-root .card-head-text p{
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   margin-top: 2px;
   max-width: 72ch;
@@ -117,7 +117,7 @@
   min-height: 30px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -133,7 +133,7 @@
   margin: 0;
   padding: 0 16px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 #app-root .btn-primary-lg .spinner{
@@ -145,7 +145,7 @@
   margin: 0;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 /* "Batal" bukan aksi destruktif: hover netral, bukan merah. */
@@ -160,7 +160,7 @@
   padding: 0 16px;
   font: 600 13px/34px var(--font-body, inherit);
   white-space: nowrap;
-  color: #fff;
+  color: var(--c-putih);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm, 8px);
@@ -175,7 +175,7 @@
   z-index: var(--z-80);
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: var(--fs-xl);
   font-weight: 600;
   color: var(--text);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -198,7 +198,7 @@
   background: transparent;
   border-radius: var(--radius-sm);
 }
-#app-root .file-row .fname{ font-size: 13px; font-weight: 500; }
+#app-root .file-row .fname{ font-size: var(--fs-md); font-weight: 500; }
 
 /* ---- Pra-periksa: ringkasan satu baris ---- */
 #app-root .precheck{
@@ -215,11 +215,11 @@
 #app-root .precheck b{
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--text);
 }
-#app-root .precheck span{ font-size: 12px; color: var(--text-muted); }
+#app-root .precheck span{ font-size: var(--fs-sm); color: var(--text-muted); }
 #app-root .precheck .warn b::before{
   content: '';
   display: inline-block;
@@ -269,7 +269,7 @@
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-md);
   line-height: 1.5;
 }
 #app-root .result-banner::before{
@@ -286,7 +286,7 @@
 #app-root .result-banner.err::before{ background: var(--dot-warn); }
 #app-root .result-banner.fail{ color: var(--danger-text); border-color: var(--danger-border); }
 #app-root .result-banner.fail::before{ background: var(--dot-bad); }
-#app-root .result-banner code{ font-family: var(--font-mono); font-size: 12px; }
+#app-root .result-banner code{ font-family: var(--font-mono); font-size: var(--fs-sm); }
 
 /* ---- Status: titik + label (dipakai tabel di semua kartu) ---- */
 #app-root .status::before{
@@ -317,7 +317,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
@@ -340,7 +340,7 @@
   height: 30px;
   padding: 0 10px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -357,7 +357,7 @@
 #app-root .data-table{
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 #app-root .data-table th{
   position: sticky;
@@ -400,7 +400,7 @@
 #app-root .list-empty{
   padding: 20px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-md);
   color: var(--text-muted);
 }
 #app-root .list-foot{
@@ -410,7 +410,7 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 #app-root .data-banner{ margin-bottom: 10px; }
@@ -421,7 +421,7 @@
   padding: 0 10px 8px;
   text-transform: none;
   letter-spacing: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 #app-root .activity-table tbody td{ padding: 8px 10px; }
@@ -449,7 +449,7 @@
   width: auto;
   height: 30px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -491,7 +491,7 @@
     display: inline;
     margin-right: 6px;
     font-family: var(--font-body);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 400;
     color: var(--text-muted);
   }

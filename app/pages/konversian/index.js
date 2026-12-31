@@ -293,7 +293,7 @@ const SHARED_LINKS = [
   // Phosphor glyph, so loading that whole second webfont on every mount
   // was pure dead weight.
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {

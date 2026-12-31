@@ -539,7 +539,7 @@ export const CRUD_PRODUK_MARKUP = `
       <div class="vwrap">
         <div class="content-head">
           <div>
-            <div class="content-title">Sheet Sync</div>
+            <div class="content-title">Sinkron Sheet</div>
             <div class="content-sub" id="syncCount">Memuat...</div>
             <div class="content-hint">Kode dari Google Sheets yang belum ada di database. Tambah satu per satu lewat form, atau centang beberapa baris untuk menambah sekaligus.</div>
           </div>
@@ -599,7 +599,7 @@ export const CRUD_PRODUK_MARKUP = `
       <div class="vwrap">
         <div class="content-head">
           <div>
-            <div class="content-title">Drift Check</div>
+            <div class="content-title">Cek Selisih</div>
             <div class="content-sub" id="orphanCount">Memuat...</div>
           </div>
           <div class="orph-actions">

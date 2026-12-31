@@ -20,8 +20,8 @@
   #app-root .card-head-actions .mini-btn { flex: 1 1 0; justify-content: center; }
 
   /* Target sentuh >=44px (di desktop 30-32px) */
-  #app-root .mini-btn { min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctrl); font-size: 13px; }
-  #app-root .btn-primary-lg, #app-root .btn-secondary { height: var(--tap); border-radius: var(--r-ctrl); font-size: 14px; }
+  #app-root .mini-btn { min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctrl); font-size: var(--fs-md); }
+  #app-root .btn-primary-lg, #app-root .btn-secondary { height: var(--tap); border-radius: var(--r-ctrl); font-size: var(--fs-lg); }
   #app-root .stk-top-upload { display: none; } /* sudah ada di dock */
   #app-root .stk-btn, #app-root .stk-chip, #app-root .stk-export > div button { min-height: var(--tap); }
   #app-root .stk-head-actions { width: 100%; margin-left: 0; }
@@ -36,12 +36,12 @@
   /* Kontrol isi halaman: >=44px, input 16px (mencegah zoom otomatis saat fokus) */
   #app-root .toolbar input,
   #app-root .toolbar select,
-  #app-root .skip-search { height: var(--tap); font-size: 16px; border-radius: var(--r-ctrl); }
+  #app-root .skip-search { height: var(--tap); font-size: var(--fs-xl); border-radius: var(--r-ctrl); }
   #app-root .toolbar input { flex: 1 1 100%; min-width: 0; }
   #app-root .toolbar select { min-width: 0; max-width: 100%; }
   #app-root .tabs { flex-wrap: nowrap; gap: 16px; }
   /* Radius hanya di sudut atas supaya garis penanda tab aktif tetap lurus */
-  #app-root .tab { min-width: 0; min-height: var(--tap); font-size: 14px; border-radius: var(--r-ctrl) var(--r-ctrl) 0 0; }
+  #app-root .tab { min-width: 0; min-height: var(--tap); font-size: var(--fs-lg); border-radius: var(--r-ctrl) var(--r-ctrl) 0 0; }
   #app-root .activity-table .act-dl { min-height: var(--tap); border-radius: var(--r-ctrl); }
   #app-root .skip-panel { border-radius: var(--r-card); }
   #app-root .skip-table-wrap { border-radius: var(--r-ctrl); }
@@ -86,7 +86,7 @@
     display: inline;
     margin-right: 6px;
     font-family: var(--font-body);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 400;
     color: var(--text-muted);
   }

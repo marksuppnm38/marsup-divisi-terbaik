@@ -81,7 +81,7 @@ const GATE_STYLE_LINKS = [
   // Khusus judul gate (redesign 2026-11-09). Cuma 1 family, 1 weight range, display=swap -> kalau telat/gagal
   // judul jatuh ke Inter, gate tetap kepakai.
   { id: 'pw-gate-title-font', href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {

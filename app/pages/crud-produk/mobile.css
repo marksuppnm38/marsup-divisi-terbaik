@@ -14,7 +14,7 @@
   /* Topbar: tombol "Log Aktivitas" pindah ke sheet Lainnya (mobile.js klik tombol aslinya), "Kembali ke Konversi" jadi ikon */
   #appWrap #logToggle { display: none; }
   #appWrap #btnKembaliKonversi { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
-  #appWrap #btnKembaliKonversi i { font-size: 20px; }
+  #appWrap #btnKembaliKonversi i { font-size: var(--fs-2xl); }
 
   /* Kepala halaman: judul "Product Manager" mengulang breadcrumb di header, jadi dibuang; sisa baris = jumlah + aksi */
   #appWrap .content-head { padding: 10px var(--gutter) 8px; gap: 8px 12px; }
@@ -28,7 +28,7 @@
   #appWrap .vbody > .card-grid { padding-bottom: calc(var(--msh-space, 0px) + 24px); }
 
   /* Input 16px (cegah auto-zoom Android/Brave saat fokus) + target sentuh 44px untuk cari & filter */
-  #appWrap .top-search input, #appWrap .vtools input[type="text"], #appWrap .vtools select { font-size: 16px; min-height: var(--tap); }
+  #appWrap .top-search input, #appWrap .vtools input[type="text"], #appWrap .vtools select { font-size: var(--fs-xl); min-height: var(--tap); }
   #appWrap .top-search .clear-btn { width: var(--tap); height: var(--tap); }
   #appWrap .vtools .btn-cols, #appWrap .add-filter-btn { min-height: var(--tap); }
 

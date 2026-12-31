@@ -36,7 +36,7 @@ import { fetchTerakhir } from './audit.js';
 
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {
@@ -169,7 +169,7 @@ function applyView(sub) {
   shell?.sync();
   // Crumb ada di .pw-topbar, DI LUAR #pgRoot (yang dicari $()), jadi dicari dari container.
   const crumb = mountedContainer && mountedContainer.querySelector('#pgCrumb');
-  if (crumb) crumb.textContent = view === 'riwayat' ? 'Riwayat Perubahan' : 'User Management';
+  if (crumb) crumb.textContent = view === 'riwayat' ? 'Riwayat Perubahan' : 'Kelola Pengguna';
   if (!riwayat) return;
   if (view === 'riwayat') {
     // URL sudah berpindah. Drawer yang masih terbuka ditutup lewat jalur biasa (dialog Buang / Lanjut edit / Simpan

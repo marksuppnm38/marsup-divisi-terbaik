@@ -56,7 +56,7 @@ function sanitizeFilename(name, fallback = 'file') {
 
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {

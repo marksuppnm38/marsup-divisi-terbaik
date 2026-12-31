@@ -75,7 +75,7 @@ function ensureVendorScripts() {
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {
@@ -1144,7 +1144,8 @@ async function renderRmp() {
   } catch (e) {
     if (my !== reviewReq || String(e.message).startsWith('unauthorized')) return;
     bar.innerHTML = `<span class="ps-review-msg">Gagal memuat daftar pesanan.</span>${lepas}`;
-    body.innerHTML = `<tr><td colspan="10" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="10" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}<br><button class="toggle-btn" type="button" data-coba>Coba lagi</button></td></tr>`;
+    body.querySelector('[data-coba]').onclick = () => renderRmp();
     return;
   }
   if (my !== reviewReq || !rmpAktif()) return;     // ketikan berubah / tampilan berganti selagi memuat
@@ -1208,7 +1209,8 @@ async function renderReview() {
   } catch (e) {
     if (my !== reviewReq || String(e.message).startsWith('unauthorized')) return;
     bar.innerHTML = `<span class="ps-review-msg">Gagal memuat daftar pesanan.</span>${reset}`;
-    body.innerHTML = `<tr><td colspan="6" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}<br><button class="toggle-btn" type="button" data-coba>Coba lagi</button></td></tr>`;
+    body.querySelector('[data-coba]').onclick = () => renderReview();
     return;
   }
   if (my !== reviewReq || state.tinjau !== k) return;
@@ -1443,7 +1445,8 @@ async function toggleDetail(idx) {
     slot.innerHTML = detailHtml(list);
   } catch (e) {
     if (String(e.message).startsWith('unauthorized') || !dtr.isConnected) return;
-    slot.innerHTML = `<div class="ps-detail-empty ps-empty-err">Gagal memuat rincian: ${esc(pesanError(e))}</div>`;
+    slot.innerHTML = `<div class="ps-detail-empty ps-empty-err">Gagal memuat rincian: ${esc(pesanError(e))}<br><button class="toggle-btn" type="button" data-coba>Coba lagi</button></div>`;
+    slot.querySelector('[data-coba]').onclick = (ev) => { ev.stopPropagation(); dtr.remove(); tr.classList.remove('open'); toggleDetail(idx); };
   }
 }
 

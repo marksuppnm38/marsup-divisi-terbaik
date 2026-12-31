@@ -38,7 +38,7 @@
 }
 .sm-page .sm-toolbar-hint {
   flex: 1 1 240px; min-width: 0;
-  font-size: 13px; color: var(--text-muted);
+  font-size: var(--fs-md); color: var(--text-muted);
 }
 
 /* Segmented control (pola sama dengan eg-seg di Merge & Export) */
@@ -55,13 +55,13 @@
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
   padding: 6px 14px;
   border: 1px solid transparent; background: none;
-  font-family: inherit; font-size: 13px; font-weight: 500; white-space: nowrap;
+  font-family: inherit; font-size: var(--fs-md); font-weight: 500; white-space: nowrap;
   color: var(--text-secondary);
   border-radius: calc(var(--radius) - 2px);
   cursor: pointer;
   transition: color .12s, background .12s, border-color .12s;
 }
-.sm-page .sm-tab i { font-size: 14px; }
+.sm-page .sm-tab i { font-size: var(--fs-lg); }
 .sm-page .sm-tab:hover { color: var(--text); }
 .sm-page .sm-tab.active { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
 .sm-page .sm-tab:focus-visible,
@@ -74,12 +74,12 @@
   padding: 6px 12px; margin-left: auto;
   background: none; border: 1px solid transparent;
   border-radius: var(--radius);
-  font-family: inherit; font-size: 13px; font-weight: 500;
+  font-family: inherit; font-size: var(--fs-md); font-weight: 500;
   color: var(--text-muted); cursor: pointer;
   transition: color .12s, background .12s;
 }
 .sm-page .sm-reset:hover { color: var(--text); background: var(--surface-2); }
-.sm-page .sm-reset i { font-size: 14px; }
+.sm-page .sm-reset i { font-size: var(--fs-lg); }
 
 /* ── Workspace dua panel ───────────────────────────────────────────────────
    Panel (kecuali Bulk) = grid: semua kartu isian/hasil di kolom 1, kartu
@@ -106,53 +106,53 @@
 /* ── Kartu: lebih rapat, header ringkas ────────────────────────────────── */
 .sm-page .card { padding: 18px 20px; }
 .sm-page .card-head { gap: 10px; margin-bottom: 14px; }
-.sm-page .icon-box { width: 32px; height: 32px; border-radius: var(--radius); font-size: 16px; }
+.sm-page .icon-box { width: 32px; height: 32px; border-radius: var(--radius); font-size: var(--fs-xl); }
 .sm-page .icon-box.orange { background: var(--warn-soft, var(--surface-2)); color: var(--warn-text, var(--text-secondary)); }
-.sm-page .card-head-text h2 { font-size: 14px; font-weight: 600; line-height: 1.3; }
-.sm-page .card-head-text p { font-size: 13px; line-height: 1.45; }
+.sm-page .card-head-text h2 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+.sm-page .card-head-text p { font-size: var(--fs-md); line-height: 1.45; }
 
 /* Kartu preview: rapat, iframe mengisi tinggi layar laptop */
 .sm-page .sm-out.card { display: flex; flex-direction: column; }
 .sm-page .sm-out .card-head { margin-bottom: 12px; }
 
 /* ── Form ──────────────────────────────────────────────────────────────── */
-.sm-page .field-label { font-size: 12px; font-weight: 500; margin-bottom: 6px; }
+.sm-page .field-label { font-size: var(--fs-sm); font-weight: 500; margin-bottom: 6px; }
 .sm-page .sm-field-hint { margin-left: 4px; font-weight: 400; color: var(--text-muted); }
-.sm-page .field-input { font-size: 13px; padding: 8px 11px; }
+.sm-page .field-input { font-size: var(--fs-md); padding: 8px 11px; }
 .sm-page .field-input:focus,
 .sm-page .field-input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .sm-page .field-input::placeholder { color: var(--text-muted); opacity: .8; }
 
 .sm-page .sm-textarea {
   min-height: 96px; resize: vertical;
-  font-family: var(--mono); font-size: 13px; line-height: 1.55;
+  font-family: var(--mono); font-size: var(--fs-md); line-height: 1.55;
 }
 
-.sm-page .sm-code-status { min-height: 18px; margin: 6px 0 0; font-size: 12px; color: var(--text-muted); }
+.sm-page .sm-code-status { min-height: 18px; margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .sm-page .sm-code-status.is-warn { color: var(--warn-text, var(--text-secondary)); }
 .sm-page .sm-code-status.is-err { color: var(--danger-text, var(--danger)); }
 
-.sm-page .sm-kbd-hint { margin-right: auto; align-self: center; font-size: 12px; color: var(--text-muted); }
+.sm-page .sm-kbd-hint { margin-right: auto; align-self: center; font-size: var(--fs-sm); color: var(--text-muted); }
 .sm-page .sm-kbd-hint kbd {
-  padding: 1px 5px; font-family: var(--mono); font-size: 11px;
+  padding: 1px 5px; font-family: var(--mono); font-size: var(--fs-xs);
   color: var(--text-secondary); background: var(--surface-2);
-  border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px;
+  border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: var(--r-xs);
 }
 
 /* Grid isian (Struktur Harga) */
 .sm-page .sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; }
 .sm-page .sm-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sm-page .sm-f > span { font-size: 11px; color: var(--text-muted); }
+.sm-page .sm-f > span { font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* ── Tombol ────────────────────────────────────────────────────────────── */
 .sm-page .sm-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .sm-page .sm-actions .btn { padding: 8px 16px; }
 /* .btn-primary global = lebar penuh + margin atas (untuk form lain); di sini
    dia tombol aksi biasa di baris .sm-actions. */
-.sm-page .sm-actions .btn-primary { width: auto; margin-top: 0; font-size: 13px; font-weight: 500; }
+.sm-page .sm-actions .btn-primary { width: auto; margin-top: 0; font-size: var(--fs-md); font-weight: 500; }
 .sm-page .btn:disabled { opacity: .6; cursor: not-allowed; }
 .sm-page .btn.is-loading i { animation: sm-spin .9s linear infinite; }
-.sm-page .sm-status { margin-right: auto; align-self: center; font-size: 12px; color: var(--text-muted); }
+.sm-page .sm-status { margin-right: auto; align-self: center; font-size: var(--fs-sm); color: var(--text-muted); }
 @keyframes sm-spin { to { transform: rotate(360deg); } }
 
 /* ── Daftar item ───────────────────────────────────────────────────────── */
@@ -177,19 +177,19 @@
   border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text-muted);
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   overflow: hidden;
 }
-.sm-page .sm-list .sm-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.sm-page .sm-list .sm-thumb img { width: 100%; height: 100%; object-fit: contain; background: var(--c-putih); }
 .sm-page .sm-list .sm-thumb .ti-loader-2 { animation: sm-spin .9s linear infinite; }
 
 .sm-page .sm-list .sm-row-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sm-page .sm-list .sm-row-head { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .sm-page .sm-kode {
-  font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text);
+  font-family: var(--mono); font-size: var(--fs-md); font-weight: 500; color: var(--text);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.sm-page .sm-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
+.sm-page .sm-tag { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); color: var(--text-muted); }
 .sm-page .sm-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
 .sm-page .sm-tag.ok .dot { background: var(--success-dot, var(--success)); }
 .sm-page .sm-tag.warn .dot { background: var(--danger-dot, var(--danger)); }
@@ -198,14 +198,14 @@
 .sm-page .sm-row-tools { display: flex; gap: 14px; flex-wrap: wrap; }
 .sm-page .sm-link-btn {
   display: inline-flex; align-items: center; gap: 5px;
-  border: none; background: none; padding: 2px 0; border-radius: 3px;
-  font-size: 12px; font-weight: 500; font-family: inherit;
+  border: none; background: none; padding: 2px 0; border-radius: var(--r-xs);
+  font-size: var(--fs-sm); font-weight: 500; font-family: inherit;
   color: var(--text-secondary); cursor: pointer;
   transition: color .12s;
 }
 .sm-page .sm-link-btn:hover { color: var(--accent); }
 .sm-page .sm-link-btn.danger:hover { color: var(--danger); }
-.sm-page .sm-link-btn i { font-size: 13px; }
+.sm-page .sm-link-btn i { font-size: var(--fs-md); }
 .sm-page .sm-link-btn:disabled { opacity: .35; cursor: not-allowed; }
 .sm-page .sm-link-btn:disabled:hover { color: var(--text-secondary); }
 
@@ -229,13 +229,13 @@
 }
 .sm-page .sm-preview-empty[hidden] { display: none; }
 .sm-page .sm-preview-empty i { font-size: 28px; opacity: .7; }
-.sm-page .sm-preview-empty strong { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-.sm-page .sm-preview-empty span { max-width: 300px; font-size: 13px; line-height: 1.5; }
+.sm-page .sm-preview-empty strong { font-size: var(--fs-md); font-weight: 600; color: var(--text-secondary); }
+.sm-page .sm-preview-empty span { max-width: 300px; font-size: var(--fs-md); line-height: 1.5; }
 
 /* ── Tab SPP: validasi + slot aset ─────────────────────────────────────── */
 .sm-page .sm-validation {
   margin-top: 12px; padding: 8px 10px;
-  font-size: 12px; line-height: 1.5;
+  font-size: var(--fs-sm); line-height: 1.5;
   color: var(--danger-text, var(--danger));
   background: var(--danger-bg);
   border: 1px solid var(--danger-border, var(--danger));
@@ -252,37 +252,37 @@
   background: var(--surface-2);
 }
 .sm-page .sm-set-head .sm-set-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sm-page .sm-set-head .sm-set-title > i { color: var(--text-muted); font-size: 16px; }
+.sm-page .sm-set-head .sm-set-title > i { color: var(--text-muted); font-size: var(--fs-xl); }
 .sm-page .sm-set-head .sm-kode { font-weight: 600; }
 .sm-page .sm-set-head .lp-status { display: inline-flex; }
 .sm-page .sm-set-head .sm-lp-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 160px); gap: 8px 12px; }
 .sm-page .sm-set .sm-list { border-top-left-radius: 0; border-top-right-radius: 0; }
 .sm-page .sm-set .sm-list .sm-row:first-child { border-top-left-radius: 0; border-top-right-radius: 0; }
 .sm-page .sm-set .sm-list .sm-lp-fields { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px 12px; }
-.sm-page .sm-lp-empty { padding: 16px 12px; font-size: 13px; color: var(--text-muted); text-align: center; }
+.sm-page .sm-lp-empty { padding: 16px 12px; font-size: var(--fs-md); color: var(--text-muted); text-align: center; }
 
 /* ── Tab Mock AKD: ringkasan set sumber + daftar gabungan ───────────────── */
 .sm-page .ma-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .sm-page .ma-src {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
-  padding: 3px 9px; font-size: 12px; color: var(--text-muted);
+  padding: 3px 9px; font-size: var(--fs-sm); color: var(--text-muted);
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-pill);
 }
 .sm-page .ma-src strong { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .sm-page .ma-src.missing { color: var(--danger-text, var(--danger)); border-color: var(--danger-border, var(--danger)); }
 .sm-page .ma-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
 .sm-page .ma-status { margin-top: 10px; }
-.sm-page .ma-asal { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-.sm-page .ma-asal i { font-size: 13px; margin-top: 1px; flex-shrink: 0; }
+.sm-page .ma-asal { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.sm-page .ma-asal i { font-size: var(--fs-md); margin-top: 1px; flex-shrink: 0; }
 #smPanelMockAkd .sm-lp-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 12px; }
 
 /* ── Tab Bulk ──────────────────────────────────────────────────────────── */
 .sm-page .sm-bulk .sm-bulk-types { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
-.sm-page .sm-bulk .sm-bulk-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+.sm-page .sm-bulk .sm-bulk-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text); cursor: pointer; }
 .sm-page .sm-bulk .sm-bulk-progress { display: block; width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent); }
 .sm-page .sm-bulk .sm-bulk-filters { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .sm-page .sm-bulk .sm-bulk-chip {
-  padding: 4px 10px; font-family: inherit; font-size: 12px; font-weight: 500;
+  padding: 4px 10px; font-family: inherit; font-size: var(--fs-sm); font-weight: 500;
   color: var(--text-secondary); background: none; cursor: pointer;
   border: 1px solid var(--border); border-radius: var(--r-pill);
   transition: color .12s, border-color .12s, background .12s;
@@ -298,9 +298,9 @@
 .sm-page .sm-bulk .sm-bulk-row:last-child { border-bottom: none; }
 .sm-page .sm-bulk .sm-bulk-top { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
 .sm-page .sm-bulk .sm-kode { white-space: nowrap; }
-.sm-page .sm-bulk .sm-bulk-desc { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sm-page .sm-bulk .sm-bulk-desc { font-size: var(--fs-sm); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sm-page .sm-bulk .sm-bulk-tags { display: flex; gap: 14px; flex-wrap: wrap; }
-.sm-page .sm-bulk .sm-bk-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
+.sm-page .sm-bulk .sm-bk-tag { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); color: var(--text-muted); }
 .sm-page .sm-bulk .sm-bk-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
 .sm-page .sm-bulk .sm-bk-tag.ok .dot { background: var(--success-dot, var(--success)); }
 .sm-page .sm-bulk .sm-bk-tag.warn .dot { background: var(--danger-dot, var(--danger)); }

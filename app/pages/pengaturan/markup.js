@@ -1,19 +1,19 @@
 // pengaturan page markup (template string; zero-build, tidak ada bundler yang mengimpor .html sebagai teks).
 //
-// Cangkang statis saja. Dua tampilan (sub-route): User Management (#pgViewAkun) dan Riwayat Perubahan
+// Cangkang statis saja. Dua tampilan (sub-route): Kelola Pengguna (#pgViewAkun) dan Riwayat Perubahan
 // (#pgViewRiwayat, hidden sampai dibuka). Isi tabel (#pgBody / #pgHistBody), drawer (#pgDrawer) dan dialog
 // konfirmasi (#pgConfirm) diisi oleh index.js / riwayat.js / drawer.js setelah data dari allowed_users / izin_audit tiba. Semua teks dari database
 // di-escape di sana sebelum masuk innerHTML.
 export const PENGATURAN_MARKUP = `
 <div class="pw-topbar">
-  <div class="pw-topbar-crumb">Pengaturan <span class="pw-topbar-crumb-sep">/</span> <strong id="pgCrumb">User Management</strong></div>
+  <div class="pw-topbar-crumb">Pengaturan <span class="pw-topbar-crumb-sep">/</span> <strong id="pgCrumb">Kelola Pengguna</strong></div>
 </div>
 
 <div class="pg-main" id="pgRoot">
  <section id="pgViewAkun" aria-labelledby="pgTitleAkun">
   <header class="pg-head">
     <div class="pg-head-text">
-      <h1 id="pgTitleAkun">User Management <span class="pg-count" id="pgCount" hidden></span></h1>
+      <h1 id="pgTitleAkun">Kelola Pengguna <span class="pg-count" id="pgCount" hidden></span></h1>
       <p>Atur modul yang tampil dan izin hapus tiap akun tim.</p>
     </div>
   </header>

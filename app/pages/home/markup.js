@@ -34,7 +34,7 @@ export const MODULES = [
   },
   {
     id: 'dashboard',
-    title: 'Dashboard',
+    title: 'Dasbor',
     desc: 'See everything that matters.',
     url: '/dashboard',
     migrated: true,
@@ -82,7 +82,7 @@ export const MODULES = [
   {
     id: 'uploader-wiki',
     desktopOnly: true,
-    title: 'Uploader Wiki',
+    title: 'Unggah Wiki',
     desc: 'Bangun MASTER.xlsx untuk script upload INAPROC V6, dibagi per operator.',
     url: '/uploader-wiki',
     migrated: true,

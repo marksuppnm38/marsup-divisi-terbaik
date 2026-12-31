@@ -99,7 +99,7 @@ function ensureVendorScripts() {
 // sudah dimuat global oleh index.html / nav, dan halaman stok tidak lagi memakai ikon
 // sama sekali, jadi tidak perlu dimuat ulang dari modul ini.
 const SHARED_LINKS = [
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {

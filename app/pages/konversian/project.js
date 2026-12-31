@@ -313,7 +313,7 @@ export function installProject(S) {
       st.suggestions = await loadSuggestions().catch(e => { console.warn('Saran project gagal:', e); return []; });
       renderList(rows || []);
     } catch (err) {
-      root.innerHTML = `<div class="prj-error">${esc(friendly(err))}</div>`;
+      root.innerHTML = `<div class="prj-error">${esc(friendly(err))}</div><button class="toggle-btn" type="button" data-act="refresh">Coba lagi</button>`;
     }
   }
   S.loadProjects = loadProjects;
@@ -435,7 +435,7 @@ export function installProject(S) {
       renderDynamic();
     } catch (err) {
       if (my !== st.token) return;
-      root.innerHTML = `<div class="prj-error">${esc(friendly(err))}</div><button class="toggle-btn" type="button" data-act="back" style="margin:8px 12px"><i class="ti ti-arrow-left"></i> Kembali</button>`;
+      root.innerHTML = `<div class="prj-error">${esc(friendly(err))}</div><button class="toggle-btn" type="button" data-act="open" data-id="${esc(id)}">Coba lagi</button><button class="toggle-btn" type="button" data-act="back" style="margin:8px 12px"><i class="ti ti-arrow-left"></i> Kembali</button>`;
     }
   }
   S.openProject = openProject;

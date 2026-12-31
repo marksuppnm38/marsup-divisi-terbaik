@@ -118,7 +118,7 @@ function ensureVendorScripts() {
 const SHARED_LINKS = [
   { id: 'shared-jetbrains-mono-crud', href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231c' },
 ];
 
 function loadLink(id, href) {
@@ -403,8 +403,8 @@ const CRUD_VIEW_LABELS = {
   akd: 'AKD',
   kfa: 'KFA',
   bulk: 'Bulk Edit',
-  sync: 'Sheet Sync',
-  orphan: 'Drift Check',
+  sync: 'Sinkron Sheet',
+  orphan: 'Cek Selisih',
   family: 'Family',
 };
 function switchView(view){

@@ -27,7 +27,7 @@ export const SUBNAV = {
 // aksesnya dijaga isAdmin() (lihat isModuleAllowed), BUKAN modul_tersembunyi.
 export const ADMIN_SUBNAV = {
   pengaturan: [
-    { id: 'user-management', title: 'User Management', icon: 'ti-users' },
+    { id: 'user-management', title: 'Kelola Pengguna', icon: 'ti-users' },
     { id: 'riwayat', title: 'Riwayat Perubahan', icon: 'ti-history' },
   ],
 };

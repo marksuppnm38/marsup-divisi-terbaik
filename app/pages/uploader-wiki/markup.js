@@ -2,13 +2,13 @@
 export const UPLOADER_WIKI_MARKUP = `
 <div class="uw-page">
   <div class="pw-topbar">
-    <div class="pw-topbar-crumb"><strong>Uploader Wiki</strong></div>
+    <div class="pw-topbar-crumb"><strong>Unggah Wiki</strong></div>
   </div>
 
   <div class="uw-main">
   <div class="content-head">
     <div>
-      <h1 class="content-title">Uploader Wiki</h1>
+      <h1 class="content-title">Unggah Wiki</h1>
       <div class="content-sub">Pilih produk, lalu web app membuatkan paket siap pakai untuk script upload INAPROC: MASTER.xlsx, Spesifikasi, Struktur Harga, dan Thumbnail. Bisa dibagi ke beberapa operator (laptop).</div>
     </div>
   </div>

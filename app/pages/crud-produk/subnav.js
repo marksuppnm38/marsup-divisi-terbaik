@@ -26,7 +26,7 @@ export const CRUD_PRODUK_SUBNAV = [
   { id: 'akd', title: 'AKD', icon: 'ti-shield-check' },
   { id: 'kfa', title: 'KFA', icon: 'ti-barcode' },
   { id: 'bulk', title: 'Bulk Edit', icon: 'ti-table' },
-  { id: 'sync', title: 'Sheet Sync', icon: 'ti-refresh' },
-  { id: 'orphan', title: 'Drift Check', icon: 'ti-git-compare' },
+  { id: 'sync', title: 'Sinkron Sheet', icon: 'ti-refresh' },
+  { id: 'orphan', title: 'Cek Selisih', icon: 'ti-git-compare' },
   { id: 'family', title: 'Family', icon: 'ti-sitemap' },
 ];

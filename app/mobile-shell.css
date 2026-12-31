@@ -26,20 +26,20 @@
   .pw-topbar.msh-top {
     height: calc(var(--hdr-h) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 8px 0 4px; gap: 4px;
-    position: sticky; top: 0; z-index: 30; border-bottom: 0;
+    position: sticky; top: 0; z-index: var(--z-30); border-bottom: 0;
     background: var(--bg); box-shadow: 0 1px 0 var(--border);
   }
   .msh-menu-btn {
     display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
     width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-ctrl); background: none;
-    color: var(--text); font-size: 20px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    color: var(--text); font-size: var(--fs-2xl); cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .msh-menu-btn:active { background: var(--glass-line); }
   .msh-menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* Breadcrumb "Modul /" dibuang di HP: teks induk di-nol-kan, nama halaman (strong) dikembalikan ukurannya */
   .msh-top .pw-topbar-crumb { font-size: 0; gap: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; }
   .msh-top .pw-topbar-crumb-sep { display: none; }
-  .msh-top .pw-topbar-crumb strong { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .msh-top .pw-topbar-crumb strong { font-size: var(--fs-lg); font-weight: 600; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .msh-top .pw-topbar-actions { flex: 0 1 auto; min-width: 0; gap: 4px; }
 
   /* ── Dock kaca mengambang (bahan: --dock-bg / --dock-blur) ── */
@@ -61,14 +61,14 @@
     transition: transform var(--dur-lens) var(--ease-lens);
   }
   .msh-dest {
-    position: relative; z-index: 1; flex: 1 1 0; min-width: 0; border: 0; background: none; cursor: pointer;
+    position: relative; z-index: var(--z-1); flex: 1 1 0; min-width: 0; border: 0; background: none; cursor: pointer;
     font-family: inherit; color: var(--text-muted); -webkit-tap-highlight-color: transparent;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border-radius: calc(var(--r-dock) - var(--radius-sm)); transition: color var(--duration-quick);
   }
   .msh-pill { display: flex; align-items: center; justify-content: center; height: 24px; }
-  .msh-pill .ti { font-size: 20px; }
-  .msh-label { max-width: 100%; padding: 0 2px; font-size: 11px; font-weight: 500; line-height: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .msh-pill .ti { font-size: var(--fs-2xl); }
+  .msh-label { max-width: 100%; padding: 0 2px; font-size: var(--fs-xs); font-weight: 500; line-height: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .msh-dest.is-active { color: var(--accent-text); }
   .msh-dest.is-active .msh-label { font-weight: 700; }
   .msh-dest:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -93,16 +93,16 @@
     overscroll-behavior: contain; animation: mshUp var(--duration-fast) var(--ease-smooth-out);
   }
   /* Kepala menempel (solid + garis tipis); isi sheet menggulir DI BAWAH-nya */
-  .msh-head { position: sticky; top: 0; z-index: 1; padding: 8px 16px 6px; text-align: center; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--surface); box-shadow: 0 1px 0 var(--border); }
-  .msh-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: 0 auto 8px; }
-  .msh-title { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+  .msh-head { position: sticky; top: 0; z-index: var(--z-1); padding: 8px 16px 6px; text-align: center; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--surface); box-shadow: 0 1px 0 var(--border); }
+  .msh-grab { width: 36px; height: 4px; border-radius: var(--r-xs); background: var(--border-strong); margin: 0 auto 8px; }
+  .msh-title { font-size: var(--fs-md); font-weight: 600; color: var(--text-muted); }
   .msh-body { padding: 4px 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
   .msh-item {
     width: 100%; min-height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
     border: 0; background: none; border-radius: var(--r-ctrl); cursor: pointer; text-align: left;
-    font-family: inherit; font-size: 14px; font-weight: 500; color: var(--text); -webkit-tap-highlight-color: transparent;
+    font-family: inherit; font-size: var(--fs-lg); font-weight: 500; color: var(--text); -webkit-tap-highlight-color: transparent;
   }
-  .msh-item .ti { font-size: 20px; color: var(--text-secondary); }
+  .msh-item .ti { font-size: var(--fs-2xl); color: var(--text-secondary); }
   .msh-item:active { background: var(--surface-2); }
   .msh-item.is-current { color: var(--accent-text); background: var(--accent-bg); }
   .msh-item.is-current .ti { color: var(--accent-text); }
@@ -112,14 +112,14 @@
   /* ── Daftar "Pindah modul" berkelompok (fillModuleList): satu wadah per grup, baris dipisah garis inset, tanpa kartu per baris ── */
   .msh-group { display: flex; flex-direction: column; gap: 6px; }
   .msh-group + .msh-group { margin-top: 14px; }
-  .msh-group-label { padding: 0 16px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .msh-group-label { padding: 0 16px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); }
   .msh-list { background: var(--surface-2); border-radius: var(--r-card); overflow: hidden; }
   .msh-row {
     position: relative; width: 100%; min-height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
-    border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 14px; font-weight: 500;
+    border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: var(--fs-lg); font-weight: 500;
     color: var(--text); -webkit-tap-highlight-color: transparent;
   }
-  .msh-row > .ti:first-child { flex: 0 0 auto; font-size: 20px; color: var(--text-secondary); }
+  .msh-row > .ti:first-child { flex: 0 0 auto; font-size: var(--fs-2xl); color: var(--text-secondary); }
   .msh-row-t { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   /* Garis pemisah inset: mulai sejajar teks (16 padding + 22 ikon + 14 jarak) */
   .msh-row + .msh-row::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--border); }
@@ -127,7 +127,7 @@
   .msh-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* Modul aktif: teks aksen + centang di kanan, tanpa latar biru penuh */
   .msh-row.is-current, .msh-row.is-current > .ti:first-child { color: var(--accent-text); }
-  .msh-check { flex: 0 0 auto; font-size: 20px; color: var(--accent-text); }
+  .msh-check { flex: 0 0 auto; font-size: var(--fs-2xl); color: var(--accent-text); }
   @keyframes mshUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
   /* Fallback kaca dock: tanpa dukungan / reduced-transparency / forced-colors -> solid */

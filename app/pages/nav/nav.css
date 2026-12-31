@@ -2,7 +2,7 @@
 
    TOKEN SCOPING — BACA INI SEBELUM MENAMBAH SELECTOR DI SINI: pnm-universal.css
    sudah mendefinisikan --bg/--accent/--border/--text dst di :root dengan NILAI
-   BEDA (mis. --accent #007AFF di sana vs #0070F3 di sini). Token nav ini di-scope
+   BEDA (mis. --accent var(--c-007aff) di sana vs #0070F3 di sini). Token nav ini di-scope
    ke .pw-nav dan .pw-topbar SAJA -- keduanya SIBLING dari konten halaman (bukan
    ancestor). Jangan scope ke .pw-shell (ancestor #app/.pw-content): custom
    property cascade ke semua descendant, jadi halaman lain yang memakai
@@ -124,12 +124,12 @@
   align-items: center;
   flex-shrink: 0;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
 }
-html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
+html[data-theme="dark"] .pw-nav-brand-mark { background: var(--c-putih); }
 .pw-nav-brand-mark img { display: block; height: 18px; width: auto; }
 .pw-nav-brand span {
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 600;
   letter-spacing: -0.005em;
   white-space: nowrap;
@@ -148,18 +148,18 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   gap: 6px;
   padding: 0 8px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
   cursor: pointer;
 }
 .pw-nav-search:hover { border-color: var(--border-strong); }
-.pw-nav-search i { font-size: 14px; }
+.pw-nav-search i { font-size: var(--fs-lg); }
 .pw-nav-search kbd {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   background: var(--surface-raised);
   border: 0.5px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   padding: 1px 5px;
   color: var(--text-muted);
 }
@@ -183,7 +183,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   left: 8px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 14px;
+  font-size: var(--fs-lg);
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -196,7 +196,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   padding: 0 28px 0 28px;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-md);
   outline: none;
 }
 .pw-nav-search-input::placeholder { color: var(--text-muted); }
@@ -217,10 +217,10 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   top: 50%;
   transform: translateY(-50%);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   background: var(--surface-raised);
   border: 0.5px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   padding: 1px 5px;
   color: var(--text-muted);
   pointer-events: none;
@@ -235,13 +235,13 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: var(--surface-raised, #ffffff);
+  background: var(--surface-raised, var(--c-putih));
   border: 0.5px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   max-height: 320px;
   overflow-y: auto;
-  z-index: 20;
+  z-index: var(--z-20);
   padding: 4px;
   isolation: isolate;
 }
@@ -253,17 +253,17 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   border-radius: calc(var(--radius) - 2px);
   color: var(--text-secondary);
   text-decoration: none;
-  font-size: 13px;
+  font-size: var(--fs-md);
   cursor: pointer;
 }
-.pw-nav-search-result i { font-size: 14px; width: 16px; text-align: center; flex-shrink: 0; }
+.pw-nav-search-result i { font-size: var(--fs-lg); width: 16px; text-align: center; flex-shrink: 0; }
 .pw-nav-search-result .label { color: var(--text); font-weight: 500; }
-.pw-nav-search-result .sublabel { color: var(--text-muted); margin-left: auto; font-size: 11px; }
+.pw-nav-search-result .sublabel { color: var(--text-muted); margin-left: auto; font-size: var(--fs-xs); }
 .pw-nav-search-result:hover,
 .pw-nav-search-result.active { background: var(--fill-ghost-hover); }
 .pw-nav-search-empty {
   padding: 10px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   text-align: center;
 }
@@ -278,7 +278,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 .pw-nav-eyebrow {
   flex-shrink: 0;
   margin: 16px 16px 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -296,8 +296,8 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
      sebelum mentok yang terpotong memudar (tanda masih ada lanjutannya). */
   padding: 0 8px 24px;
   scroll-padding-bottom: 24px;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+  -webkit-mask-image: linear-gradient(var(--c-hitam) calc(100% - 24px), transparent);
+  mask-image: linear-gradient(var(--c-hitam) calc(100% - 24px), transparent);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -310,7 +310,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 .pw-nav-list > *,
 .pw-nav-subitems > * { flex-shrink: 0; }
 .pw-nav-list::-webkit-scrollbar { width: 6px; }
-.pw-nav-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+.pw-nav-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--r-xs); }
 .pw-nav-list::-webkit-scrollbar-track { background: transparent; }
 
 .pw-nav-item {
@@ -322,7 +322,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   border-radius: var(--radius);
   color: var(--text-secondary);
   text-decoration: none;
-  font-size: 13px;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 .pw-nav-item:hover { background: var(--fill-ghost-hover); }
@@ -331,7 +331,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   color: var(--text);
   font-weight: 600;
 }
-.pw-nav-item i { font-size: 16px; width: 18px; text-align: center; flex-shrink: 0; }
+.pw-nav-item i { font-size: var(--fs-xl); width: 18px; text-align: center; flex-shrink: 0; }
 .pw-nav-item span { overflow: hidden; text-overflow: ellipsis; flex: 1; }
 /* Titik "ada draft": modul terparkir (keep-alive router) yang punya perubahan belum disimpan.
    Menempel di ikon modul (bukan di tepi item) supaya posisinya benar juga di rail menciut dan layar sempit. */
@@ -344,11 +344,11 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--warning, #f59e0b);
-  box-shadow: 0 0 0 2px var(--surface, #fff);
+  background: var(--warning, var(--c-f59e0b));
+  box-shadow: 0 0 0 2px var(--surface, var(--c-putih));
 }
 .pw-nav-item-chevron {
-  font-size: 13px !important;
+  font-size: var(--fs-md) !important;
   width: auto !important;
   color: var(--text-muted);
   flex-shrink: 0;
@@ -393,7 +393,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   border-radius: var(--radius);
   color: var(--text-secondary);
   text-decoration: none;
-  font-size: 13px;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 /* Masuk berurutan (stagger) saat dibuka, keluar serentak & cepat saat ditutup. */
@@ -416,7 +416,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   color: var(--text);
   font-weight: 600;
 }
-.pw-nav-subitem i { font-size: 14px; width: 16px; text-align: center; flex-shrink: 0; }
+.pw-nav-subitem i { font-size: var(--fs-lg); width: 16px; text-align: center; flex-shrink: 0; }
 .pw-nav-subitem span { overflow: hidden; text-overflow: ellipsis; }
 
 .pw-nav-user {
@@ -432,11 +432,11 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   background: var(--surface-raised);
   border: 0.5px solid var(--border);
   display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600; color: var(--text-secondary);
+  font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary);
   flex-shrink: 0;
 }
 .pw-nav-user-name {
-  font-size: 13px; font-weight: 500; color: var(--text);
+  font-size: var(--fs-md); font-weight: 500; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   flex: 1;
 }
@@ -449,7 +449,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   cursor: pointer; flex-shrink: 0;
 }
 .pw-nav-theme-toggle:hover { background: var(--fill-ghost-hover); }
-.pw-nav-theme-toggle i { font-size: 14px; }
+.pw-nav-theme-toggle i { font-size: var(--fs-lg); }
 
 /* ---- Manual collapse toggle (desktop) ----
    A small round button pinned to the sidebar's right edge, same pattern as
@@ -476,7 +476,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   justify-content: center;
   color: var(--text-secondary);
   cursor: pointer;
-  z-index: 5;
+  z-index: var(--z-5);
   padding: 0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   opacity: 0;
@@ -488,7 +488,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 }
 .pw-nav-collapse-btn:hover { background: var(--fill-ghost-hover); }
 .pw-nav-collapse-btn i {
-  font-size: 13px;
+  font-size: var(--fs-md);
   transition: transform 0.15s ease;
 }
 .pw-nav.collapsed .pw-nav-collapse-btn i { transform: rotate(180deg); }
@@ -585,7 +585,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   font-family: var(--font-sans);
 }
 .pw-topbar-crumb {
-  font-size: 13px;
+  font-size: var(--fs-md);
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -620,11 +620,11 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   color: var(--text-secondary);
   flex-shrink: 0;
 }
-.pw-icon-square i { font-size: 20px; }
+.pw-icon-square i { font-size: var(--fs-2xl); }
 
 /* ---- Status dot (the design spec "Status" component pattern) ---- */
 
-.pw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.pw-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .pw-status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .pw-status-dot.success { background: var(--success-dot); }
 .pw-status-dot.warning { background: var(--warning-dot); }
@@ -658,7 +658,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -669,10 +669,10 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 .ui-select-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .ui-select.is-open .ui-select-btn { border-color: var(--accent); background: var(--surface); }
 .ui-select-btn.is-active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-text); }
-.ui-select-icon { font-size: 14px; color: var(--text-muted); }
+.ui-select-icon { font-size: var(--fs-lg); color: var(--text-muted); }
 .ui-select-btn.is-active .ui-select-icon { color: var(--accent-text); }
 .ui-select-label { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-select-chev { font-size: 12px; color: var(--text-muted); transition: transform 0.15s ease; }
+.ui-select-chev { font-size: var(--fs-sm); color: var(--text-muted); transition: transform 0.15s ease; }
 .ui-select.is-open .ui-select-chev { transform: rotate(180deg); }
 
 .ui-select-menu {
@@ -701,7 +701,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
   gap: 16px;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--fs-md);
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -709,7 +709,7 @@ html[data-theme="dark"] .pw-nav-brand-mark { background: #fff; }
 .ui-select-opt.is-active { background: var(--fill-ghost-hover, var(--surface-2)); color: var(--text); }
 .ui-select-opt.is-selected { color: var(--text); font-weight: 600; }
 .ui-select-opt.is-disabled { opacity: 0.45; cursor: not-allowed; }
-.ui-select-check { font-size: 14px; color: var(--accent); opacity: 0; flex-shrink: 0; }
+.ui-select-check { font-size: var(--fs-lg); color: var(--accent); opacity: 0; flex-shrink: 0; }
 .ui-select-opt.is-selected .ui-select-check { opacity: 1; }
 
 /* Varian "pilihan" (select.conv-select di Converter): bukan filter, jadi label tidak dipotong
