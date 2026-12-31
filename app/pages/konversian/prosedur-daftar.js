@@ -124,7 +124,7 @@ export function installProsedurDaftar(S) {
       const tt = tandaProsedur(p.nama).filter((t) => !t.kualifier || t.jenis === 'inti_kosong');
       const tags = [...new Set(tt.map((t) => t.jenis))].map((j) => `<span class="pd-tag" title="${esc(tt.filter((t) => t.jenis === j).map((t) => t.detail).join('; '))}">${esc(JENIS_LABEL[j])}</span>`).join('');
       const nTandaKual = tandaAll.filter((t) => t.prosedur === p.nama && t.kualifier).length;
-      return `<details class="pd-prosedur" data-i="${i}"><summary><span class="pd-nama">${p.nama ? esc(p.nama) : '<i>(inti kosong)</i>'}</span> ${tags}${nTandaKual ? `<span class="pd-tag" title="ada kualifier yang ditandai">${nTandaKual} kualifier ⚠</span>` : ''}<span class="pd-meta">${p.nSet} set · ${p.kualifier.length} kualifier</span></summary><div class="pd-isi"></div></details>`;
+      return `<details class="pd-prosedur" data-i="${i}"><summary><span class="pd-nama">${p.nama ? esc(p.nama) : '<i>(inti kosong)</i>'}</span> ${tags}${nTandaKual ? `<span class="pd-tag" title="ada kualifier yang ditandai">${nTandaKual} kualifier <i class="ti ti-alert-triangle" aria-hidden="true"></i></span>` : ''}<span class="pd-meta">${p.nSet} set · ${p.kualifier.length} kualifier</span></summary><div class="pd-isi"></div></details>`;
     }).join('');
     el.body.querySelectorAll('.pd-prosedur').forEach((d) => d.addEventListener('toggle', () => {
       const isi = d.querySelector('.pd-isi');

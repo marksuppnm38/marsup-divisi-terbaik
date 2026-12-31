@@ -4568,3 +4568,11 @@ html[data-theme="dark"] #lampiran-modal[data-brand="adler"]  { --lb: #ff6259; --
 #app-root .harga-kalk label{display:flex;align-items:center;gap:8px;white-space:nowrap}
 #app-root .harga-kalk input{width:72px;height:32px;padding:0 8px;font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius)}
 #app-root .harga-kalk button{font:600 14px/1.3 var(--font-body);text-align:right;padding:6px 8px;background:var(--accent-bg);color:var(--text);border:0;border-radius:var(--radius);cursor:pointer}
+
+/* Modal Daftar prosedur set: kotak cari (.search-wrap hanya mengatur posisi, input-nya perlu gaya sendiri) */
+#app-root .search-wrap.pd-search{margin:0}
+#app-root .pd-search input{box-sizing:border-box;width:100%;height:34px;padding:0 12px 0 40px;font:inherit;font-size:var(--fs-md);color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius)}
+#app-root .pd-search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+/* Penanda buka/tutup digambar CSS, bukan karakter panah (audit 19) */
+#app-root .pd-prosedur>summary::before,#app-root .pd-kual>summary::before{content:'';flex:none;width:6px;height:6px;border:solid var(--text-muted);border-width:1.5px 1.5px 0 0;rotate:45deg}
+#app-root .pd-prosedur[open]>summary::before,#app-root .pd-kual[open]>summary::before{transform:none;rotate:135deg}
