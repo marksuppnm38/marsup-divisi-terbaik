@@ -13,6 +13,7 @@
 // spp-pdf.js (diukur dari PDF contoh). Dependensi umum (toast, loadScript, dst)
 // disuntik dari index.js lewat `deps`, sama seperti struktur-ui.js.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildSppPdf, loadSppFonts, sppFileName, formatTanggalIndo, SPP_COMPANIES } from './spp-pdf.js';
 
 const MARKUP = `
@@ -362,7 +363,7 @@ export function mountSpp(panel, deps) {
     } catch (err) {
       console.error(err);
       stat.textContent = '';
-      toast('Gagal generate SPP: ' + (err.message || err), 'error');
+      toast('Gagal generate SPP: ' + pesanError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -399,7 +400,7 @@ export function mountSpp(panel, deps) {
       const meta = ASSET_KINDS.find((k) => k.kind === kind);
       setAsset(kind, 'ok', await readFileAsAsset(file, meta.trim));
     } catch (err) {
-      toast('Gagal memuat file: ' + err.message, 'error');
+      toast('Gagal memuat file: ' + pesanError(err), 'error');
     }
   });
 

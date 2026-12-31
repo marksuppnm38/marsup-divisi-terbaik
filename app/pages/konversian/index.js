@@ -1,3 +1,4 @@
+import { pesanError } from '../../../shared/pesan-error.js';
 import { parseLinkV6 } from '../../../shared/kartu-produk.js';
 // konversian page module: mount(container, initialSub) / unmount() / setSubroute(sub).
 //
@@ -292,7 +293,7 @@ const SHARED_LINKS = [
   // Phosphor glyph, so loading that whole second webfont on every mount
   // was pure dead weight.
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -1769,7 +1770,7 @@ async function handleGambarFileDropped(file) {
     }
     S.showToast(`Gambar produk tersimpan sebagai "${finalFilename}" ✓`, 'success');
   } catch (e) {
-    const errMsg = 'Gagal mengunggah "' + finalFilename + '": ' + (e.message || e);
+    const errMsg = 'Gagal mengunggah "' + finalFilename + '": ' + pesanError(e);
     S.showToast(errMsg, 'error');
     if (stillHere()) {
       revokeGambarPreview();
@@ -1903,7 +1904,7 @@ async function selectLampiranFile(filename) {
     lampiranGantiBtn.style.display = 'inline-block';
   } catch (e) {
     lampiranStatus.style.display = 'block';
-    lampiranStatus.textContent = 'Gagal buka file itu: ' + (e.message||e);
+    lampiranStatus.textContent = 'Gagal buka file itu: ' + pesanError(e);
     return;
   }
   // Memilih / mengunggah file = memasangnya ke produk ini. Dulu masih perlu klik "Simpan" terpisah; kalau modal ditutup tanpa itu,
@@ -2118,7 +2119,7 @@ async function renderSetRincianInLampiranModal(kode_produk, produkIdPromise, pro
   try {
     items = await S.getSetItems(kode_produk, produkIdPromise);
   } catch (e) {
-    lampiranStatus.textContent = 'Gagal memuat rincian set: ' + (e.message || e);
+    lampiranStatus.textContent = 'Gagal memuat rincian set: ' + pesanError(e);
     return;
   }
   if (!items.length) {
@@ -2450,7 +2451,7 @@ async function copySetRincianWithImages(items, imgs, btnEl, kodeSet) {
   try {
     urlMap = await resolveThumbUrls(items);
   } catch (e) {
-    S.showToast('Gagal menyiapkan URL gambar: ' + (e.message || e), 'error');
+    S.showToast('Gagal menyiapkan URL gambar: ' + pesanError(e), 'error');
     return;
   }
 
@@ -2544,7 +2545,7 @@ async function downloadSetRincianPdf(kodeSet, items, imgs, btnEl) {
     else S.showToast('PDF terunduh');
   } catch (e) {
     console.error(e);
-    S.showToast('Gagal membuat PDF: ' + (e && e.message ? e.message : e), 'error');
+    S.showToast('Gagal membuat PDF: ' + pesanError(e), 'error');
   } finally {
     if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
   }
@@ -2634,7 +2635,7 @@ async function downloadSetRincianXlsx(kodeSet, items, imgs, btnEl) {
     URL.revokeObjectURL(url);
     S.showToast('File rincian set siap — gambar sudah nempel di dalamnya ✓');
   } catch (e) {
-    S.showToast('Gagal bikin file: ' + (e.message || e), 'error');
+    S.showToast('Gagal bikin file: ' + pesanError(e), 'error');
     console.error(e);
   } finally {
     if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
@@ -2656,7 +2657,7 @@ async function copySetRincianToClipboard(items, btnEl) {
     document.body.appendChild(ta);
     ta.select();
     try { document.execCommand('copy'); } catch (e2) {
-      S.showToast('Gagal copy ke clipboard: ' + (e2.message || e2), 'error');
+      S.showToast('Gagal copy ke clipboard: ' + pesanError(e2), 'error');
       document.body.removeChild(ta);
       return;
     }
@@ -2736,7 +2737,7 @@ async function showLampiranPicker() {
     lampiranBucketFiles = await listLampiranBucket();
     renderSuggestList('');
   } catch (e2) {
-    lampiranStatus.textContent = 'Gagal mengambil daftar file dari bucket: ' + (e2.message||e2);
+    lampiranStatus.textContent = 'Gagal mengambil daftar file dari bucket: ' + pesanError(e2);
   }
 }
 
@@ -2781,7 +2782,7 @@ async function handleLampiranFileDropped(file) {
       : `Berhasil diunggah sbg "${safeName}" (nama asli: ${file.name})`;
     await selectLampiranFile(safeName); // pakai safeName krn itu key sebenarnya di bucket
   } catch (e) {
-    lampiranUploadStatus.textContent = 'Gagal mengunggah: ' + (e.message || e);
+    lampiranUploadStatus.textContent = 'Gagal mengunggah: ' + pesanError(e);
   }
 }
 
@@ -2834,14 +2835,14 @@ async function simpanBrosurTerpilih({ otomatis = false } = {}) {
       }
       // Pastikan yang TERBACA sekarang memang file ini (bukan baris lain yang menutupinya).
       const cek = await getBrosurRows(produkId, writeToken);
-      if (!cek.length || lampiranPath(cek[0].url) !== filename) throw new Error('Tersimpan, tapi baris brosur lain masih terbaca lebih dulu. Hapus brosur lama produk ini di Product Manager.');
+      if (!cek.length || lampiranPath(cek[0].url) !== filename) throw new Error('Tersimpan, tapi baris brosur lain masih terbaca lebih dulu. Hapus brosur lama produk ini di Manajemen Produk.');
       lampiranSaveBtn.textContent = 'Tersimpan ✓';
       if (otomatis) S.showToast('Lampiran tersimpan untuk ' + (kode || 'produk ini'), 'success', { detail: filename });
       return true;
     } catch (e) {
       lampiranSaveBtn.disabled = false;
       lampiranSaveBtn.textContent = 'Simpan';
-      S.showToast('Gagal simpan lampiran: ' + (e.message||e), 'error', { detail: 'Lampiran ini BELUM terpasang ke produk, jadi Export belum membacanya. Klik Simpan untuk mencoba lagi.' });
+      S.showToast('Gagal simpan lampiran: ' + pesanError(e), 'error', { detail: 'Lampiran ini BELUM terpasang ke produk, jadi Export belum membacanya. Klik Simpan untuk mencoba lagi.' });
       return false;
     } finally { simpanBrosurJalan = null; }
   })();
@@ -3915,7 +3916,7 @@ async function loadSesiPeek(sesiId, box) {
     });
     box.dataset.loaded = '1';
   } catch (err) {
-    box.innerHTML = `<div style="padding:8px;color:var(--danger);font-size:11.5px">${S.escapeHtmlAttr(err.message)}</div>`;
+    box.innerHTML = `<div style="padding:8px;color:var(--danger);font-size:11.5px">${S.escapeHtmlAttr(pesanError(err))}</div>`;
   }
 }
 
@@ -3943,7 +3944,7 @@ async function copySesiToSheet(btn) {
     try { await attachLinks(items); } catch (_) { S.showToast('Link e-Katalog gagal dimuat — di-copy tanpa kolom Link', 'error'); }
     await copyItemsToSheet(items, btn);
   } catch (err) {
-    S.showToast('Gagal copy: ' + err.message, 'error');
+    S.showToast('Gagal copy: ' + pesanError(err), 'error');
   } finally {
     btn.disabled = false;
   }
@@ -4425,7 +4426,7 @@ async function loadRiwayatPeek(sesiId, box, tokens) {
     if (cardEl) refreshEkatUI(cardEl);
     box.dataset.loaded = '1';
   } catch (err) {
-    box.innerHTML = `<div style="padding:8px;color:var(--danger);font-size:11.5px">${S.escapeHtmlAttr(err.message)}</div>`;
+    box.innerHTML = `<div style="padding:8px;color:var(--danger);font-size:11.5px">${S.escapeHtmlAttr(pesanError(err))}</div>`;
   }
 }
 
@@ -4514,7 +4515,7 @@ function persistKlikEkat(sesiId, card) {
       renderRiwayatSummary(S.riwayatDataCache);
       const missingCol = err.code === 'PGRST204' || err.code === '42703' || /klik_ekat_(items|qty)/i.test(err.message);
       if (missingCol) S.showToast('Item yang di-klik belum bisa disimpan', 'error', { detail: 'Kolom klik_ekat_items/klik_ekat_qty belum ada di sesi_konversi. Jalankan migration SQL terbaru.' });
-      else S.showToast('Gagal menyimpan item yang di-klik', 'error', { detail: err.message });
+      else S.showToast('Gagal menyimpan item yang di-klik', 'error', { detail: pesanError(err) });
     }
   }, 350);
 }
@@ -4610,7 +4611,7 @@ async function persistHasilOrder(sesiId, value, root) {
     S.showToast(
       missingCol ? 'Kolom hasil_order belum ada di sesi_konversi — jalankan migration SQL-nya dulu'
       : badValue ? 'Nilai hasil_order ditolak constraint database — jalankan migration SQL terbaru (jadi_sph / klik_ekat)'
-      : `Gagal simpan hasil order: ${err.message}`, 'error');
+      : `Gagal simpan hasil order: ${pesanError(err)}`, 'error');
   } finally {
     root.classList.remove('busy');
   }
@@ -4976,7 +4977,7 @@ async function loadRiwayatList(keepPage) {
     const terbuka = S.riwayatBuka && [...S.riwayatList.querySelectorAll('.riwayat-card.rd')].find(c => c.dataset.id === S.riwayatBuka);
     if (terbuka) bukaIsiRiwayat(terbuka, tokens, true); // muat ulang di halaman yang sama: isi tetap terbuka
   } catch (err) {
-    S.renderListError(S.riwayatListError, err.message, loadRiwayatList);
+    S.renderListError(S.riwayatListError, pesanError(err), loadRiwayatList);
     S.riwayatListError.style.display = 'block';
   } finally {
     S.riwayatListLoading.style.display = 'none';
@@ -5190,7 +5191,7 @@ function pasangAksiRiwayat(tokens) {
         else S.showToast(withSheet ? 'Record tersimpan dan terkirim ke Sheet' : 'Record tersimpan');
         loadRiwayatList(true);
         if (S.loadTodoInbox) S.loadTodoInbox(true);
-      } catch (err) { if (err && err.kode === 'dibatalkan') S.showToast('Record dibatalkan'); else S.showToast('Gagal Record: ' + err.message, 'error'); restore(); }
+      } catch (err) { if (err && err.kode === 'dibatalkan') S.showToast('Record dibatalkan'); else S.showToast('Gagal Record: ' + pesanError(err), 'error'); restore(); }
     });
   });
   S.riwayatList.querySelectorAll('.riwayat-sheet-btn').forEach(btn => {
@@ -5203,7 +5204,7 @@ function pasangAksiRiwayat(tokens) {
         S.showToast('Terkirim ke Sheet ✓');
         loadRiwayatList(true);
         if (S.loadTodoInbox) S.loadTodoInbox(true);
-      } catch (err) { S.showToast('Gagal kirim ke Sheet: ' + err.message, 'error'); restore(); }
+      } catch (err) { S.showToast('Gagal kirim ke Sheet: ' + pesanError(err), 'error'); restore(); }
     });
   });
   S.riwayatList.querySelectorAll('.sph-riwayat-btn').forEach(btn => {
@@ -5619,7 +5620,7 @@ async function loadSesiList() {
       if (box.style.display !== 'none') loadSesiPeek(box.dataset.id, box);
     });
   } catch (err) {
-    S.renderListError(S.sesiListError, err.message, loadSesiList);
+    S.renderListError(S.sesiListError, pesanError(err), loadSesiList);
   } finally {
     S.sesiListLoading.style.display = 'none';
   }
@@ -5735,7 +5736,7 @@ async function deleteSesi(id, nama, btn) {
     if (S.subtabRiwayat && S.subtabRiwayat.classList.contains('active')) loadRiwayatList(true);
     if (typeof S.loadTodoInbox === 'function') S.loadTodoInbox(true);
   } catch (err) {
-    S.showToast('Gagal hapus sesi: ' + err.message, 'error');
+    S.showToast('Gagal hapus sesi: ' + pesanError(err), 'error');
     if (btn) btn.disabled = false;
   }
 }
@@ -5846,7 +5847,7 @@ async function openSesi(id, opts) {
       console.warn('konversian: auto-resume sesi gagal', err);
       return;
     }
-    S.showToast('Gagal membuka sesi: ' + err.message, 'error');
+    S.showToast('Gagal membuka sesi: ' + pesanError(err), 'error');
   }
 }
 
@@ -6095,7 +6096,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
     S.recordStatus.textContent = (revisiKe > 0 ? `Tersimpan sebagai REV${revisiKe} ✓` : 'Tersimpan ✓') + ' — menyinkronkan ke Sheet…';
     S.recordStatus.style.color = 'var(--success)';
   } catch (err) {
-    S.recordStatus.textContent = 'Gagal: ' + err.message;
+    S.recordStatus.textContent = 'Gagal: ' + pesanError(err);
     S.recordStatus.style.color = 'var(--danger)';
     S.recordSubmitBtn.disabled = false;
     S.recordSubmitBtn.textContent = 'Record & selesaikan sesi';
@@ -6194,7 +6195,7 @@ S.recordSubmitBtn.addEventListener('click', async () => {
   } catch (err) {
     S.finishState?.(false);
     // Sheet gagal BUKAN berarti semuanya gagal — data sudah aman di Supabase.
-    S.recordStatus.textContent = 'Tersimpan di sistem ✓, tapi gagal sync ke Sheet: ' + err.message;
+    S.recordStatus.textContent = 'Tersimpan di sistem ✓, tapi gagal sync ke Sheet: ' + pesanError(err);
     S.recordStatus.style.color = 'var(--danger)';
     S.recordSubmitBtn.disabled = false;
     S.recordSubmitBtn.textContent = 'Coba Sync ke Sheet Lagi';
@@ -6483,7 +6484,7 @@ async function convManualSearch(i, qRaw) {
   }
   if (mySeq !== S.convManualSeq[i]) return; // udah ada ketikan baru nyusul, buang hasil basi ini
   S.convManualResults[i] = error
-    ? { error: error.message || JSON.stringify(error) }
+    ? { error: pesanError(error) }
     : { items: S.filterFirm(data || [], S.modeSwastaOutput).slice(0, 6) }; // sinyal kontekstual, bukan halaman browse penuh
   patchConvRow(i, { keepFocus: true });
 }

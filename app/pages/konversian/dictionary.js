@@ -1,4 +1,5 @@
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { brandTarget, pisahBrand, gabungUnik, ringkasBrandLain, labelBrandTombol, brandTagHtml } from './saran-brand.js';
 import { kunciBrand } from '../../../shared/brand-identitas.js';
 
@@ -410,7 +411,7 @@ async function loadDictionary() {
     dictTableWrap.style.display = 'block';
     renderDictPagination();
   } catch (err) {
-    S.renderListError(dictError, err.message, loadDictionary);
+    S.renderListError(dictError, pesanError(err), loadDictionary);
     dictLastTotal = 0;
     renderDictPagination();
   } finally {
@@ -567,7 +568,7 @@ async function openDictionaryDetail(istilah) {
       `).join('');
     }
   } catch (err) {
-    dictModalError.textContent = err.message;
+    dictModalError.textContent = pesanError(err);
     dictModalError.style.display = 'block';
   } finally {
     dictModalLoading.style.display = 'none';
@@ -616,7 +617,7 @@ dictModalList.addEventListener('click', async (e) => {
     await openDictionaryDetail(dictModalCurrentIstilah);
     loadDictionary(); // status/jumlah produk di tabel utama bisa ikut geser
   } catch (err) {
-    S.showToast('Gagal: ' + err.message, 'error');
+    S.showToast('Gagal: ' + pesanError(err), 'error');
     btn.disabled = false;
   }
 });
@@ -637,7 +638,7 @@ dictModalHiddenList.addEventListener('click', async (e) => {
     await openDictionaryDetail(dictModalCurrentIstilah);
     loadDictionary();
   } catch (err) {
-    S.showToast('Gagal: ' + err.message, 'error');
+    S.showToast('Gagal: ' + pesanError(err), 'error');
     btn.disabled = false;
   }
 });
@@ -667,7 +668,7 @@ dictModalAddInput.addEventListener('input', () => {
       `).join('');
     } catch (err) {
       dictModalAddResults.style.display = 'block';
-      dictModalAddResults.innerHTML = `<div class="dict-add-note error">${S.escapeHtmlAttr(err.message)}</div>`;
+      dictModalAddResults.innerHTML = `<div class="dict-add-note error">${S.escapeHtmlAttr(pesanError(err))}</div>`;
     }
   }, 300);
 });
@@ -689,7 +690,7 @@ dictModalAddResults.addEventListener('click', async (e) => {
     await openDictionaryDetail(dictModalCurrentIstilah);
     loadDictionary();
   } catch (err) {
-    S.showToast('Gagal: ' + err.message, 'error');
+    S.showToast('Gagal: ' + pesanError(err), 'error');
     row.disabled = false;
   }
 });
@@ -1031,7 +1032,7 @@ async function openSphRiwayatModal(sesiId, namaRs) {
       });
     });
   } catch (err) {
-    list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--danger)">${S.escapeHtmlAttr(err.message)}</div>`;
+    list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--danger)">${S.escapeHtmlAttr(pesanError(err))}</div>`;
   }
 }
 S.openSphRiwayatModal = openSphRiwayatModal;
@@ -1176,7 +1177,7 @@ async function openKonversiRiwayatModal(sesiId, namaRs) {
       });
     });
   } catch (err) {
-    list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--danger)">${S.escapeHtmlAttr(err.message)}</div>`;
+    list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--danger)">${S.escapeHtmlAttr(pesanError(err))}</div>`;
   }
 }
 S.openKonversiRiwayatModal = openKonversiRiwayatModal;
@@ -1299,7 +1300,7 @@ async function muatRevisiKeClipboard(idx, btnEl) {
       S.showToast(`${notFound.length} produk tidak ada lagi di katalog`, 'warning', { detail: `${notFound.slice(0, 3).join(', ')}${notFound.length > 3 ? ', …' : ''}. Gambar, link, dan badge stok tidak ikut terbawa; nama, qty, dan harga tetap dari catatan lama.` });
     }
   } catch (err) {
-    S.showToast('Gagal muat revisi ke clipboard: ' + err.message, 'error');
+    S.showToast('Gagal muat revisi ke clipboard: ' + pesanError(err), 'error');
     if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalLabel; }
   }
 }

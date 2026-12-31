@@ -6,6 +6,7 @@
 // crudAlert/renderPgBar TETAP diimport langsung dari ui-utils.js (bukan
 // lewat S) karena keduanya sama-sama sudah level module, gak perlu
 // nebeng S. Logic di dalam TIDAK diubah sama sekali.
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, crudConfirm, crudAlert, renderPgBar, guardHapus, barisTerhapus } from './ui-utils.js';
 import { orIlike } from '../../../shared/api.js';
 import { createDataTable, NIL_HTML } from '../../../shared/data-table.js';
@@ -31,7 +32,7 @@ async function loadAkdDistinctValues(){
   // penuh di Postgres lewat get_akd_distinct_filters.
   const { data, error } = await S.sb.rpc('get_akd_distinct_filters');
   if (error) {
-    showToast('Gagal memuat opsi golongan/status AKD: ' + error.message, true);
+    showToast('Gagal memuat opsi golongan/status AKD: ' + pesanError(error), true);
     return;
   }
   akdDistinct.golongan = data?.golongan || [];
@@ -131,7 +132,7 @@ async function loadAkd(page){
   // Urutan + filter kolom dikerjakan server (shared/data-table.js), jadi paging tetap benar.
   const { data, error, count } = await akdDt.applyQuery(query).range(from, to);
   if (myReq !== akdReq) return;
-  if (error) { akdDt.showState(tbody, 'Gagal memuat: ' + error.message); return; }
+  if (error) { akdDt.showState(tbody, 'Gagal memuat: ' + pesanError(error)); return; }
   const rows = data || [], total = count || 0;
 
   countEl.textContent = total.toLocaleString('id-ID') + ' AKD' + (q ? ` untuk "${q}"` : '') + (akdDt.hasFilters() ? ' (terfilter)' : '');
@@ -181,7 +182,7 @@ async function openEditAkd(id){
   akdModalOverlay.classList.add('open');
 
   const { data: r, error } = await S.sb.from('akd').select(AKD_COLUMNS).eq('id', id).single();
-  if (error) { showToast('Gagal memuat AKD: ' + error.message, true); closeAkdModal(); return; }
+  if (error) { showToast('Gagal memuat AKD: ' + pesanError(error), true); closeAkdModal(); return; }
 
   document.getElementById('akdModalTitle').textContent = 'Edit AKD';
   document.getElementById('akdModalSub').textContent = r.no_akd || '';
@@ -251,7 +252,7 @@ async function saveAkd() {
   }
   if (error) {
     if (error.code === '23505') { showToast('No. AKD ini sudah terdaftar', true); return; }
-    showToast('Gagal menyimpan AKD: ' + error.message, true); return;
+    showToast('Gagal menyimpan AKD: ' + pesanError(error), true); return;
   }
   showToast('AKD tersimpan');
   if (S.markProdukStale) S.markProdukStale({ distinct: true }); // status / masa berlaku / golongan produk terkait bisa ikut berubah
@@ -276,7 +277,7 @@ document.getElementById('deleteAkdBtn').addEventListener('click', async () => {
   }
   if (!await crudConfirm('Hapus AKD ini? Tindakan ini tidak bisa dibatalkan.', { danger: true, okLabel: 'Ya, Hapus' })) return;
   const delRes = await S.sb.from('akd').delete().eq('id', id).select('id');
-  if (delRes.error) { showToast('Gagal hapus AKD: ' + delRes.error.message, true); return; }
+  if (delRes.error) { showToast('Gagal hapus AKD: ' + pesanError(delRes.error), true); return; }
   if (!barisTerhapus(delRes)) { showToast('AKD tidak terhapus', true, { detail: 'Akun ini tidak punya izin, atau datanya sudah hilang.' }); return; }
   showToast('AKD dihapus');
   closeAkdModal();

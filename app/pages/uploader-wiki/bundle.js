@@ -8,6 +8,7 @@
 //
 // Helper umum (loadScript, token, logo, loader gambar bucket) diambil dari spek-maker/index.js lewat getBulkDeps().
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildSpekPdf, loadSpekFonts } from '../spek-maker/pdf.js';
 import { buildStrukturPdf, loadStrukturFonts } from '../spek-maker/struktur-pdf.js';
 import { buatItem } from '../spek-maker/struktur-harga.js';
@@ -170,7 +171,7 @@ export async function buildOperatorZip(deps, rend, { label, batchId, records, se
       zip.file('THUMBNAILS/' + rec.row[8], thumb);
       okRows.push(rec.row);
     } catch (err) {
-      gagal.push(`${kode}: ${err.message || 'gagal'}`);
+      gagal.push(`${kode}: ${pesanError(err)}`);
     }
     done += 1;
     if (onProgress) onProgress(done, records.length);

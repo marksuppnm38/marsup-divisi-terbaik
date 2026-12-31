@@ -14,6 +14,8 @@
 // diuji dengan Supabase tiruan (klasifikasi.test.mjs) dan halaman Produk tetap jalan kalau migrasinya belum dijalankan
 // (hanya kolom / filter klasifikasi yang kosong, dengan pesan yang menjelaskan).
 
+import { pesanError } from '../../../shared/pesan-error.js';
+
 export const KAT = {
   'SET': 'Set instrumen', 'INSTRUMEN SATUAN': 'Instrumen satuan', 'ELEKTROMEDIS': 'Elektromedis',
   'ALAT LABORATORIUM': 'Alat laboratorium', 'PENUNJANG MEDIS': 'Penunjang medis', 'BMHP': 'BMHP', 'UNIT': 'Unit lainnya',
@@ -58,7 +60,7 @@ export function rpcBelumTerpasang(err) {
 }
 export function pesanKlasifikasi(err) {
   if (rpcBelumTerpasang(err)) return 'Kategori & spesialisasi belum aktif di database. Jalankan supabase/2026-11-22_klasifikasi_kolom_produk.sql di Supabase SQL Editor (lalu backfill_klasifikasi_produk), kemudian muat ulang.';
-  return 'Gagal memuat kategori & spesialisasi: ' + ((err && err.message) || err);
+  return 'Gagal memuat kategori & spesialisasi: ' + pesanError(err);
 }
 
 // ---------- penyimpanan di memori ----------

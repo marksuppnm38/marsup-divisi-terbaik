@@ -35,6 +35,7 @@
 //     bukan di elemen dalam. Kalau tidak dilepas, klik/tombol di modul lain ikut menjalankan
 //     handler modul ini (banyak modul memakai data-action yang sama) -- lihat bindings/detachListeners.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { SPEK_MAKER_MARKUP } from './markup.js';
 import { buildSpekPdf, loadSpekFonts, fileSafeName } from './pdf.js';
@@ -455,7 +456,7 @@ async function previewItem(it, opts = {}) {
     markPreviewing();
     if (!opts.silent) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
-    toast(err.message || 'Gagal membuat preview', 'error');
+    toast(pesanError(err), 'error');
   } finally {
     previewBusy = false;
     if (btn) btn.classList.remove('is-loading');
@@ -525,7 +526,7 @@ async function downloadAll() {
       toast('PDF terunduh');
     }
   } catch (err) {
-    toast(err.message || 'Gagal membuat PDF', 'error');
+    toast(pesanError(err), 'error');
   } finally {
     btn.disabled = false;
     btn.classList.remove('is-loading');
@@ -589,7 +590,7 @@ async function resolveCodes() {
     renderList();
     await loadImagesFor(items.filter((i) => i.found), myRun);
   } catch (err) {
-    toast(err.message || 'Gagal mengambil data', 'error');
+    toast(pesanError(err), 'error');
   } finally {
     if (alive) setResolving(false);
   }
@@ -609,7 +610,7 @@ async function onFilePicked(file) {
     renderRow(it);
     schedulePreviewRefresh(it);
   } catch (err) {
-    toast(err.message || 'Gagal membaca gambar', 'error');
+    toast(pesanError(err), 'error');
   }
 }
 

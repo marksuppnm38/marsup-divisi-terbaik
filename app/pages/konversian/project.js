@@ -1,3 +1,4 @@
+import { pesanError } from '../../../shared/pesan-error.js';
 import { namaSesiInternal } from './sesi-identitas.js';
 // Tab "Project" di Konversian.
 //
@@ -294,7 +295,7 @@ export function installProject(S) {
       return 'Tabel project belum ada — jalankan migration-project-konversi.sql lalu migration-project-transaksi.sql di Supabase dulu.';
     if (err && (err.code === 'PGRST204' || err.code === '42703' || /project_id|transaksi_id/i.test(m)))
       return 'Kolom project/transaksi belum ada — jalankan migration-project-konversi.sql lalu migration-project-transaksi.sql di Supabase dulu.';
-    return m || 'Terjadi kesalahan.';
+    return pesanError(err);
   }
   const fail = (prefix, err) => { console.error(prefix, err); S.showToast(`${prefix}: ${friendly(err)}`, 'error'); };
   const idOk = (x) => /^[\w-]+$/.test(String(x));

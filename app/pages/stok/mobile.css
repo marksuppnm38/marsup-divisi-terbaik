@@ -28,6 +28,7 @@
   #app-root .stk-head-actions .stk-btn { flex: 1 1 0; }
   #app-root .stk-gap { min-height: var(--tap); }
   #app-root .stk-sort { min-height: 32px; }
+  #app-root .stk-head h1 { display: none; } /* nama halaman sudah ada di topbar */
   #app-root .file-row .mini-btn { min-width: var(--tap); }
 
   #app-root .precheck { gap: 6px 20px; }
@@ -85,8 +86,10 @@
     display: inline;
     margin-right: 6px;
     font-family: var(--font-body);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 400;
     color: var(--text-muted);
   }
 }
+
+@media (max-width:640px){#app-root .stk-hint .link-btn{display:inline-flex;align-items:center;min-height:32px}}

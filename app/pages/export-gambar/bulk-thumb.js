@@ -148,6 +148,7 @@ function parseLines(raw, maxImages) {
   return out;
 }
 
+import { pesanError } from '../../../shared/pesan-error.js';
 export function mountBulkThumb(panel, deps) {
   const {
     toast, TEMPLATES, getTemplateImage, loadImageWithRetry, removeBackgroundHighQuality,
@@ -325,7 +326,7 @@ export function mountBulkThumb(panel, deps) {
       setProgress(0, 0, '');
     } catch (err) {
       setProgress(0, 0, '');
-      toast(err.message || 'Gagal memeriksa kode', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
     }
@@ -384,7 +385,7 @@ export function mountBulkThumb(panel, deps) {
               berhasil++;
               canvas.width = canvas.height = 0; // bebaskan memori
             } catch (err) {
-              r.reasons = ['gagal memuat/merender: ' + (err.message || 'error')];
+              r.reasons = ['gagal memuat/merender: ' + pesanError(err)];
               r.ok = false;
               gagal.push(r.tokens.join('+'));
             }
@@ -407,7 +408,7 @@ export function mountBulkThumb(panel, deps) {
       else toast(`Selesai: ${berhasil} PNG terunduh`, 'success');
     } catch (err) {
       setProgress(0, 0, '');
-      toast(err.message || 'Gagal memproses', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
     }

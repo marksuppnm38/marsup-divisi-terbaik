@@ -11,7 +11,7 @@
 .uw-page .uw-group { margin-top: 14px; }
 .uw-page .uw-row { display: grid; grid-template-columns: 180px 1fr; gap: 14px; }
 .uw-page .uw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.uw-page .uw-chip { border: 1px solid var(--border-strong); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none; }
+.uw-page .uw-chip { border: 1px solid var(--border-strong); border-radius: var(--r-pill); padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none; }
 .uw-page .uw-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .uw-page .uw-list { margin-top: 12px; max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .uw-page .uw-item { display: grid; grid-template-columns: 22px 190px 1fr; gap: 8px; padding: 5px 10px; font-size: 12px; align-items: center; border-bottom: 1px solid var(--border); }
@@ -29,9 +29,9 @@
   .uw-page .uw-item { grid-template-columns: 22px 1fr; }
 }
 .uw-page .uw-query { width: 100%; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 12px; margin-top: 4px; }
-.uw-page .uw-tag { font-size: 10px; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0 6px; margin-left: 6px; color: var(--text-secondary); white-space: nowrap; }
+.uw-page .uw-tag { font-size: 11px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); padding: 0 6px; margin-left: 6px; color: var(--text-secondary); white-space: nowrap; }
 .uw-page .uw-tag.warn { border-color: #d97706; color: #d97706; }
-.uw-page .uw-sel { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border-strong); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+.uw-page .uw-sel { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border-strong); border-radius: var(--r-pill); padding: 2px 4px 2px 10px; font-size: 11px; font-family: 'JetBrains Mono', monospace; }
 .uw-page .uw-sel button { border: 0; background: none; cursor: pointer; color: inherit; font-size: 14px; line-height: 1; }
 
 /* ---- Bagian 2: Pengaturan & pemetaan AKD ---- */
@@ -90,7 +90,7 @@
 .uw-page .uw-sub > summary::-webkit-details-marker { display: none; }
 .uw-page .uw-sub > summary::before { content: ''; width: 6px; height: 6px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
 .uw-page .uw-sub[open] > summary::before { transform: rotate(45deg); }
-.uw-page .uw-count { font-size: 11px; font-weight: 500; color: var(--text-muted); background: var(--surface-2, var(--bg)); border-radius: 999px; padding: 0 7px; }
+.uw-page .uw-count { font-size: 11px; font-weight: 500; color: var(--text-muted); background: var(--surface-2, var(--bg)); border-radius: var(--r-pill); padding: 0 7px; }
 .uw-page .uw-find { width: 100%; max-width: 320px; box-sizing: border-box; margin: 10px 0 4px; }
 
 @media (max-width: 760px) {
@@ -119,3 +119,6 @@
 @media (max-width: 640px) {
   .uw-page .uw-main { padding-bottom: calc(var(--msh-space, 0px) + 16px); }
 }
+
+/* HP: nama halaman sudah tampil di header, jadi judul besar disembunyikan. */
+@media (max-width: 640px) { .uw-page h1.content-title { display: none; } }

@@ -1,5 +1,6 @@
 // Tab "Family": kode asli KLS & Aesculap yang berpasangan, per brand. PM yang memutuskan setara atau bukan.
 // Kartu dan modal Bandingkan memakai modul yang sama dengan Konversian (shared/kartu-produk.js, konversian/set-banding.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, crudConfirm } from './ui-utils.js';
 import { exportGudang } from './family-gudang.js';
 import { familyPerKode, statusFamily as statusPura, progres as hitungProgres, potret, kumpulanKata, barisSisi, kartuReviewHtml } from './family-review.js';
@@ -115,7 +116,7 @@ export function installFamily(S) {
   // dibungkus akar bernama sama. Aman: Konversian diparkir sebagai fragmen lepas (keepalive), tidak pernah satu dokumen
   // dengan halaman ini. Akar dipasang SEKALI dan tidak ikut digambar ulang, jadi overlay yang terbuka tidak terhapus render().
   const host = () => document.getElementById('viewFamily');
-  host().innerHTML = '<div id="app-root" class="fam-akar"><div id="famMount"></div></div>';
+  host().innerHTML = '<div class="content-head"><div class="content-title">Family</div></div><div id="app-root" class="fam-akar"><div id="famMount"></div></div>';
   const mount = host().querySelector('#famMount');
   const el = () => mount;
   const perKode = (kode) => st.produk.get(kode) || null;
@@ -213,7 +214,7 @@ export function installFamily(S) {
       render();
       return true;
     } catch (e) {
-      el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Gagal memuat family: ${esc(e.message)}</div>`;
+      el().innerHTML = `<style>${CSS}</style><div class="fam-kosong">Gagal memuat family: ${esc(pesanError(e))}</div>`;
     }
   }
 
@@ -229,7 +230,7 @@ export function installFamily(S) {
   async function tulis(f, status, daftar) {
     const baris = daftar.map((d) => ({ kunci: d.kunci, ids: d.ids, status: d.status ?? status }));
     const { error } = await S.sb.rpc('putuskan_kode', { p_baris: baris });
-    if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
+    if (error) { showToast('Gagal menyimpan: ' + pesanError(error), 'error'); return false; }
     baris.forEach((d) => d.ids.forEach((id) => st.status.set(d.kunci + '#' + id, d.status)));
     return true;
   }
@@ -317,7 +318,7 @@ export function installFamily(S) {
     render();
     const rows = tampilkan().flatMap((f) => [...f.kls, ...f.aesculap]).flatMap((b) => [b, ...b.varian]).filter((p) => p.harga_ekat === undefined);
     if (!rows.length) return;
-    try { await Promise.all([harga(rows), stok(rows)]); } catch (e) { showToast('Harga/stok gagal dimuat: ' + e.message, 'error'); }
+    try { await Promise.all([harga(rows), stok(rows)]); } catch (e) { showToast('Harga/stok gagal dimuat: ' + pesanError(e), 'error'); }
     render();
   }
 
@@ -396,7 +397,7 @@ export function installFamily(S) {
       await exportGudang(putus.map((f) => ({ nama: f.nama, brand: f.brand, status: statusFamily(f), catatan: f.catatanList, produk: [...f.aesculap, ...f.kls].flatMap((b) => (b.varian.length ? b.varian : [b])) })),
         { denganGambar: st.gambar }, (n, total) => { tombol.textContent = `Menyiapkan gambar ${n}/${total}`; });
     } catch (e) {
-      showToast('Export gagal: ' + e.message, 'error');
+      showToast('Export gagal: ' + pesanError(e), 'error');
     }
     render();
   }
@@ -448,7 +449,7 @@ export function installFamily(S) {
         if (error) throw error;
         return (await load()) ? lengkapi() : undefined;
       }
-    } catch (e) { showToast('Gagal mencocokkan: ' + e.message, 'error'); }
+    } catch (e) { showToast('Gagal mencocokkan: ' + pesanError(e), 'error'); }
     render();
   }
 

@@ -4,6 +4,7 @@
 // (verifikasi server sebelum batch panjang).
 // Listener document/window (click, resize, keydown, beforeunload) WAJIB dilepas di unmount().
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { CRUD_PRODUK_MARKUP } from './markup.js';
 import { showToast, crudConfirm, crudAlert, renderPgBar, parseLinkV6, isAkdPlaceholder, sembunyikanAkdPlaceholder, guardHapus, barisTerhapus } from './ui-utils.js';
 import { createGlobalBindings, perluSegarkan, adaDraft } from './siklus-hidup.js';
@@ -117,7 +118,7 @@ function ensureVendorScripts() {
 const SHARED_LINKS = [
   { id: 'shared-jetbrains-mono-crud', href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -397,8 +398,8 @@ export async function mount(container, initialSub, initialParam) {
 // (export top-level) yang meneruskan ke switchView() lewat `_switchView`. switchView() tetap nested di mount()
 // karena memakai referensi DOM dari closure itu. Key view = id di CRUD_PRODUK_SUBNAV.
 const CRUD_VIEW_LABELS = {
-  produk: 'Products',
-  set: 'Sets',
+  produk: 'Produk',
+  set: 'Set',
   akd: 'AKD',
   kfa: 'KFA',
   bulk: 'Bulk Edit',
@@ -537,7 +538,7 @@ async function loadLog(page){
   query = query.range(from, to);
 
   const { data, error, count } = await query;
-  if (error) { logList.innerHTML = `<div style="color:var(--rust);padding:14px;">Gagal memuat log: ${escapeHtml(error.message)}</div>`; return; }
+  if (error) { logList.innerHTML = `<div style="color:var(--rust);padding:14px;">Gagal memuat log: ${escapeHtml(pesanError(error))}</div>`; return; }
   const total = count || 0;
   renderPgBar(document.getElementById('logPagination'), {
     page: logPage, pageSize: LOG_PAGE_SIZE, total,
@@ -1032,7 +1033,7 @@ async function loadProdukDistinctValues(){
     const { data, error } = await sb.rpc('get_produk_distinct_filters');
     if (error) {
       // masih punya cache (walau basi) -> pakai saja, jangan ganggu user dengan toast
-      if (!cached) showToast('Gagal memuat opsi filter: ' + error.message, true);
+      if (!cached) showToast('Gagal memuat opsi filter: ' + pesanError(error), true);
       return;
     }
     applyData(data);
@@ -1049,7 +1050,7 @@ async function ensureProdukHargaSet(){
   // pas produk_harga sudah 22 ribu baris (2 ribu produk salah kelihatan "belum ada harga").
   const { data, error } = await sb.rpc('get_produk_harga_ids');
   if (error) {
-    showToast('Gagal cek ketersediaan harga: ' + error.message, true);
+    showToast('Gagal cek ketersediaan harga: ' + pesanError(error), true);
     produkHargaIdSet = new Set();
     return;
   }
@@ -1108,7 +1109,7 @@ async function ensureVerifiedRows(){
   }
   const res = await Promise.all(jobs);
   const bad = res.find(r => r.error);
-  if (bad) { showToast('Gagal memuat produk Verified: ' + bad.error.message, true); return null; }
+  if (bad) { showToast('Gagal memuat produk Verified: ' + pesanError(bad.error), true); return null; }
   produkVerifiedRows = res.flatMap(r => r.data || [])
     .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   return produkVerifiedRows;
@@ -1229,7 +1230,7 @@ document.getElementById('f_verified').addEventListener('change', async (e) => {
     }
   }
   if (error && error.code !== '23505') { // 23505 = sudah ada (mis. keburu ditandai sync) -> anggap sukses
-    showToast('Gagal mengubah status Verified: ' + error.message, true);
+    showToast('Gagal mengubah status Verified: ' + pesanError(error), true);
     cb.checked = !want; cb.disabled = false;
     return;
   }
@@ -1381,7 +1382,7 @@ async function loadProduk(q, page, opts){
     // Filter klasifikasi butuh cache seluruh katalog SEBELUM jalur manapun memasang filter (search / Verified / Keluarga / client).
     const k = await ensureKlas();
     if (mySeq !== produkLoadSeq) return;
-    if (!k.ok) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">${escapeHtml(k.message)}</td></tr>`); return; }
+    if (!k.ok) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">${escapeHtml(pesanError(k))}</td></tr>`); return; }
   }
   const needsStok = produkActiveFilters.some(f => f.dim === 'stok');
   // Jalur yang menyaring di client (search / chip Verified / Keluarga / klasifikasi) membaca produkVerifiedIdSet lewat matcher,
@@ -1412,14 +1413,14 @@ async function loadProduk(q, page, opts){
       if (!fastSearchOk) {
       if (listErr) console.warn('search_produk_list gagal, fallback ke 2 langkah:', listErr.message);
       const { data: rpcData, error: rpcErr } = await sb.rpc('search_produk_dengan_harga', { q: qq, p_tipe: null, only_akd: false, only_kfa: false });
-      if (rpcErr) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal mencari: ${escapeHtml(rpcErr.message)}</td></tr>`); return; }
+      if (rpcErr) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal mencari: ${escapeHtml(pesanError(rpcErr))}</td></tr>`); return; }
       const kodeList = (rpcData || []).map(r => r.kode_produk);
       if (kodeList.length === 0) { produkSearchRawRows = []; }
       else {
         const { data: fullRows, error: fullErr } = await sb.from('produk')
           .select(PRODUK_LIST_COLUMNS)
           .in('kode_produk', kodeList);
-        if (fullErr) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(fullErr.message)}</td></tr>`); return; }
+        if (fullErr) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(pesanError(fullErr))}</td></tr>`); return; }
         const byKode = Object.fromEntries((fullRows || []).map(r => [r.kode_produk, r]));
         produkSearchRawRows = kodeList.map(k => byKode[k]).filter(Boolean);
       }
@@ -1487,7 +1488,7 @@ async function loadProduk(q, page, opts){
     // Urut sama dengan list biasa (terakhir diubah dulu).
     const { rows: kRows, error: kErr } = await fetchRowsByKlas(sb, produkActiveFilters, PRODUK_LIST_COLUMNS);
     if (mySeq !== produkLoadSeq) return;
-    if (kErr) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(kErr.message || String(kErr))}</td></tr>`); return; }
+    if (kErr) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(pesanError(kErr))}</td></tr>`); return; }
     if (needsStok && !(await ensureStokForIds(kRows.map(r => r.id)))) {
       showToast('Gagal memuat status stok — pastikan SQL migrasi stok sudah dijalankan.', true);
     }
@@ -1509,14 +1510,14 @@ async function loadProduk(q, page, opts){
         server, sort: produkSort, page: produkPage, pageSize: PRODUK_PAGE_SIZE,
       });
       if (mySeq !== produkLoadSeq) return;
-      if (res.error) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(res.error.message || String(res.error))}</td></tr>`); return; }
+      if (res.error) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(pesanError(res.error))}</td></tr>`); return; }
       rows = res.rows;
       total = res.total;
       produkCurrentFilteredFull = null; // export menarik ulang lewat muatSemuaLangsung (lihat getRowsToExport)
     } else {
       const all = await muatSemuaLangsung();
       if (mySeq !== produkLoadSeq) return;
-      if (all.error) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(all.error.message || String(all.error))}</td></tr>`); return; }
+      if (all.error) { labelHasil('Gagal memuat'); gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(pesanError(all.error))}</td></tr>`); return; }
       produkCurrentFilteredFull = all.rows;
       total = all.rows.length;
       rows = all.rows.slice((produkPage - 1) * PRODUK_PAGE_SIZE, produkPage * PRODUK_PAGE_SIZE);
@@ -1537,7 +1538,7 @@ async function loadProduk(q, page, opts){
       const stokBelumMigrasi = needsStok && (error.code === 'PGRST202' || /p_stok/.test(error.message || ''));
       gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">${stokBelumMigrasi
         ? 'Filter Stok belum aktif di database. Jalankan <code>sql/01_stok_filter_produk.sql</code> di Supabase SQL Editor, lalu muat ulang.'
-        : 'Gagal memuat: ' + escapeHtml(error.message)}</td></tr>`);
+        : 'Gagal memuat: ' + escapeHtml(pesanError(error))}</td></tr>`);
       return;
     }
     rows = data?.rows || [];
@@ -1559,7 +1560,7 @@ async function loadProduk(q, page, opts){
         .range(from, to);
     }
     const { data, error, count } = res;
-    if (error) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(error.message)}</td></tr>`); return; }
+    if (error) { gagalMuat(`<tr class="state-row"><td colspan="${colKit.span()}">Gagal memuat: ${escapeHtml(pesanError(error))}</td></tr>`); return; }
     rows = data || [];
     if (count == null && reuseTotal) total = produkTotalCache.total;
     else { total = count || 0; produkTotalCache = { key: produkActiveFilter, total, t: Date.now() }; }
@@ -1887,7 +1888,7 @@ function renderProdukFilterPopStep1(){
 }
 async function bukaDimensiFilter(dimKey){
   if (dimKey === 'keluarga') await ensureKeluargaOptions(); // ratusan opsi, dimuat sekali saat dimensi pertama kali dibuka
-  if ((PRODUK_FILTER_DIMS.find(d => d.key === dimKey) || {}).klas) { const k = await ensureKlas(); if (!k.ok) showToast(k.message, true); } // opsi Kategori / Spesialisasi dari cache klasifikasi
+  if ((PRODUK_FILTER_DIMS.find(d => d.key === dimKey) || {}).klas) { const k = await ensureKlas(); if (!k.ok) showToast(pesanError(k), true); } // opsi Kategori / Spesialisasi dari cache klasifikasi
   renderProdukFilterPopStep2(dimKey);
 }
 // "Pilih nilai…" di menu header kolom: buka popover "+ Tambah Filter" langsung di dimensi kolom itu (state filter yang sama).
@@ -2039,7 +2040,7 @@ async function getRowsToExport(){
     if (produkCurrentFilteredFull) rowsToExport = produkCurrentFilteredFull;
     else {
       const all = await muatSemuaLangsung();
-      if (all.error) { showToast('Gagal export: ' + (all.error.message || all.error), true); return null; }
+      if (all.error) { showToast('Gagal export: ' + pesanError(all.error), true); return null; }
       rowsToExport = all.rows;
     }
   } else {
@@ -2053,7 +2054,7 @@ async function getRowsToExport(){
       p_page: 1,
       p_page_size: null,
     });
-    if (error) { showToast('Gagal export: ' + error.message, true); return null; }
+    if (error) { showToast('Gagal export: ' + pesanError(error), true); return null; }
     rowsToExport = data?.rows || [];
   }
   return rowsToExport;
@@ -2088,7 +2089,7 @@ function buildFilterFilenameTag(){
 // kena limit panjang query PostgREST kalau id-nya ratusan/ribuan.
 async function fetchHargaLatestMap(produkIds){
   try { return await fetchHargaLatestMapShared(sb, produkIds); }
-  catch (e) { showToast(e.message, true); return null; }
+  catch (e) { showToast(pesanError(e), true); return null; }
 }
 
 // ---- Ambil No. AKD per produk (bisa >1 AKD per produk -> digabung koma).
@@ -2101,7 +2102,7 @@ async function fetchAkdNoMap(produkIds, opts = {}){
     const { data, error } = await sb.from('produk_akd')
       .select('produk_id, akd:akd_id(no_akd)')
       .in('produk_id', chunk);
-    if (error) { if (!opts.silent) showToast('Gagal ambil data AKD: ' + error.message, true); return null; }
+    if (error) { if (!opts.silent) showToast('Gagal ambil data AKD: ' + pesanError(error), true); return null; }
     (data || []).forEach(l => {
       const no = l.akd && l.akd.no_akd;
       if (!no) return;
@@ -2165,7 +2166,7 @@ async function siapkanSalinan(rows){
 }
 
 async function exportTampilanIni(){
-  try { await ensureXlsx(); } catch (e) { showToast('Gagal memuat library Excel: ' + e.message, true); return; }
+  try { await ensureXlsx(); } catch (e) { showToast('Gagal memuat library Excel: ' + pesanError(e), true); return; }
   await ensureVerifiedSet(); // kolom "Verified" baca produkVerifiedIdSet
   if (produkActiveFilters.some(f => f.dim === 'harga')) await ensureProdukHargaSet();
   const siapJual = !!document.getElementById('produkExportSiapJual')?.checked;
@@ -2561,7 +2562,7 @@ cmdkInput.addEventListener('input', () => {
     cmdkCtl = new AbortController();
     const { data, error } = await sb.rpc('search_produk_dengan_harga', { q, p_tipe: null, only_akd: false, only_kfa: false }).abortSignal(cmdkCtl.signal);
     if (mySeq !== cmdkSeq) return;
-    if (error) { cmdkList.innerHTML = `<div class="cmdk-empty">Gagal mencari: ${escapeHtml(error.message)}</div>`; return; }
+    if (error) { cmdkList.innerHTML = `<div class="cmdk-empty">Gagal mencari: ${escapeHtml(pesanError(error))}</div>`; return; }
     cmdkResults = (data || []).slice(0, 10);
     cmdkActiveIdx = cmdkResults.length ? 0 : -1;
     renderCmdkList();
@@ -3199,7 +3200,7 @@ async function openEdit(produkId, opts = {}){
 
   const { data: p, error } = await sb.from('produk').select('*').eq('id', produkId).single();
   if (session !== modalSession) return; // modal ditutup / pindah produk selagi memuat -> buang hasil basi
-  if (error) { showToast('Gagal memuat produk: ' + error.message, true); closeModal(); return; }
+  if (error) { showToast('Gagal memuat produk: ' + pesanError(error), true); closeModal(); return; }
 
   document.getElementById('f_kode_asli').value = p.kode_asli || '';
   document.getElementById('f_kode_produk').value = p.kode_produk || '';
@@ -3273,7 +3274,7 @@ async function cekMaster(kodeAsli, silent, session){
   if (!silent) msgEl.innerHTML = `<div class="lookup-msg">Mencari...</div>`;
   const { data, error } = await sb.from('master_produk').select('*').eq('kode_asli', kodeAsli).maybeSingle();
   if (session !== undefined && session !== modalSession) return; // hasil basi dari modal sebelumnya
-  if (error) { msgEl.innerHTML = `<div class="lookup-msg notfound">Gagal cek: ${escapeHtml(error.message)}</div>`; return; }
+  if (error) { msgEl.innerHTML = `<div class="lookup-msg notfound">Gagal cek: ${escapeHtml(pesanError(error))}</div>`; return; }
   fieldsEl.style.display = 'block';
   if (data) {
     masterExists = true;
@@ -3372,7 +3373,7 @@ async function checkGambarInstrumen(){
   if (error) {
     badge.className = 'status-pill bad';
     badge.textContent = 'Gagal cek bucket';
-    hint.textContent = error.message;
+    hint.textContent = pesanError(error);
     uploadBtn.innerHTML = '<i class="ti ti-upload"></i> Upload Gambar';
     return;
   }
@@ -3390,7 +3391,7 @@ async function checkGambarInstrumen(){
     } catch (e) {
       badge.className = 'status-pill bad';
       badge.textContent = 'Gagal buat URL preview';
-      hint.textContent = e.message || String(e);
+      hint.textContent = pesanError(e);
     }
     uploadBtn.innerHTML = '<i class="ti ti-refresh"></i> Ganti Gambar';
   } else {
@@ -3427,7 +3428,7 @@ document.getElementById('gambarInstrumenFileInput').addEventListener('change', a
   badge.className = 'status-pill neutral';
   badge.textContent = 'Mengupload...';
   const { error } = await sb.storage.from(GAMBAR_BUCKET).upload(filename, file, { upsert: true, contentType: 'image/png' });
-  if (error) { showToast('Gagal upload: ' + error.message, true); await checkGambarInstrumen(); return; }
+  if (error) { showToast('Gagal upload: ' + pesanError(error), true); await checkGambarInstrumen(); return; }
   // File ditimpa di path yang sama -> buang signed URL yang ke-cache, kalau enggak preview
   // (dan semua halaman lain) tetap nampilin gambar lama sampai TTL 1 jam habis.
   if (typeof window.PNM_invalidateSignedUrl === 'function') window.PNM_invalidateSignedUrl(GAMBAR_BUCKET, filename);
@@ -3451,7 +3452,7 @@ async function loadAkdLinks(produkId, tipe){
     .select('akd_id, akd:akd_id(id, no_akd, nama_akd, tipe_akd)')
     .eq('produk_id', produkId);
   if (produkId !== currentProdukId) return; // hasil basi
-  if (error) { document.getElementById('akdHint').textContent = 'Gagal memuat relasi AKD: ' + error.message; return; }
+  if (error) { document.getElementById('akdHint').textContent = 'Gagal memuat relasi AKD: ' + pesanError(error); return; }
   currentAkdLinks = sembunyikanAkdPlaceholder((data || []).map(r => r.akd).filter(Boolean), a => a.no_akd);
   renderAkdCurrent();
   const mapped = TIPE_TO_AKD[tipe];
@@ -3484,7 +3485,7 @@ async function unlinkAkd(akdId){
   if (!await crudConfirm('Lepas relasi AKD ini dari produk?', { danger: true, okLabel: 'Ya, Lepas' })) return;
   const tipe = document.getElementById('f_tipe').value;
   const delRes = await sb.from('produk_akd').delete().eq('produk_id', currentProdukId).eq('akd_id', akdId).select('akd_id');
-  if (delRes.error) { showToast('Gagal melepas relasi: ' + delRes.error.message, true); return; }
+  if (delRes.error) { showToast('Gagal melepas relasi: ' + pesanError(delRes.error), true); return; }
   if (!barisTerhapus(delRes)) {
     showToast('Relasi tidak terlepas', true, { detail: 'Akun ini tidak punya izin, atau relasinya sudah hilang.' });
     await loadAkdLinks(currentProdukId, tipe);
@@ -3508,7 +3509,7 @@ document.getElementById('akdSearchInput').addEventListener('input', () => {
     let query = sb.from('akd').select('id, no_akd, nama_akd, tipe_akd').or(orIlike(['no_akd', 'nama_akd'], q)).limit(15);
     if (mapped) query = query.eq('tipe_akd', mapped);
     const { data, error } = await query;
-    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(error.message)}</div>`; return; }
+    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(pesanError(error))}</div>`; return; }
     if (!data || data.length === 0) { resEl.innerHTML = `<div class="akd-empty">Tidak ditemukan.</div>`; return; }
     resEl.innerHTML = '';
     data.forEach(a => {
@@ -3526,7 +3527,7 @@ async function linkAkd(akdId, noAkd){
   const { error } = await sb.from('produk_akd').insert({ produk_id: currentProdukId, akd_id: akdId, is_primary: true });
   if (error) {
     if (error.code === '23505') { showToast('AKD ini sudah terhubung ke produk ini'); return; }
-    showToast('Gagal menghubungkan AKD: ' + error.message, true); return;
+    showToast('Gagal menghubungkan AKD: ' + pesanError(error), true); return;
   }
   if (!isAkdPlaceholder(noAkd)) await lepasAkdPlaceholder(currentProdukId);
   showToast('AKD terhubung');
@@ -3551,7 +3552,7 @@ async function refreshAkdFieldsFromDb(){
 async function loadHarga(produkId){
   const { data, error } = await sb.from('produk_harga').select('*').eq('produk_id', produkId).order('tahun', { ascending: false });
   if (produkId !== currentProdukId) return; // hasil basi
-  if (error) { showToast('Gagal memuat harga: ' + error.message, true); return; }
+  if (error) { showToast('Gagal memuat harga: ' + pesanError(error), true); return; }
   hargaRows = data || [];
   renderHargaTable();
 }
@@ -3599,7 +3600,7 @@ function renderHargaGroupInto(tbody, rows, onAfterDelete){
       if (!await crudConfirm(`Hapus harga tahun ${tahun} (EKATALOG, SWASTA & UPLOAD sekaligus)?`, { danger: true, okLabel: 'Ya, Hapus' })) return;
       const produkId = ekat.produk_id;
       const delRes = await sb.from('produk_harga').delete().eq('produk_id', produkId).eq('tahun', tahun).select('id');
-      if (delRes.error) { showToast('Gagal hapus: ' + delRes.error.message, true); return; }
+      if (delRes.error) { showToast('Gagal hapus: ' + pesanError(delRes.error), true); return; }
       if (!barisTerhapus(delRes)) { showToast('Tidak ada yang terhapus', true, { detail: 'Akun ini tidak punya izin, atau harganya sudah hilang.' }); onAfterDelete(); return; }
       // FIX (urgent — harga mismatch): same missing invalidation as
       // addHargaBtn above, but for delete.
@@ -3621,13 +3622,13 @@ async function upsertHargaDariEkat(produkId, tahun, hargaEkat){
   for (const r of rows) {
     const { data: existing, error: findErr } = await sb.from('produk_harga')
       .select('id').eq('produk_id', produkId).eq('tahun', tahun).eq('jenis', r.jenis).maybeSingle();
-    if (findErr) { showToast('Gagal cek harga ' + r.jenis + ': ' + findErr.message, true); return false; }
+    if (findErr) { showToast('Gagal cek harga ' + r.jenis + ': ' + pesanError(findErr), true); return false; }
     if (existing) {
       const { error } = await sb.from('produk_harga').update({ harga: r.harga }).eq('id', existing.id);
-      if (error) { showToast('Gagal update harga ' + r.jenis + ': ' + error.message, true); return false; }
+      if (error) { showToast('Gagal update harga ' + r.jenis + ': ' + pesanError(error), true); return false; }
     } else {
       const { error } = await sb.from('produk_harga').insert({ produk_id: produkId, tahun, jenis: r.jenis, harga: r.harga });
-      if (error) { showToast('Gagal tambah harga ' + r.jenis + ': ' + error.message, true); return false; }
+      if (error) { showToast('Gagal tambah harga ' + r.jenis + ': ' + pesanError(error), true); return false; }
     }
   }
   return true;
@@ -3655,7 +3656,7 @@ document.getElementById('addHargaBtn').addEventListener('click', async () => {
 async function loadMedia(produkId){
   const { data, error } = await sb.from('produk_media').select('*').eq('produk_id', produkId).order('urutan', { ascending: true });
   if (produkId !== currentProdukId) return; // hasil basi
-  if (error) { showToast('Gagal memuat media: ' + error.message, true); return; }
+  if (error) { showToast('Gagal memuat media: ' + pesanError(error), true); return; }
   mediaRows = data || [];
   renderMediaTable();
 }
@@ -3689,7 +3690,7 @@ function renderMediaTable(){
           if (win) { win.opener = null; win.location.href = signed; }
         } catch (err) {
           if (win) win.close();
-          showToast('Gagal membuka lampiran: ' + (err.message || err), true);
+          showToast('Gagal membuka lampiran: ' + pesanError(err), true);
         }
       });
     }
@@ -3705,7 +3706,7 @@ document.getElementById('addMediaBtn').addEventListener('click', async () => {
   const is_primary = document.getElementById('md_primary').checked;
   if (!url) { showToast('URL wajib diisi', true); return; }
   const { error } = await sb.from('produk_media').insert({ produk_id: currentProdukId, jenis, judul: judul || null, url, urutan, is_primary });
-  if (error) { showToast('Gagal tambah media: ' + error.message, true); return; }
+  if (error) { showToast('Gagal tambah media: ' + pesanError(error), true); return; }
   document.getElementById('md_judul').value = '';
   document.getElementById('md_url').value = '';
   document.getElementById('md_urutan').value = 1;
@@ -3717,7 +3718,7 @@ async function deleteMedia(id){
   if (!guardHapus()) return;
   if (!await crudConfirm('Hapus media ini?', { danger: true, okLabel: 'Ya, Hapus' })) return;
   const delRes = await sb.from('produk_media').delete().eq('id', id).select('id');
-  if (delRes.error) { showToast('Gagal hapus: ' + delRes.error.message, true); return; }
+  if (delRes.error) { showToast('Gagal hapus: ' + pesanError(delRes.error), true); return; }
   if (!barisTerhapus(delRes)) { showToast('Tidak ada yang terhapus', true, { detail: 'Akun ini tidak punya izin, atau medianya sudah hilang.' }); loadMedia(currentProdukId); return; }
   showToast('Media dihapus');
   loadMedia(currentProdukId);
@@ -3763,7 +3764,7 @@ async function saveProdukInner(session){
       // manufacturer / sub_family / capital sengaja TIDAK dikirim: field-nya sudah dibuang dari form.
       // Upsert cuma menimpa kolom yang dikirim, jadi isi lama di database tetap utuh.
     }, { onConflict: 'kode_asli' });
-    if (mErr) { showToast('Gagal menyimpan master_produk: ' + mErr.message, true); return false; }
+    if (mErr) { showToast('Gagal menyimpan master_produk: ' + pesanError(mErr), true); return false; }
   }
 
   // no_akd/masa_berlaku/golongan sengaja TIDAK dikirim -> field itu read-only,
@@ -3793,7 +3794,7 @@ async function saveProdukInner(session){
   } else {
     result = await sb.from('produk').insert(payload).select().single();
   }
-  if (result.error) { showToast('Gagal simpan produk: ' + result.error.message, true); return false; }
+  if (result.error) { showToast('Gagal simpan produk: ' + pesanError(result.error), true); return false; }
 
   if (payload.brand && !produkDistinct.brand.includes(payload.brand)) { // brand baru: langsung muncul di saran & filter tanpa nunggu cache 30 menit
     produkDistinct.brand = [...produkDistinct.brand, payload.brand].sort();
@@ -3851,7 +3852,7 @@ async function saveProdukInner(session){
         tahun: Number(syncRow.tahun) || new Date().getFullYear(),
         harga_ekat: S.syncHargaOf(syncRow)
       }] });
-      if (hErr) { hargaSyncGagal = true; showToast('Produk tersimpan, tapi harga dari sheet gagal ditulis: ' + hErr.message + ' (isi lewat tab Harga / Bulk Harga)', true); }
+      if (hErr) { hargaSyncGagal = true; showToast('Produk tersimpan, tapi harga dari sheet gagal ditulis: ' + pesanError(hErr) + ' (isi lewat tab Harga / Bulk Harga)', true); }
       else showToast('Harga E-KAT dari sheet ikut ditulis');
     }
   }
@@ -4023,7 +4024,7 @@ async function loadSetList(page){
     ({ data, error, count } = await fbQ.order('kode_produk').range(from, to));
   }
   if (my !== setListReq) return; // sudah ada pencarian/halaman yang lebih baru
-  if (error) { wrap.innerHTML = `<div style="color:var(--rust);padding:14px;">Gagal memuat: ${escapeHtml(error.message)}</div>`; return; }
+  if (error) { wrap.innerHTML = `<div style="color:var(--rust);padding:14px;">Gagal memuat: ${escapeHtml(pesanError(error))}</div>`; return; }
   const total = count || 0;
   document.getElementById('setListCount').textContent = q ? `${total} set cocok dengan "${q}"` : `${total} set produk`;
   renderPgBar(document.getElementById('setListPagination'), {
@@ -4163,7 +4164,7 @@ async function loadComposition(){
   const { data, error } = await sb.from('produk_set_item')
     .select('id, qty, produk_id, item:produk_id(id, kode_produk, nama_produk, berat_gram)')
     .eq('set_id', currentSetId);
-  if (error) { document.getElementById('compList').innerHTML = `<div style="color:var(--rust);">Gagal memuat: ${escapeHtml(error.message)}</div>`; return; }
+  if (error) { document.getElementById('compList').innerHTML = `<div style="color:var(--rust);">Gagal memuat: ${escapeHtml(pesanError(error))}</div>`; return; }
   compRows = (data || []).sort((a,b) => (a.item?.nama_produk || '').localeCompare(b.item?.nama_produk || ''));
   renderComposition();
   loadCompMissing(); // sengaja tidak di-await: jangan nahan render komposisi
@@ -4227,7 +4228,7 @@ async function seedSetKomposisi(setId, komposisi){
   const belum = komposisi.length - items.length;
   if (items.length) {
     const { error } = await sb.rpc('save_set_composisi', { p_set_id: setId, p_items: items, p_mode: 'gabung' });
-    if (error) { showToast('Set dibuat, tapi gagal mengisi komposisi dari sheet: ' + error.message, true); return; }
+    if (error) { showToast('Set dibuat, tapi gagal mengisi komposisi dari sheet: ' + pesanError(error), true); return; }
   }
   showToast(`Komposisi dari sheet: ${items.length} item masuk` + (belum ? `, ${belum} belum ada di database` : ''));
 }
@@ -4243,7 +4244,7 @@ async function linkNewProdukToSet(newProdukId, tipe){
   }
   const { error } = await sb.from('produk_set_item').insert({ set_id: link.setId, produk_id: newProdukId, qty: link.qty });
   if (error && error.code !== '23505') {
-    showToast('Produk tersimpan, tapi gagal masuk komposisi set: ' + error.message, true);
+    showToast('Produk tersimpan, tapi gagal masuk komposisi set: ' + pesanError(error), true);
     return;
   }
   showToast(`Produk ditambahkan ke komposisi set (qty ${link.qty})`);
@@ -4287,7 +4288,7 @@ function renderComposition(){
       }
       if (val === lastValue) return;
       const { error } = await sb.from('produk_set_item').update({ qty: val }).eq('id', r.id);
-      if (error) { showToast('Gagal update qty: ' + error.message, true); qtyInput.value = lastValue; return; }
+      if (error) { showToast('Gagal update qty: ' + pesanError(error), true); qtyInput.value = lastValue; return; }
       lastValue = val;
       r.qty = val;
       markProdukStale(); // stok / ringkasan set di list Produk
@@ -4328,7 +4329,7 @@ function renderComposition(){
 async function deleteCompItem(rowId){
   if (!guardHapus()) return;
   const delRes = await sb.from('produk_set_item').delete().eq('id', rowId).select('id');
-  if (delRes.error) { showToast('Gagal hapus item: ' + delRes.error.message, true); return; }
+  if (delRes.error) { showToast('Gagal hapus item: ' + pesanError(delRes.error), true); return; }
   if (!barisTerhapus(delRes)) {
     showToast('Item tidak terhapus', true, { detail: 'Akun ini tidak punya izin, atau item sudah hilang.' });
     await loadComposition();
@@ -4357,7 +4358,7 @@ document.getElementById('compSearchInput').addEventListener('input', () => {
     compSearchCtl = new AbortController();
     const { data, error } = await sb.rpc('search_produk_dengan_harga', { q, p_tipe: null, only_akd: false, only_kfa: false }).abortSignal(compSearchCtl.signal);
     if (mySeq !== compSearchSeq) return;
-    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(error.message)}</div>`; return; }
+    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(pesanError(error))}</div>`; return; }
     const filtered = (data || []).filter(r => r.tipe !== 'SET').slice(0, 10);
     if (filtered.length === 0) { resEl.innerHTML = '<div class="akd-empty">Tidak ditemukan (SET tidak bisa jadi isi set lain).</div>'; return; }
     resEl.innerHTML = '';
@@ -4376,7 +4377,7 @@ async function addCompItem(kodeProduk){
   const { data: inserted, error } = await sb.from('produk_set_item').insert({ set_id: currentSetId, produk_id: item.id, qty: 1 }).select('id').single();
   if (error) {
     if (error.code === '23505') { showToast('Item ini sudah ada di set'); return; }
-    showToast('Gagal tambah item: ' + error.message, true); return;
+    showToast('Gagal tambah item: ' + pesanError(error), true); return;
   }
   showToast('Item ditambahkan (qty default 1) — atur angkanya di daftar kalau perlu');
   markProdukStale();
@@ -4402,7 +4403,7 @@ document.getElementById('compPastePreviewBtn').addEventListener('click', async (
   if (lines.length === 0) { showToast('Belum ada data yang di-paste', true); return; }
   const kodeItemList = [...new Set(lines.map(l => parseSetKompLine(l).kodeItem).filter(Boolean))];
   const { data: produkRows, error } = await sb.from('produk').select('id, kode_produk, nama_produk, tipe').in('kode_produk', kodeItemList);
-  if (error) { showToast('Gagal cek produk: ' + error.message, true); return; }
+  if (error) { showToast('Gagal cek produk: ' + pesanError(error), true); return; }
   const byKode = Object.fromEntries((produkRows || []).map(p => [p.kode_produk, p]));
 
   compPasteRows = lines.map(l => {
@@ -4456,7 +4457,7 @@ document.getElementById('compPasteProsesBtn').addEventListener('click', async ()
     p_mode: timpaMode ? 'timpa' : 'gabung',
   });
   btn.disabled = false;
-  if (error) { showToast('Gagal simpan komposisi: ' + error.message, true); return; }
+  if (error) { showToast('Gagal simpan komposisi: ' + pesanError(error), true); return; }
   showToast(`${data?.processed ?? items.length} baris komposisi tersimpan`);
   document.getElementById('compPasteArea').value = '';
   document.getElementById('compPastePreviewWrap').style.display = 'none';
@@ -4472,7 +4473,7 @@ document.getElementById('compPasteProsesBtn').addEventListener('click', async ()
 async function loadSetHarga(){
   const { data, error } = await sb.from('produk_harga').select('*').eq('produk_id', currentSetId).order('tahun', { ascending: false });
   const tbody = document.getElementById('setHargaTableBody');
-  if (error) { tbody.innerHTML = `<tr><td colspan="4">Gagal memuat: ${escapeHtml(error.message)}</td></tr>`; return; }
+  if (error) { tbody.innerHTML = `<tr><td colspan="4">Gagal memuat: ${escapeHtml(pesanError(error))}</td></tr>`; return; }
   renderHargaGroupInto(tbody, data || [], () => { loadSetHarga(); refreshSetHeader(); });
   // Acuan kalkulator nego = harga EKATALOG tahun terbaru (data sudah urut tahun menurun).
   const ekatTerbaru = (data || []).find(r => r.jenis === 'EKATALOG');
@@ -4531,7 +4532,7 @@ document.getElementById('hitungKomposisiBtn').addEventListener('click', async ()
   btn.innerHTML = `<span class="spinner"></span> Menghitung ${compRows.length} item...`;
   try {
     const hasil = await hitungTotalKomposisi();
-    if (hasil.error) { showToast('Gagal ambil harga item: ' + hasil.error.message, true); return; }
+    if (hasil.error) { showToast('Gagal ambil harga item: ' + pesanError(hasil.error), true); return; }
     const { total, itemTanpaHarga } = hasil;
     document.getElementById('sh_harga').value = Math.round(total);
     if (itemTanpaHarga.length > 0) {
@@ -4574,7 +4575,7 @@ function renderSetAkd(){
       if (!guardHapus()) return;
       if (!await crudConfirm('Lepas relasi AKD ini dari set?', { danger: true, okLabel: 'Ya, Lepas' })) return;
       const delRes = await sb.from('produk_akd').delete().eq('produk_id', currentSetId).eq('akd_id', a.id).select('akd_id');
-      if (delRes.error) { showToast('Gagal melepas: ' + delRes.error.message, true); return; }
+      if (delRes.error) { showToast('Gagal melepas: ' + pesanError(delRes.error), true); return; }
       if (!barisTerhapus(delRes)) {
         showToast('Relasi tidak terlepas', true, { detail: 'Akun ini tidak punya izin, atau relasinya sudah hilang.' });
         loadSetAkd();
@@ -4593,7 +4594,7 @@ document.getElementById('setAkdSearchInput').addEventListener('input', () => {
   if (!q) { resEl.innerHTML = ''; return; }
   setAkdSearchTimer = setTimeout(async () => {
     const { data, error } = await sb.from('akd').select('id, no_akd, nama_akd').eq('tipe_akd', 'set').or(orIlike(['no_akd', 'nama_akd'], q)).limit(15);
-    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(error.message)}</div>`; return; }
+    if (error) { resEl.innerHTML = `<div class="akd-empty">Gagal mencari: ${escapeHtml(pesanError(error))}</div>`; return; }
     if (!data || data.length === 0) { resEl.innerHTML = '<div class="akd-empty">Tidak ditemukan.</div>'; return; }
     resEl.innerHTML = '';
     data.forEach(a => {
@@ -4602,7 +4603,7 @@ document.getElementById('setAkdSearchInput').addEventListener('input', () => {
       row.innerHTML = `<span class="ar-no">${escapeHtml(a.no_akd)}</span><span class="ar-nama">${escapeHtml(a.nama_akd || '')}</span>`;
       row.addEventListener('click', async () => {
         const { error: linkErr } = await sb.from('produk_akd').insert({ produk_id: currentSetId, akd_id: a.id, is_primary: true });
-        if (linkErr) { if (linkErr.code === '23505') { showToast('Sudah terhubung'); return; } showToast('Gagal: ' + linkErr.message, true); return; }
+        if (linkErr) { if (linkErr.code === '23505') { showToast('Sudah terhubung'); return; } showToast('Gagal: ' + pesanError(linkErr), true); return; }
         if (!isAkdPlaceholder(a.no_akd)) await lepasAkdPlaceholder(currentSetId);
         showToast('AKD terhubung');
         markProdukStale({ akd: true, distinct: true });
@@ -4702,7 +4703,7 @@ async function loadSetHistory(){
   const orFilter = buildSetAuditOrFilter(currentSetId, currentSetKode);
 
   const { data, error } = await sb.from('audit_log').select('*').or(orFilter).order('changed_at', { ascending: false }).limit(50);
-  if (error) { wrap.innerHTML = `<div style="color:var(--rust);">Gagal memuat: ${escapeHtml(error.message)}</div>`; return; }
+  if (error) { wrap.innerHTML = `<div style="color:var(--rust);">Gagal memuat: ${escapeHtml(pesanError(error))}</div>`; return; }
   if (!data || data.length === 0) { wrap.innerHTML = '<div class="akd-empty">Belum ada riwayat aktivitas untuk set ini.</div>'; return; }
 
   const itemMap = await resolveSetItemNames(data);
@@ -4760,7 +4761,7 @@ function applySetModalAdjustments(){
       note.id = 'setRedirectNote';
       note.className = 'akd-hint';
       note.style.marginTop = '4px';
-      note.innerHTML = 'Harga & AKD untuk SET dikelola di halaman <b>Sets</b>, bukan di sini.';
+      note.innerHTML = 'Harga & AKD untuk SET dikelola di halaman <b>Set</b>, bukan di sini.';
       toggleAkdBoxBtn.parentElement.appendChild(note);
     }
   } else {
@@ -4852,7 +4853,7 @@ async function deleteProdukInner(id, label){
 
   if (dipakaiDiSetLain) {
     const detachRes = await sb.from('produk_set_item').delete().eq('produk_id', id).select('id');
-    if (detachRes.error) { showToast('Gagal melepas relasi dari set lain: ' + detachRes.error.message, true); return; }
+    if (detachRes.error) { showToast('Gagal melepas relasi dari set lain: ' + pesanError(detachRes.error), true); return; }
     if (!barisTerhapus(detachRes)) {
       showToast('Relasi dari set lain tidak terlepas', true, { detail: 'Akun ini tidak punya izin, atau relasinya sudah hilang. Produk belum dihapus.' });
       return;
@@ -4867,7 +4868,7 @@ async function deleteProdukInner(id, label){
   if (error) {
     error.code === '23503'
       ? showToast('Produk belum bisa dihapus', true, { detail: 'Produk masih dipakai data lain.' })
-      : showToast('Gagal menghapus produk', true, { detail: error.message });
+      : showToast('Gagal menghapus produk', true, { detail: pesanError(error) });
     return;
   }
   let alreadyGone = false;

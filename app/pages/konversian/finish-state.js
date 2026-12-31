@@ -1,6 +1,7 @@
 // Finish state footer panel konversi: tampil saat sesi 'closed' DAN punya Record.
 // Kalau isi Clipboard beda dari Record terakhir, footer balik ke mode kerja ("Record revisi").
 // Harga yang DIKIRIM ke Record. Dipakai submit Record (index.js) dan pembanding di bawah, supaya tidak bisa beda.
+import { pesanError } from '../../../shared/pesan-error.js';
 export const hargaRecord = (i, swasta) => Number(swasta ? (i.harga_swasta || 0) : (i.harga_ekat || 0));
 
 export function installFinishState(S) {
@@ -72,7 +73,7 @@ export function installFinishState(S) {
     if (!rec || rec.synced_to_sheet) { $('btn-sesi-baru').click(); return; }
     kirim = true; render();
     try { await S.sendRecordToSheetById(rec.id); }
-    catch (err) { S.showToast('Gagal kirim ke Sheet', 'error', { detail: err.message }); }
+    catch (err) { S.showToast('Gagal kirim ke Sheet', 'error', { detail: pesanError(err) }); }
     kirim = false; muat();
   });
   $('clip-done-alt').addEventListener('click', () => {

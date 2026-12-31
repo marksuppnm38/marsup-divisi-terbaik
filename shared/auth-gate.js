@@ -15,6 +15,8 @@
 // check also fetched `role`, but it was never read afterwards).
 // ══════════════════════════════════════════
 
+import { pesanError } from './pesan-error.js';
+
 const VENDOR_CHAIN = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
   '/shared/supabase-client.js',
@@ -79,7 +81,7 @@ const GATE_STYLE_LINKS = [
   // Khusus judul gate (redesign 2026-11-09). Cuma 1 family, 1 weight range, display=swap -> kalau telat/gagal
   // judul jatuh ke Inter, gate tetap kepakai.
   { id: 'pw-gate-title-font', href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -453,7 +455,7 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
             ? 'Email atau password salah. Periksa lagi, lalu coba masuk.'
             : m.includes('captcha')
               ? 'Verifikasi keamanan gagal. Tunggu kotak verifikasi dimuat ulang, lalu coba masuk lagi.'
-              : 'Gagal masuk: ' + error.message,
+              : 'Gagal masuk: ' + pesanError(error),
         true
       );
     }
@@ -487,7 +489,7 @@ export async function initAuthGate({ onReady, onLoggedOut }) {
       if (!ok) {
         // Query gagal (network/timeout) -- BUKAN bukti email nggak terdaftar. Jangan sign-out paksa, dan
         // JANGAN dianggap lolos: tampilkan gate + jalan keluar "Coba lagi" untuk sesi yang sama.
-        showGate('Gagal cek akses (koneksi bermasalah)' + (error && error.message ? ': ' + error.message : '') + '.');
+        showGate('Gagal cek akses (koneksi bermasalah)' + (error ? ': ' + pesanError(error) : '') + '.');
         showRetry('Coba lagi', retryBoot);
         return;
       }

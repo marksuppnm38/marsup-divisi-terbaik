@@ -1,4 +1,5 @@
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { bukanSet } from './cari-diset.js';
 
 export function installSetMendekati(S) {
@@ -386,7 +387,7 @@ async function searchSetcari(kodeList, barisDisaring) {
     S.setcariBadge.style.display = 'inline-block';
     renderSetcariResults(data, kodeList, useSub);
   } catch (err) {
-    setcariSetStatus('Gagal mencari SET: ' + err.message, true);
+    setcariSetStatus('Gagal mencari SET: ' + pesanError(err), true);
   }
 }
 
@@ -448,7 +449,7 @@ async function addSetKodeToClip(kode, btn) {
     S.showToast(`${kode} ditambahkan ke Clipboard`);
     btn.innerHTML = '<i class="ti ti-check"></i> Ditambahkan';
   } catch (err) {
-    S.showToast('Gagal menambahkan: ' + err.message, 'error');
+    S.showToast('Gagal menambahkan: ' + pesanError(err), 'error');
     btn.innerHTML = originalHtml;
     btn.disabled = false;
   }
@@ -616,7 +617,7 @@ async function toggleSetcariDetail(btn, kodeList, useSub) {
           return inp ? inp.value : '';
         });
         try { await navigator.clipboard.writeText(bandingToTsv(rows, justTexts)); S.showToast('Tabel disalin (siap tempel ke Excel)'); }
-        catch (e) { S.showToast('Gagal menyalin: ' + e.message, 'error'); }
+        catch (e) { S.showToast('Gagal menyalin: ' + pesanError(e), 'error'); }
       });
     } else {
       const { data, error } = await S.rpc('detail_isi_set', { p_set_id: Number(setId), kode_list: kodeList });
@@ -632,7 +633,7 @@ async function toggleSetcariDetail(btn, kodeList, useSub) {
     btn.textContent = 'Sembunyikan';
     btn.setAttribute('aria-expanded', 'true');
   } catch (err) {
-    setcariSetStatus('Gagal memuat isi SET: ' + err.message, true);
+    setcariSetStatus('Gagal memuat isi SET: ' + pesanError(err), true);
     btn.textContent = labelAwal;
   }
 }

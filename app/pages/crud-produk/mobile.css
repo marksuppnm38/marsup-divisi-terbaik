@@ -19,6 +19,7 @@
   /* Kepala halaman: judul "Product Manager" mengulang breadcrumb di header, jadi dibuang; sisa baris = jumlah + aksi */
   #appWrap .content-head { padding: 10px var(--gutter) 8px; gap: 8px 12px; }
   #appWrap .content-title { display: none; }
+  #appWrap #viewFamily>.content-head { display: none; }
   #appWrap .produk-head-actions .btn, #appWrap .content-head .btn { min-height: var(--tap); }
 
   /* Scroller tiap view diberi ruang sebesar dock: konten bisa digulir DI BAWAH dock kaca, tidak berhenti di tepinya.
@@ -33,9 +34,9 @@
 
   /* Popover Filter & Export jadi bottom sheet di atas dock. .vtools membentuk stacking context,
      jadi ia dinaikkan melewati dock (z 50) hanya selama sheet terbuka. */
-  #appWrap .vtools:has(.add-filter-pop.open, .export-pop:not([hidden])) { z-index: 60; }
+  #appWrap .vtools:has(.add-filter-pop.open, .export-pop:not([hidden])) { z-index: var(--z-60); }
   #appWrap .add-filter-pop.open, #appWrap .export-pop {
-    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 60;
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: var(--z-60);
     width: auto; max-width: none; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain;
     border-radius: var(--radius-md) var(--radius-md) 0 0;
   }

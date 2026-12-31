@@ -7,7 +7,7 @@
 export const MODULES = [
   {
     id: 'konversian',
-    title: 'Conversion Workspace',
+    title: 'Konversi',
     desc: 'Almost everything you need.',
     url: '/konversian',
     migrated: true,
@@ -25,7 +25,7 @@ export const MODULES = [
   },
   {
     id: 'crud-produk',
-    title: 'Product Manager',
+    title: 'Manajemen Produk',
     desc: 'Control, without complexity.',
     url: '/crud-produk',
     migrated: true,
@@ -52,7 +52,7 @@ export const MODULES = [
   },
   {
     id: 'analytics',
-    title: 'Analytics & Trends',
+    title: 'Analitik',
     desc: 'Apa yang paling diminta, apa yang belum terpenuhi.',
     url: '/analytics',
     migrated: true,
@@ -72,7 +72,7 @@ export const MODULES = [
   {
     id: 'export-gambar',
     desktopOnly: true,
-    title: 'Export Gambar Gabungan',
+    title: 'Gabung Gambar',
     desc: 'Merge template & overlay jadi satu gambar.',
     url: '/export-gambar',
     migrated: true,

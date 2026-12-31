@@ -1,4 +1,5 @@
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { resolveItems, summarize, extractSpecs, buildVariants, understand, loadLexicon, makeFirmCheck, buatIndeks, KONTEKS } from './auto-konversi/index.js';
 import { tawarkan as anchorTawarkan, hitung as anchorHitung, labelOpsi as anchorLabelOpsi, labelSinyal as anchorLabelSinyal, ANCHOR_LEVEL } from './auto-konversi/anchor.js';
 import { bandingkan, tokensToHtml } from './auto-konversi/bandingkan.js';
@@ -201,7 +202,7 @@ async function eksekusiHapusItem() {
     broadcastChecklistReload();
     PNMToast.success('Item dihapus');
   } catch (err) {
-    prDelItemErr = 'Gagal menghapus: ' + (err && err.message ? err.message : 'error'); // konfirmasi tetap terbuka, data tidak berubah
+    prDelItemErr = 'Gagal menghapus: ' + pesanError(err); // konfirmasi tetap terbuka, data tidak berubah
   } finally {
     prDelItemBusy = false;
     renderPrActiveView();
@@ -318,7 +319,7 @@ prSsRunBtn.addEventListener('click', async () => {
     prSsStatus.textContent = '';
   } catch (err) {
     prSsStatus.style.color = 'var(--danger)';
-    prSsStatus.textContent = 'Gagal baca gambar: ' + err.message;
+    prSsStatus.textContent = 'Gagal baca gambar: ' + pesanError(err);
   } finally {
     prSsRunBtn.disabled = false;
   }
@@ -478,7 +479,7 @@ S.prSubmitBtn.addEventListener('click', async () => {
       throw new Error('Klik "Baca Teks dari Gambar" dulu, hasilnya akan dicek di tab Paste Teks sebelum disimpan.');
     }
   } catch (err) {
-    S.prStatusMsg.textContent = 'Gagal baca input: ' + err.message;
+    S.prStatusMsg.textContent = 'Gagal baca input: ' + pesanError(err);
     S.prStatusMsg.style.color = 'var(--danger)';
     return;
   }
@@ -794,7 +795,7 @@ async function anchorMuat(item, kode, level) {
     });
     c.pilih.add(kode);
   } catch (err) {
-    if (anchorCache.get(item.id) === c) c.error = err.message || 'gagal';
+    if (anchorCache.get(item.id) === c) c.error = pesanError(err);
   } finally {
     c.loading = false;
     if (anchorCache.get(item.id) === c || !anchorCache.has(item.id)) renderChecklist();
@@ -1682,7 +1683,7 @@ async function runWorkspaceAutoMatch(onlyIds) {
       S.showToast(`Auto-Match selesai: ${sm.AUTO} cocok, ${sm.REVIEW} perlu dicek, ${sm.UNKNOWN} tidak ketemu`, 'success');
     }
   } catch (err) {
-    S.showToast('Auto-Match gagal: ' + err.message, 'error',
+    S.showToast('Auto-Match gagal: ' + pesanError(err), 'error',
       done.length ? { detail: `${done.length} item yang sudah selesai tetap tersimpan — lanjutkan dari bar di atas daftar.` } : undefined);
   } finally {
     amRunning = false;
@@ -1716,7 +1717,7 @@ async function applyAllAuto() {
         if (!h.ok) { gagalList.push(h); continue; }
         await markItemTerpenuhiWithSingleProduk(item, m.kode);
         if (item.status === 'TERPENUHI') { ok++; amMap.delete(item.id); } else gagalList.push({ ok: false, status: 'gagal_pasang', kode: m.kode });
-      } catch (err) { console.error('[auto-match] gagal pasang', m.kode, err); gagalList.push({ ok: false, status: 'galat', kode: m.kode, detail: err && err.message }); }
+      } catch (err) { console.error('[auto-match] gagal pasang', m.kode, err); gagalList.push({ ok: false, status: 'galat', kode: m.kode, detail: pesanError(err) }); }
     }
   } finally {
     amApplying = false;
@@ -2031,7 +2032,7 @@ S.prReviewSaveBtn.addEventListener('click', async () => {
     }
   } catch (err) {
     S.prStatusMsg.style.color = 'var(--danger)';
-    S.prStatusMsg.textContent = 'Gagal: ' + err.message;
+    S.prStatusMsg.textContent = 'Gagal: ' + pesanError(err);
   } finally {
     S.prReviewSaveBtn.disabled = false;
     S.prReviewSaveBtn.textContent = prSaveLabel();
@@ -2124,7 +2125,7 @@ document.getElementById('pr-edit-save-btn').addEventListener('click', async () =
       if (S.currentSesiId) S.markLocalWrite(S.SESI_TABLE, S.currentSesiId, 'pagu', newTotal);
       await apiUpdatePermintaanPagu(S.checklistPermintaanId, newTotal);
       paguOk++;
-    } catch (err) { failed.push(`Pagu total: ${err.message}`); }
+    } catch (err) { failed.push(`Pagu total: ${pesanError(err)}`); }
   }
   // 2) Pagu per section (RPC yang sama dengan edit inline di tab Kebutuhan RS)
   for (const ch of secChanges) {
@@ -2133,7 +2134,7 @@ document.getElementById('pr-edit-save-btn').addEventListener('click', async () =
       const { error } = await S.rpc('update_permintaan_section_pagu', { p_section_id: ch.id, p_pagu: ch.v });
       if (error) throw new Error(error.message || error.hint || 'error');
       paguOk++;
-    } catch (err) { failed.push(`Pagu section ${sec ? sec.nama_section : ch.id}: ${err.message}`); }
+    } catch (err) { failed.push(`Pagu section ${sec ? sec.nama_section : ch.id}: ${pesanError(err)}`); }
   }
   // 3a) Jenis (konteks) semua baris yang berubah: satu RPC batch, terpisah dari nama/qty/pagu satuan
   const konteksRows = changes.filter(c => c.konteksChanged).map(c => ({ id: c.id, konteks: c.konteks }));
@@ -2141,7 +2142,7 @@ document.getElementById('pr-edit-save-btn').addEventListener('click', async () =
   if (konteksRows.length) {
     try {
       await apiSetKonteksItems(konteksRows);
-    } catch (err) { konteksOk = false; failed.push(`Jenis item: ${err.message}`); }
+    } catch (err) { konteksOk = false; failed.push(`Jenis item: ${pesanError(err)}`); }
   }
   // 3b) Item: nama/qty (RPC lama) dan pagu satuan (RPC baru) — terpisah, jadi gagal salah satu gak nge-blok yang lain
   for (const ch of changes) {
@@ -2164,7 +2165,7 @@ document.getElementById('pr-edit-save-btn').addEventListener('click', async () =
       // Baris yang HANYA berubah jenisnya dihitung berhasil kalau batch jenis tadi berhasil.
       if (ch.fieldsChanged || ch.paguSatChanged || (ch.konteksChanged && konteksOk)) ok++;
     } catch (err) {
-      failed.push(`${ch.orig.raw_text}: ${err.message}`);
+      failed.push(`${ch.orig.raw_text}: ${pesanError(err)}`);
     }
   }
   btn.disabled = false; btn.textContent = 'Simpan perubahan';
@@ -2294,7 +2295,7 @@ async function markItemTerpenuhiWithProduk(item, kodes) {
     S.broadcastChecklistItemUpdated(item);
     S.autoFinalizePermintaan();
   } catch (err) {
-    S.showToast('Gagal update: ' + err.message, 'error');
+    S.showToast('Gagal update: ' + pesanError(err), 'error');
     S.renderChecklist();
   }
 }
@@ -2870,7 +2871,7 @@ async function addSectionFlow() {
   });
   if (!nama) return;
   const { data, error } = await S.rpc('add_permintaan_section', { p_permintaan_id: S.checklistPermintaanId, p_nama_section: nama });
-  if (error) { PNMToast.error('Gagal nambah section: ' + (error.message || 'error')); return; }
+  if (error) { PNMToast.error('Gagal nambah section: ' + pesanError(error)); return; }
   const row = Array.isArray(data) ? data[0] : data;
   S.checklistSections.push(row);
   S.activeSectionTab = row.id;
@@ -2894,7 +2895,7 @@ async function hapusSectionFlow(sectionId) {
   });
   if (!ok) return;
   const { error } = await S.rpc('delete_permintaan_section', { p_section_id: sectionId });
-  if (error) { PNMToast.error('Gagal hapus section: ' + (error.message || 'error')); return; }
+  if (error) { PNMToast.error('Gagal hapus section: ' + pesanError(error)); return; }
   S.checklistSections = S.checklistSections.filter(s => s.id !== sectionId);
   S.checklistItems.forEach(it => { if (it.section_id === sectionId) it.section_id = null; });
   if (S.activeSectionTab === sectionId) S.activeSectionTab = null; // section yang lagi dibuka kehapus → balik ke "Semua"
@@ -2921,7 +2922,7 @@ async function renameSectionFlow(section) {
   });
   if (!nama || nama === section.nama_section) return;
   const { error } = await S.rpc('rename_permintaan_section', { p_section_id: section.id, p_nama_section: nama });
-  if (error) { PNMToast.error('Gagal rename: ' + (error.message || 'error')); return; }
+  if (error) { PNMToast.error('Gagal rename: ' + pesanError(error)); return; }
   section.nama_section = nama;
   renderChecklist();
 }
@@ -2953,7 +2954,7 @@ S.kbList.addEventListener('click', async e => {
   if (id === asal) { renderChecklist(); return; }
   item.section_id = id; renderChecklist();
   const { error } = await S.rpc('move_permintaan_item_section', { p_item_id: item.id, p_section_id: id });
-  if (error) { item.section_id = asal; renderChecklist(); PNMToast.error('Gagal pindahin baris: ' + (error.message || 'error')); }
+  if (error) { item.section_id = asal; renderChecklist(); PNMToast.error('Gagal pindahin baris: ' + pesanError(error)); }
 });
 
 async function kelolaSectionHp() {
@@ -2976,7 +2977,7 @@ async function kelolaSectionHp() {
     [S.checklistSections[j], S.checklistSections[k]] = [S.checklistSections[k], S.checklistSections[j]];
     renderChecklist();
     const { error } = await S.rpc('reorder_permintaan_sections', { p_permintaan_id: S.checklistPermintaanId, p_ordered_ids: S.checklistSections.map(s => s.id) });
-    if (error) PNMToast.error('Gagal urutin section: ' + (error.message || 'error'));
+    if (error) PNMToast.error('Gagal urutin section: ' + pesanError(error));
   }
 }
 
@@ -3019,7 +3020,7 @@ S.kbSectionTabs.addEventListener('drop', async e => {
       item.section_id = targetSectionId; // optimistic
       renderChecklist();
       const { error } = await S.rpc('move_permintaan_item_section', { p_item_id: dragPayload.id, p_section_id: targetSectionId });
-      if (error) PNMToast.error('Gagal pindahin baris: ' + (error.message || 'error'));
+      if (error) PNMToast.error('Gagal pindahin baris: ' + pesanError(error));
     }
   } else if (dragPayload.type === 'tab' && dragPayload.id !== targetSectionId) {
     const fromIdx = S.checklistSections.findIndex(s => s.id === dragPayload.id);
@@ -3032,7 +3033,7 @@ S.kbSectionTabs.addEventListener('drop', async e => {
         p_permintaan_id: S.checklistPermintaanId,
         p_ordered_ids: S.checklistSections.map(s => s.id)
       });
-      if (error) PNMToast.error('Gagal urutin section: ' + (error.message || 'error'));
+      if (error) PNMToast.error('Gagal urutin section: ' + pesanError(error));
     }
   }
   dragPayload = null;
@@ -3152,7 +3153,7 @@ S.kbList.addEventListener('change', async e => {
   input.value = pagu != null ? formatRibuan(pagu) : ''; // normalisasi tampilan (jaga-jaga ada titik nyasar dari paste manual)
   refreshRollupHeadersOnly();
   const { error } = await S.rpc('update_permintaan_section_pagu', { p_section_id: sectionId, p_pagu: pagu });
-  if (error) PNMToast.error('Gagal simpan pagu: ' + (error.message || 'error'));
+  if (error) PNMToast.error('Gagal simpan pagu: ' + pesanError(error));
 });
 
 // "Pagu —" di header: isi cepat pagu total tanpa buka modal Edit. Alur tulis sama dengan modal Edit
@@ -3195,7 +3196,7 @@ S.kbSummary.addEventListener('click', async (e) => {
       broadcastChecklistReload();
       S.showToast(`Pagu ${v.toLocaleString('id-ID')} tersimpan ✓`);
     } catch (err) {
-      S.showToast('Gagal simpan pagu: ' + (err.message || 'error'), 'error');
+      S.showToast('Gagal simpan pagu: ' + pesanError(err), 'error');
       renderChecklist();
     }
   };
@@ -3658,7 +3659,7 @@ S.kbList.addEventListener('click', async (e) => {
       S.broadcastChecklistItemUpdated(item);
       autoFinalizePermintaan();
     } catch (err) {
-      S.showToast('Gagal update: ' + err.message, 'error');
+      S.showToast('Gagal update: ' + pesanError(err), 'error');
       renderChecklist();
     }
     return;
@@ -3680,7 +3681,7 @@ S.kbList.addEventListener('click', async (e) => {
       S.broadcastChecklistItemUpdated(item);
       autoFinalizePermintaan();
     } catch (err) {
-      S.showToast('Gagal update: ' + err.message, 'error');
+      S.showToast('Gagal update: ' + pesanError(err), 'error');
       renderChecklist();
     }
     return;
@@ -3699,7 +3700,7 @@ S.kbList.addEventListener('click', async (e) => {
       S.broadcastChecklistItemUpdated(item);
       autoFinalizePermintaan();
     } catch (err) {
-      S.showToast('Gagal membatalkan: ' + err.message, 'error');
+      S.showToast('Gagal membatalkan: ' + pesanError(err), 'error');
       renderChecklist();
     }
     return;

@@ -1,3 +1,4 @@
+import { pesanError } from '../../../shared/pesan-error.js';
 import { stokBadgeHtml as stokBadgeBersama } from '../../../shared/kartu-produk.js';
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
 import { selisihDom, selisihDb, adaSelisihDb } from './brand-guard.js';
@@ -544,11 +545,11 @@ function persistAddItem(item) {
       }
       item._gagalSimpan = true;
       console.error('[clipboard] gagal simpan item ke sesi', item.kode_produk, 'via', item._via, galat);
-      catatGagal('add:' + item.kode_produk, `${item.kode_produk} belum tersimpan: ${(galat && galat.message) || galat}`, () => {
+      catatGagal('add:' + item.kode_produk, `${item.kode_produk} belum tersimpan: ${pesanError(galat)}`, () => {
         const kini = S.clipboard.find(c => c.kode_produk === item.kode_produk && c._gagalSimpan);
         return kini ? persistAddItem(kini) : beresGagal('add:' + item.kode_produk);
       });
-      if (S.showToast) S.showToast(`${item.kode_produk} belum tersimpan di server`, 'error', { detail: `${(galat && galat.message) || galat}. Produk tampil di Clipboard tapi belum masuk sesi; Export/Record akan mencoba menyimpannya lagi dan diblokir kalau tetap gagal.` });
+      if (S.showToast) S.showToast(`${item.kode_produk} belum tersimpan di server`, 'error', { detail: `${pesanError(galat).replace(/\.$/, '')}. Produk tampil di Clipboard tapi belum masuk sesi; Export/Record akan mencoba menyimpannya lagi dan diblokir kalau tetap gagal.` });
       return false;
     } finally {
       addInflight--;
@@ -625,10 +626,10 @@ async function persistRemoveItem(item) {
     if (!(await sudahHilangDiServer(item, sesiId))) {
       // Sudah pindah sesi: tidak ada yang bisa diulang dari layar ini.
       if (S.currentSesiId === sesiId) {
-        catatGagal('del:' + kode, `${kode} belum terhapus: ${err.message}`, () => (
+        catatGagal('del:' + kode, `${kode} belum terhapus: ${pesanError(err)}`, () => (
           S.clipboard.some(c => c.kode_produk === kode) ? removeFromClip(kode) : beresGagal('del:' + kode)));
       }
-      showToast(`${kode} belum terhapus`, 'error', { detail: `${err.message}. Produknya dikembalikan ke Clipboard; hapus lagi atau klik "Coba lagi".` });
+      showToast(`${kode} belum terhapus`, 'error', { detail: `${pesanError(err).replace(/\.$/, '')}. Produknya dikembalikan ke Clipboard; hapus lagi atau klik "Coba lagi".` });
       return false;
     }
   }
@@ -671,7 +672,7 @@ async function saveQtyNow(item, sesiId) {
     beresGagal('qty:' + item.kode_produk);
     if (!qtySaveTimers.size && qtyInflight.size <= 1) setSesiSavedStatus('Tersimpan ✓');
   } catch (err) {
-    catatGagal('qty:' + item.kode_produk, `Qty ${item.kode_produk} belum tersimpan: ${err.message}`, () => {
+    catatGagal('qty:' + item.kode_produk, `Qty ${item.kode_produk} belum tersimpan: ${pesanError(err)}`, () => {
       const kini = S.clipboard.find(c => c._sesiItemId === item._sesiItemId); // qty yang SEKARANG tampil, bukan yang lama
       return kini ? runQtySave(kini, sesiId) : beresGagal('qty:' + item.kode_produk);
     });
@@ -772,7 +773,7 @@ async function simpanHeader() {
         beresGagal('header');
         setSesiSavedStatus('Tersimpan ✓');
       } catch (err) {
-        catatGagal('header', 'Data RS/Sales/PIC belum tersimpan: ' + err.message, simpanHeader);
+        catatGagal('header', 'Data RS/Sales/PIC belum tersimpan: ' + pesanError(err), simpanHeader);
       }
       } finally { headerSaveInflight--; }
 }
@@ -850,8 +851,8 @@ async function simpanBantuan() {
       S.shareSesiToWhatsApp(sesiId, S.inpRs.value);
     }
   } catch (err) {
-    catatGagal('bantuan', 'Status bantuan belum tersimpan: ' + err.message, simpanBantuan);
-    showToast('Gagal update status bantuan: ' + err.message, 'error');
+    catatGagal('bantuan', 'Status bantuan belum tersimpan: ' + pesanError(err), simpanBantuan);
+    showToast('Gagal update status bantuan: ' + pesanError(err), 'error');
   }
 }
 btnButuhBantuan.addEventListener('click', () => {
@@ -881,7 +882,7 @@ async function startNewSesiInner() {
     return;
   }
   if (!(await S.lanjutkanTanpaDrive('mulai sesi baru'))) return;
-  if (S.clipboard.length && !S.sesi.isClosed && !(await S.showConfirmModal({ title: 'Mulai Sesi Baru', text: 'Sesi yang sedang dibuka akan ditinggalkan — datanya tetap tersimpan, bisa dibuka lagi lewat daftar Konversi Berjalan.', okText: 'Ya, Mulai Baru' }))) return;
+  if (S.clipboard.length && !S.sesi.isClosed && !(await S.showConfirmModal({ title: 'Mulai sesi baru', text: 'Sesi yang sedang dibuka akan ditinggalkan — datanya tetap tersimpan, bisa dibuka lagi lewat daftar Konversi Berjalan.', okText: 'Ya, Mulai Baru' }))) return;
   S.sesi.detach('new');
   S.switchSubTab('cari'); // routed: URL + sidebar ikut pindah ke Cari Produk
   if (window.innerWidth > 860) document.getElementById('search-input')?.focus();
@@ -895,7 +896,7 @@ async function startNewSesiInner() {
     showToast('Sesi baru dibuat ✓');
     S.loadSesiList();
   } catch (err) {
-    showToast('Gagal bikin sesi baru: ' + err.message, 'error');
+    showToast('Gagal bikin sesi baru: ' + pesanError(err), 'error');
   } finally {
     btnSesiBaru.disabled = false;
     btnClipIdleStart.disabled = false;
@@ -954,7 +955,7 @@ btnEndSesi.addEventListener('click', async () => {
     showToast('Sesi diselesaikan ✓');
     S.loadSesiList();
   } catch (err) {
-    showToast('Gagal selesaikan sesi: ' + err.message, 'error');
+    showToast('Gagal selesaikan sesi: ' + pesanError(err), 'error');
   } finally {
     updateEndSesiBtnState();
   }
@@ -2461,8 +2462,8 @@ async function uploadKonversianToDrive(blob, fileName, tahun, namaSalesForFolder
       });
     }
   } catch (e) {
-    showToast('Gagal simpan ke Drive: ' + e.message, 'error');
-    if (window.convFlow) window.convFlow.showError('drive', e.message);
+    showToast('Gagal simpan ke Drive: ' + pesanError(e), 'error');
+    if (window.convFlow) window.convFlow.showError('drive', pesanError(e));
   }
 }
 
@@ -2529,7 +2530,7 @@ async function runExportExcel() {
   }))) return;
   let kb;
   try { kb = await S.gabung.kebutuhan(hasilGabung.sumber); }
-  catch (e) { S.showToast(`${e.message}. Export dibatalkan.`, 'error'); return; }
+  catch (e) { S.showToast(`${pesanError(e).replace(/\.$/, '')}. Export dibatalkan.`, 'error'); return; }
   const namaRs = S.inpRs.value.trim() || 'RS';
   const namaSales = S.inpSales.value.trim() || 'Sales';
   const tanggal = new Date().toLocaleDateString('id-ID', {day:'2-digit', month:'long', year:'numeric'});
@@ -3147,7 +3148,7 @@ async function runExportExcel() {
     }
 
   } catch(e) {
-    showToast('Export gagal: ' + e.message, 'error');
+    showToast('Export gagal: ' + pesanError(e), 'error');
     console.error(e);
   } finally {
     S.exportModal.classList.remove('show');
@@ -3172,9 +3173,9 @@ S.btnClearAll.addEventListener('click', async () => {
         if (!terhapus) throw new Error(PESAN_TANPA_IZIN_HAPUS);
         beresGagal('clear');
       } catch (err) {
-        if (err.message !== PESAN_TANPA_IZIN_HAPUS) catatGagal('clear', 'Clipboard belum dikosongkan: ' + err.message, () => S.btnClearAll.click());
+        if (err.message !== PESAN_TANPA_IZIN_HAPUS) catatGagal('clear', 'Clipboard belum dikosongkan: ' + pesanError(err), () => S.btnClearAll.click());
         console.error('[clear all] gagal hapus item di server:', err);
-        showToast('Gagal menghapus item di server', 'error', { detail: err.message === PESAN_TANPA_IZIN_HAPUS ? 'Clipboard tidak dikosongkan. ' + err.message : 'Clipboard belum dikosongkan. Coba lagi. (' + err.message + ')' });
+        showToast('Gagal menghapus item di server', 'error', { detail: err.message === PESAN_TANPA_IZIN_HAPUS ? 'Clipboard tidak dikosongkan. ' + pesanError(err) : 'Clipboard belum dikosongkan. Coba lagi. (' + pesanError(err) + ')' });
         return;
       }
     }
@@ -3222,7 +3223,7 @@ async function persistModeSwastaOutput(swasta) {
     }), 'Gagal simpan mode harga');
     beresGagal('mode');
   } catch (err) {
-    catatGagal('mode', 'Mode harga belum tersimpan: ' + err.message, () => persistModeSwastaOutput(S.modeSwastaOutput));
+    catatGagal('mode', 'Mode harga belum tersimpan: ' + pesanError(err), () => persistModeSwastaOutput(S.modeSwastaOutput));
     console.error('Gagal simpan mode harga ke server', err);
     showToast('Mode harga berubah di layar ini, tapi gagal disimpan', 'error', { detail: 'Kolaborator lain belum ikut tersinkron. Coba lagi.' });
   }

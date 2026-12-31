@@ -245,7 +245,7 @@ export const SHORTCUTS = [
     desc: 'Riwayat: tutup menu status kartu', group: 'Dialog & panel' },
 ];
 
-const PAGE_LABELS = { 'crud-produk': 'Product Manager', konversian: 'Konversian' };
+const PAGE_LABELS = { 'crud-produk': 'Manajemen Produk', konversian: 'Konversi' };
 const GROUP_ORDER = ['Sesi', 'Pindah tab', 'Cari & daftar', 'Aksi', 'Dialog & panel'];
 
 // Tab tambahan di cheat sheet yang BUKAN pintasan tombol (panduan cara pakai). Isinya di panduan-operator.js.

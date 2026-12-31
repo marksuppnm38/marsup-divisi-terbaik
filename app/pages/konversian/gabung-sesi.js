@@ -1,4 +1,5 @@
 // UI + data "Gabung sesi", dipakai SPH dan Export Excel. Pilihan disimpan per sesi aktif; produk dan qty di sesi asal tidak diubah (hanya link e-Katalog yang bisa disegarkan).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { gabungItem, gabungKebutuhan, ATURAN } from './gabung-sesi-logic.js';
 import { susunSummary, untukCetak, summaryAktif, kebutuhanBelumDitawarkan } from './summary-logic.js';
 import { bukaEditorSummary } from './summary-editor.js';
@@ -63,7 +64,7 @@ export function buatGabungSesi(S) {
   async function bukaEditor() {
     const gen = generasi;
     try { await muatKebutuhan(punyaku().sumber); }
-    catch (e) { S.showToast(e.message, 'warning'); }
+    catch (e) { S.showToast(pesanError(e), 'warning'); }
     if (gen !== generasi || document.querySelector('.se-dialog')) return;
     if (!S.clipboard.length && !punyaku().sumber.length) return S.showToast('Clipboard masih kosong', 'warning');
     bukaEditorSummary({

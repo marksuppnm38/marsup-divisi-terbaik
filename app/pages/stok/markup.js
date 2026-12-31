@@ -15,7 +15,7 @@
 export const STOK_MARKUP = `
 <div id="app-root">
 <div class="pw-topbar">
-  <div class="pw-topbar-crumb"><strong>Stock Inventory</strong></div>
+  <div class="pw-topbar-crumb"><strong>Stok</strong></div>
 </div>
 <main>
   <div class="stk-head">

@@ -3,6 +3,7 @@
 // Logika baris MASTER ada di build.js (murni, dites di tests/uploader-wiki.test.mjs); pembuatan zip di bundle.js
 // (memakai generator PDF/gambar yang sama dengan tab Bulk di Document Maker).
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { UPLOADER_WIKI_MARKUP } from './markup.js';
 import SEED from './seed.js';
@@ -112,7 +113,7 @@ export async function mount(container) {
       ['stokDefault', 'Stok default'], ['stokBesar', 'Stok besar (keranjang sterilisasi)'],
       ['stokBesarRegex', 'Nama produk berpola (regex) -> stok besar'], ['stokBesarPrefix', 'Atau kode berawalan -> stok besar'],
     ].map(([k, l]) => `<label>${escapeHtml(l)}<input class="field-input" data-set="${k}" value="${escapeHtml(S.settings[k])}"></label>`);
-    const tpl = `<label>Template thumbnail (Export Gambar)<select class="field-input" data-set="thumbTemplate">${['robust', 'adler'].map((k) => `<option value="${k}"${S.settings.thumbTemplate === k ? ' selected' : ''}>${k === 'robust' ? 'Robust' : 'Adler'}</option>`).join('')}</select></label>`;
+    const tpl = `<label>Template thumbnail (Gabung Gambar)<select class="field-input" data-set="thumbTemplate">${['robust', 'adler'].map((k) => `<option value="${k}"${S.settings.thumbTemplate === k ? ' selected' : ''}>${k === 'robust' ? 'Robust' : 'Adler'}</option>`).join('')}</select></label>`;
     const ov = `<label style="grid-column:1/-1">Override stok per kode (satu per baris, format KODE=jumlah)<textarea class="field-input" data-set="stokOverride" style="min-height:60px">${escapeHtml(S.settings.stokOverride)}</textarea></label>`;
     $('uwFields').innerHTML = inputs.concat([tpl], stok, [ov]).join('');
   }
@@ -244,7 +245,7 @@ export async function mount(container) {
       const msg = (e && (e.message || e.details)) || String(e);
       S.akdDb.err = (e && e.code === '42703') || /upload_|column/i.test(msg)
         ? 'Kolom pemetaan belum ada di tabel akd -- jalankan sql/uploader-wiki-akd-mapping.sql di Supabase. Sementara itu pemetaan hanya tersimpan di browser ini.'
-        : `Tidak bisa membaca pemetaan dari database (${msg}). Memakai data di browser ini.`;
+        : `Tidak bisa membaca pemetaan dari database (${pesanError(msg)}). Memakai data di browser ini.`;
     }
     renderAkdDbInfo();
   }
@@ -259,7 +260,7 @@ export async function mount(container) {
         const { data, error } = await sb().from('akd').select('id,no_akd').ilike('no_akd', `%${d}%`).limit(20);
         if (error) throw error;
         const hit = (data || []).find((r) => akdDigits(r.no_akd) === d);
-        if (!hit) return 'AKD ini belum ada di tabel akd. Tambahkan dulu di CRUD Produk > AKD Master.';
+        if (!hit) return 'AKD ini belum ada di tabel akd. Tambahkan dulu di Manajemen Produk > AKD Master.';
         id = hit.id; S.akdDb.ids.set(d, id);
       }
       let by = null;
@@ -273,7 +274,7 @@ export async function mount(container) {
       renderAkdDbInfo();
       return null;   // null = sukses
     } catch (e) {
-      return (e && e.message) || String(e);
+      return pesanError(e);
     }
   }
   function queueAkdSave(d) {
@@ -281,7 +282,7 @@ export async function mount(container) {
     S.akdDb.status.set(d, { t: 'saving' }); paintRow(d);
     const p = saveAkdToDb(d)
       .then((err) => { if (err) S.akdDb.status.set(d, { t: 'err', text: err }); else S.akdDb.status.delete(d); })
-      .catch((e) => S.akdDb.status.set(d, { t: 'err', text: (e && e.message) || String(e) }))
+      .catch((e) => S.akdDb.status.set(d, { t: 'err', text: pesanError(e) }))
       .finally(() => { S.akdDb.pending.delete(p); paintRow(d); renderAkdDbInfo(); });
     S.akdDb.pending.add(p);
     return p;
@@ -297,7 +298,7 @@ export async function mount(container) {
       if (!error) return data || [];
       const msg = error.message || '';
       if (attempt === 0 && /timeout|canceling/i.test(msg)) continue;   // retry sekali, seperti Converter
-      throw new Error(/timeout|canceling/i.test(msg) ? 'pencarian timeout -- coba kata kunci lebih spesifik' : msg);
+      throw new Error(/timeout|canceling/i.test(msg) ? 'pencarian terlalu lama -- coba kata kunci lebih spesifik' : msg);
     }
     return [];
   }
@@ -357,7 +358,7 @@ export async function mount(container) {
               if (!contain.length) approx.push(`${line}  ->  ${pick[0].kode_produk} (${collapse(pick[0].nama_produk)})`);
               pick.forEach((r) => { S.selected.set(keyOf(r), r); all.push(r); });
             }
-          } catch (e) { miss.push(`${line}: ${e.message}`); }
+          } catch (e) { miss.push(`${line}: ${pesanError(e)}`); }
           done += 1;
           $('uwSearchInfo').textContent = `Mencari ${done}/${lines.length}...`;
         }
@@ -369,7 +370,7 @@ export async function mount(container) {
       const blk = (t, a) => (a.length ? `<div class="uw-issues-title">${escapeHtml(t)} (${a.length})</div><div class="uw-issues">${a.map(escapeHtml).join('\n')}</div>` : '');
       $('uwMiss').innerHTML = blk('Tidak ketemu', miss) + blk('Hanya mirip (tidak ada yang persis) -- cek kembali', approx);
     } catch (e) {
-      $('uwSearchInfo').textContent = 'Gagal: ' + e.message;
+      $('uwSearchInfo').textContent = 'Gagal: ' + pesanError(e);
     } finally { if (my === S.searchSeq) $('uwSearch').disabled = false; }
   }
 
@@ -392,7 +393,7 @@ export async function mount(container) {
         return;
       }
       if (S.imgCache.get(collapse(p.kode_asli)) !== true) {
-        skipped.push({ kode: p.kode_produk, why: 'thumbnail belum ada di bucket (buat dulu di Export Gambar > Bulk)' });
+        skipped.push({ kode: p.kode_produk, why: 'thumbnail belum ada di bucket (buat dulu di Gabung Gambar > Bulk)' });
         return;
       }
       r.flags.forEach((f) => warn.push({ kode: p.kode_produk, why: f }));
@@ -506,7 +507,7 @@ export async function mount(container) {
       $('uwCheckInfo').textContent = '';
     } catch (e) {
       setProg('uwProg', 0, 0);
-      $('uwCheckInfo').textContent = 'Gagal: ' + e.message;
+      $('uwCheckInfo').textContent = 'Gagal: ' + pesanError(e);
     } finally { S.busy = false; $('uwCheck').disabled = false; }
   }
 
@@ -547,7 +548,7 @@ export async function mount(container) {
       $('uwBuildInfo').textContent = S.cancel ? 'Dibatalkan.' : `Selesai. ${report.join(' · ')}`;
     } catch (e) {
       setProg('uwBuildProg', 0, 0);
-      $('uwBuildInfo').textContent = 'Gagal: ' + e.message;
+      $('uwBuildInfo').textContent = 'Gagal: ' + pesanError(e);
     } finally { S.busy = false; $('uwBuild').disabled = false; $('uwCancel').hidden = true; }
   }
 
@@ -613,7 +614,7 @@ export async function mount(container) {
           if (S.akdDb.saved.has(d)) {
             if (!window.confirm('Pemetaan ini tersimpan di database dan dipakai semua operator. Hapus juga dari database?')) break;
             sb().from('akd').update({ upload_kategori2: null, upload_kategori3: null, upload_kbki: null, upload_map_by: null, upload_map_at: null }).eq('id', S.akdDb.ids.get(d))
-              .then(({ error }) => { if (error) { S.akdDb.err = 'Gagal menghapus dari database: ' + error.message; renderAkdDbInfo(); } });
+              .then(({ error }) => { if (error) { S.akdDb.err = 'Gagal menghapus dari database: ' + pesanError(error); renderAkdDbInfo(); } });
             S.akdDb.saved.delete(d);
           }
           delete S.akdMap[d]; const loc = lsGet(LS_AKD, {}); delete loc[d]; lsSet(LS_AKD, loc); S.akdDb.status.delete(d); renderAkd(); renderAkdDbInfo();

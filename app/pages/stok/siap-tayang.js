@@ -9,6 +9,8 @@
 // (class bersama dengan kelengkapan.js). Output: Salin ke Sheets, .xlsx, CSV, Salin kode saja —
 // semuanya mengikuti SEMUA baris hasil filter, bukan cuma yang tampil.
 
+import { pesanError } from '../../../shared/pesan-error.js';
+
 const PAGE_STEP = 200;
 let S = null;
 
@@ -24,7 +26,7 @@ const SHELL = `
   <div class="btns">
     <button type="button" class="mini-btn" data-st="copy" title="Salin sebagai tabel, tinggal Ctrl+V di Google Sheets / Excel">Salin</button>
     <details class="stk-export">
-      <summary class="mini-btn">Export ▾</summary>
+      <summary class="mini-btn">Export <i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
       <div>
         <button type="button" data-st="xlsx">Excel (.xlsx)</button>
         <button type="button" data-st="csv">CSV</button>
@@ -192,7 +194,7 @@ function renderBanner() {
     const missing = ['PGRST205', '42P01', '404'].includes(S.error.code);
     html = missing
       ? 'View belum dibuat di database. Jalankan <code>stok_siap_tayang_view.sql</code> di Supabase SQL Editor, lalu klik Muat ulang.'
-      : 'Gagal memuat data: ' + esc(S.error.message || S.error) + '. Klik Muat ulang untuk mencoba lagi.';
+      : 'Gagal memuat data: ' + esc(pesanError(S.error)) + '. Klik Muat ulang untuk mencoba lagi.';
   }
   el.innerHTML = html;
   el.hidden = !html;
@@ -220,7 +222,7 @@ function selStok(r) {
   const gap = S.gap.get(r.produk_id);
   const ket = gap === null ? ' · gagal cek komponen' : !gap ? ' · memeriksa…' : gap.length ? ` · kurang ${fmtN(gap.length)} komponen` : '';
   const buka = S.buka.has(r.produk_id);
-  return `<button type="button" class="stk-gap" data-st="gap" data-id="${esc(r.produk_id)}" aria-expanded="${buka}"><span class="status warn">Indent${ket}</span> ${buka ? '▾' : '▸'}</button>`;
+  return `<button type="button" class="stk-gap" data-st="gap" data-id="${esc(r.produk_id)}" aria-expanded="${buka}"><span class="status warn">Indent${ket}</span> <i class="ti ti-chevron-${buka ? 'down' : 'right'}" aria-hidden="true"></i></button>`;
 }
 function barisGap(r) {
   if (!perluGap(r) || !S.buka.has(r.produk_id)) return '';
@@ -248,7 +250,7 @@ function renderList() {
   const th = region('th-qty'), copy = S.host.querySelector('[data-st="copy"]');
   renderChips();
   th.setAttribute('aria-sort', S.sort === 'asc' ? 'ascending' : S.sort === 'desc' ? 'descending' : 'none');
-  th.querySelector('span').textContent = S.sort === 'asc' ? '▴' : S.sort === 'desc' ? '▾' : '';
+  th.querySelector('span').className = S.sort === 'asc' ? 'ti ti-chevron-up' : S.sort === 'desc' ? 'ti ti-chevron-down' : '';
   const siap = !S.loading && !!S.rows;
   const rows = siap ? filtered() : [];
   copy.textContent = siap ? `Salin ${fmtN(rows.length)} baris` : 'Salin';

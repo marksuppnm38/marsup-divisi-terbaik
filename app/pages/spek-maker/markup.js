@@ -13,6 +13,8 @@ export const SPEK_MAKER_MARKUP = `
     <div class="pw-topbar-crumb">Document Maker <span class="pw-topbar-crumb-sep">/</span> <strong id="smCrumb">Spesifikasi</strong></div>
   </div>
 
+  <div class="content-head sm-head"><h1 class="content-title">Document Maker</h1></div>
+
   <div class="sm-toolbar">
     <div class="sm-seg" role="tablist" aria-label="Jenis dokumen">
       <button type="button" class="sm-tab active" id="smTab-spek" role="tab" aria-selected="true" aria-controls="smPanelSpek" tabindex="0" data-action="tab" data-tab="spek"><i class="ti ti-file-description" aria-hidden="true"></i> Spesifikasi</button>
@@ -29,7 +31,6 @@ export const SPEK_MAKER_MARKUP = `
   </div>
 
   <main>
-    <h1 class="sm-sr">Document Maker</h1>
     <div class="sm-col">
 
       <!-- ═════════ SPESIFIKASI ═════════ -->

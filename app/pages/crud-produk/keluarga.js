@@ -11,6 +11,7 @@
 // mengembalikan { ..., error } supaya bisa diuji dengan Supabase tiruan (keluarga.test.mjs) dan halaman
 // Produk tetap jalan kalau migrasinya belum dijalankan (kolom/filter keluarga saja yang kosong).
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { manualMap } from './atribut.js';
 
 export const KELUARGA_VIEW = 'v_produk_keluarga_pr'; // keluarga per PROSEDUR (laparatomy = laparotomy, basic minor = minor)
@@ -29,7 +30,7 @@ export function viewBelumTerpasang(err) {
 
 export function pesanKeluarga(err) {
   if (viewBelumTerpasang(err)) return 'Keluarga set belum aktif di database. Jalankan supabase/2026-11-23_keluarga_prosedur.sql lalu 2026-11-23_keluarga_prosedur_app.sql (setara 03_keluarga_set.sql) di Supabase SQL Editor, lalu muat ulang.';
-  return 'Gagal memuat keluarga set: ' + ((err && err.message) || err);
+  return 'Gagal memuat keluarga set: ' + pesanError(err);
 }
 
 // Nomor varian dari nama set, untuk mengurutkan varian dalam satu keluarga: "MAYOR S. 10" -> 10,

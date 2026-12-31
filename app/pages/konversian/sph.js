@@ -1,4 +1,5 @@
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { susunSummary, untukCetak, itemLampiran, summaryAktif, blokKebutuhan, kebutuhanBelumDitawarkan } from './summary-logic.js';
 
 export function installSph(S) {
@@ -352,7 +353,7 @@ function sphRenderAssetSlots() {
           const asset = await sphReadFileAsAsset(input.files[0], kind !== 'footer');
           sphSetAssetState(kind, 'ok', asset);
         } catch (err) {
-          S.showToast('Gagal memuat file: ' + err.message, 'error');
+          S.showToast('Gagal memuat file: ' + pesanError(err), 'error');
         }
       });
     }
@@ -646,7 +647,7 @@ recordSphSubmitBtn.addEventListener('click', async () => {
       rec.tercatat = true;
       gambar();
     } catch (err) {
-      rec.galat = err.message;
+      rec.galat = pesanError(err);
       rec.proses = false;
       gambar();
       return;
@@ -700,7 +701,7 @@ recordSphSubmitBtn.addEventListener('click', async () => {
     rec.diSheet = true;
   } catch (err) {
     // Sheet gagal bukan berarti semuanya gagal — data udah aman di Supabase.
-    rec.galat = err.message;
+    rec.galat = pesanError(err);
   }
   rec.proses = false;
   gambar();
@@ -1923,7 +1924,7 @@ async function sphGenerate() {
   } catch (err) {
     console.error(err);
     sphStatusEl.textContent = '';
-    S.showToast('Gagal generate SPH: ' + err.message, 'error');
+    S.showToast('Gagal generate SPH: ' + pesanError(err), 'error');
   } finally {
     sphGenerateBtn.disabled = false;
   }

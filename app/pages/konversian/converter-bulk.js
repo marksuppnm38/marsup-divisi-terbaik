@@ -19,6 +19,7 @@
 //
 // Kalau RPC belum dipasang di database (01_resolve_kode_bulk.sql), otomatis jatuh ke
 // jalur lama (S.matchOneKode, 1 RPC per baris, cuma kode_produk) + toast pemberitahuan.
+import { pesanError } from '../../../shared/pesan-error.js';
 export function installConverterBulk(S) {
 
   const CHUNK_SIZE = 150;         // RPC maksimal 500; 150 aman buat timeout free-tier
@@ -120,10 +121,10 @@ export function installConverterBulk(S) {
         const msg = error.message || JSON.stringify(error);
         if (isMissingRpc(error)) return { missing: true, errMsg: msg };
         if ((/timeout|canceling/i.test(msg)) && attempt === 0) continue;
-        return { errMsg: msg };
+        return { errMsg: pesanError(error) };
       } catch (e) {
         if (attempt === 0) continue;
-        return { errMsg: e.message || String(e) };
+        return { errMsg: pesanError(e) };
       }
     }
     return { errMsg: 'gagal' };

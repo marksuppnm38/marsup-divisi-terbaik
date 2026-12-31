@@ -8,6 +8,7 @@
 // RPC (lihat HANDOFF §5; versi tanpa token pengosong -> kunci di `set` selalu bernilai, tidak pernah null):
 //   bulk_upsert_produk(p_items jsonb, p_dry_run boolean, p_allow_create boolean) -> { dry_run, ringkas, baris:[{ord,kode,status,diff,alasan}] }
 //   bulk_upsert_akd   (p_items jsonb, p_dry_run boolean, p_allow_create boolean) -> idem + produk_resync
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, crudConfirm } from './ui-utils.js';
 import { ATTRS, PRESETS, KEYS, attrsOf, attrByKey, attrKeysFromTableCols } from './bulk-registry.js';
 import { isHeaderRow, columnsFromHeader, columnsFromSelection, buildRows, applyReport, hitungStatus, toTsv } from './bulk-parse.js';
@@ -201,7 +202,7 @@ export function installBulkEdit(S, { parsePasteLines, chunkArray }) {
       if (built.items.length) {
         btn.innerHTML = `<span class="spinner"></span> Memeriksa ${built.items.length} baris...`;
         const r = await callChunks(built.items, true, (i, n) => { if (n > 1) btn.innerHTML = `<span class="spinner"></span> Memeriksa batch ${i}/${n}...`; });
-        if (r.error) { showToast('Gagal cek data: ' + (authMessage(r.error) || r.error.message), true); resetPreview(); return; }
+        if (r.error) { showToast('Gagal cek data: ' + (authMessage(r.error) || pesanError(r.error)), true); resetPreview(); return; }
         baris = r.out;
       }
       applyReport(st.metas, baris);
@@ -334,7 +335,7 @@ export function installBulkEdit(S, { parsePasteLines, chunkArray }) {
       });
       const sudahDiproses = chunks.slice(0, berhenti ? berhenti.i : chunks.length).reduce((n, c) => n + c.length, 0);
       if (berhenti) {
-        const pesan = authMessage(berhenti.error) || berhenti.error.message;
+        const pesan = authMessage(berhenti.error) || pesanError(berhenti.error);
         showToast(`Berhenti di batch ${berhenti.i + 1}/${chunks.length}`, true, { detail: `${pesan} ${sudahDiproses} baris sudah tertulis; sisanya belum. Cek ulang data lalu proses lagi.` });
       } else {
         showToast(`Selesai — ${ditulis} baris tertulis${gagal ? `, ${gagal} gagal` : ''}${sama ? `, ${sama} sudah sama` : ''}`, gagal > 0 ? 'warning' : 'success');

@@ -43,6 +43,8 @@ export const POPULASI_MARKUP = `
 </div>
 
 <main>
+  <div class="content-head"><h1 class="content-title">Populasi</h1></div>
+
   <div class="err-banner" id="err-banner" role="alert"><i class="ti ti-alert-circle"></i> <span id="err-text"></span></div>
 
   <div id="ps-pop-root">

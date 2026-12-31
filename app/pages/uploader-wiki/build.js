@@ -219,7 +219,7 @@ export function readmeText({ operator, batchId, count, staticFiles, hasScript })
     '  MASTER.xlsx         peta data untuk script Tampermonkey',
     '  SPEK/               PDF Spesifikasi, satu per SKU',
     '  STRUKTUR_HARGA/     PDF Struktur Harga, satu per SKU',
-    '  THUMBNAILS/         thumbnail produk (PNG gabungan template, sama dengan hasil Export Gambar), satu per SKU',
+    '  THUMBNAILS/         thumbnail produk (PNG gabungan template, sama dengan hasil Gabung Gambar), satu per SKU',
     '  AKD_DIBUTUHKAN.txt  daftar file AKD yang harus kamu ambil dari Drive',
     hasScript
       ? '  inaproc-upload-v6.user.js   script Tampermonkey (Tampermonkey > Create a new script > tempel isinya)'

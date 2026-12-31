@@ -8,6 +8,7 @@
 // gambar baru dimuat sesaat ketika PDF Spesifikasi dibuat, lalu dibuang.
 // Dependensi umum disuntik dari index.js lewat `deps` (sama seperti tab lain).
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildSpekPdf, loadSpekFonts, fileSafeName } from './pdf.js';
 import { buildStrukturPdf, loadStrukturFonts } from './struktur-pdf.js';
 import { buatItem, periksaItem } from './struktur-harga.js';
@@ -308,7 +309,7 @@ export function mountBulk(panel, deps) {
       setProgress(0, 0, '');
     } catch (err) {
       setProgress(0, 0, '');
-      toast(err.message || 'Gagal memeriksa kode', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
     }
@@ -370,7 +371,7 @@ export function mountBulk(panel, deps) {
               berhasil++;
             } catch (err) {
               if (t === 'spek') r.imgFail = true;
-              gagal.push(`${nice} ${r.kode}: ${err.message || 'gagal'}`);
+              gagal.push(`${nice} ${r.kode}: ${pesanError(err)}`);
             }
             done++;
             setProgress(done, list.length, `${nice}: ${done}/${list.length} (ZIP ${pi + 1}/${parts.length})`);
@@ -395,7 +396,7 @@ export function mountBulk(panel, deps) {
       if (gagal.length) console.warn('bulk gagal:', gagal);
     } catch (err) {
       setProgress(0, 0, '');
-      toast(err.message || 'Gagal memproses', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
     }

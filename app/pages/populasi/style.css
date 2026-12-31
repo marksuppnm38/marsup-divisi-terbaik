@@ -86,26 +86,25 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
 #app-root .ps-searchfield{ position: relative; flex: 1 1 auto; min-width: 0; }
 #app-root .ps-searchfield > i{
   position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
-  font-size: 18px; line-height: 1; color: var(--ps-muted); pointer-events: none;
+  font-size: 20px; line-height: 1; color: var(--ps-muted); pointer-events: none;
 }
 #app-root .ps-searchfield .search-mini{
   width: 100%; height: 44px; box-sizing: border-box; padding: 0 14px 0 43px;
-  font-size: 15px; border-radius: var(--radius);
+  font-size: 14px; border-radius: var(--radius);
 }
 /* tombol cakupan Produk | Rumah sakit: satu kontrol bersegmen */
 #app-root .ps-seg{
-  display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 2px; flex-shrink: 0;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: calc(var(--radius-sm) + 2px);
+  display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
 }
 #app-root .ps-seg .filter-btn{
   flex: 1 1 auto; min-height: 30px; padding: 0 14px; white-space: nowrap;
   font-size: var(--ps-fs); font-weight: 400; color: var(--text-secondary);
-  background: transparent; border: 0; border-radius: var(--radius-sm);
+  background: transparent; border: 0; border-radius: 0;
 }
 #app-root .ps-seg .filter-btn:hover{ color: var(--text); }
 #app-root .ps-seg .filter-btn.active{
   font-weight: 600; color: var(--accent-text); background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 #app-root .ps-command .ps-seg .filter-btn{ min-height: 36px; }
 /* titik kecil: cakupan yang tidak sedang tampil tetapi masih punya isi (juga tampil sebagai chip filter aktif) */
@@ -179,7 +178,7 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
   font-size: var(--ps-fs); color: var(--text-secondary); border-radius: var(--radius-sm);
 }
 #app-root .ps-more-filters > summary::-webkit-details-marker{ display: none; }
-#app-root .ps-more-filters > summary::before{ content: '\203A'; display: inline-block; width: 10px; font-size: 15px; line-height: 1; transition: transform .15s; }
+#app-root .ps-more-filters > summary::before{ content: '\203A'; display: inline-block; width: 10px; font-size: 14px; line-height: 1; transition: transform .15s; }
 #app-root .ps-more-filters[open] > summary::before{ transform: rotate(90deg); }
 #app-root .ps-more-filters > summary:hover{ color: var(--text); background: var(--surface-2); }
 #app-root .ps-more-body{ margin-top: 6px; }
@@ -193,15 +192,15 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
 #app-root .ps-chip{
   display: inline-flex; align-items: center; gap: 2px;
   min-height: 28px; padding: 0 3px 0 10px;
-  font-size: var(--ps-fs); color: var(--text);
-  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font-size: var(--ps-fs); font-weight: 600; color: var(--accent-text);
+  background: var(--accent-bg); border: 1px solid var(--accent); border-radius: var(--r-pill);
 }
 #app-root .ps-chip button{
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; padding: 0; cursor: pointer;
-  color: var(--text-secondary); background: transparent; border: 0; border-radius: 4px;
+  color: inherit; background: transparent; border: 0; border-radius: 50%;
 }
-#app-root .ps-chip button:hover{ color: var(--text); background: var(--border); }
+#app-root .ps-chip button:hover{ background: var(--surface); }
 #app-root .ps-active .btn-clear-all{
   padding: 0 4px; font: inherit; font-size: var(--ps-fs); color: var(--accent-text);
   background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
@@ -508,7 +507,7 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
 @media (max-width: 640px){
   #app-root .ps-command{ flex-direction: column; align-items: stretch; gap: 10px; }
   #app-root .ps-command .ps-seg{ align-self: flex-start; }
-  #app-root .ps-sum-main{ font-size: 17px; line-height: 24px; }
+  #app-root .ps-sum-main{ font-size: 16px; line-height: 24px; }
   #app-root .ps-stats{ column-gap: 24px; }
   #app-root .ps-grid{ grid-template-columns: 1fr; }
   #app-root .ps-detail{ margin-left: 16px; padding-left: 12px; }
@@ -664,7 +663,7 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
   color: var(--text-secondary); cursor: pointer; list-style: none; border-radius: var(--radius-sm);
 }
 #ps-xl-overlay .ps-xl-cols > summary::-webkit-details-marker{ display: none; }
-#ps-xl-overlay .ps-xl-cols > summary::before{ content: '\203A'; display: inline-block; width: 10px; font-size: 15px; line-height: 1; transition: transform .15s; }
+#ps-xl-overlay .ps-xl-cols > summary::before{ content: '\203A'; display: inline-block; width: 10px; font-size: 14px; line-height: 1; transition: transform .15s; }
 #ps-xl-overlay .ps-xl-cols[open] > summary::before{ transform: rotate(90deg); }
 #ps-xl-overlay .ps-xl-cols > summary:hover{ color: var(--text); background: var(--surface-2); }
 #ps-xl-overlay .ps-xl-colgrid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; padding: 8px 0 4px; }
@@ -804,7 +803,7 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
   font-size: var(--ps-fs); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
 }
 #app-root .pg-multi > summary::-webkit-details-marker{ display: none; }
-#app-root .pg-multi > summary::after{ content: '\203A'; position: absolute; right: 11px; top: 50%; font-size: 15px; line-height: 1; transform: translateY(-50%) rotate(90deg); color: var(--ps-muted); }
+#app-root .pg-multi > summary::after{ content: '\203A'; position: absolute; right: 11px; top: 50%; font-size: 14px; line-height: 1; transform: translateY(-50%) rotate(90deg); color: var(--ps-muted); }
 #app-root .pg-multi[open] > summary::after{ transform: translateY(-50%) rotate(-90deg); }
 #app-root .pg-multi-body{
   position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 280px); max-height: 340px; overflow-y: auto;
@@ -842,6 +841,11 @@ html[data-theme="dark"] #app-root{ --ps-muted: var(--text-muted); }
   display: inline-flex; align-items: center; gap: 6px; font-size: var(--ps-fs-cap); font-weight: 600; line-height: 16px; cursor: help; color: var(--ps-muted);
 }
 #app-root .ps-pasar-tag::before{ content: ''; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--ps-muted); }
-#app-root .ps-pasar-pemerintah::before{ background: #2563eb; }
+#app-root .ps-pasar-pemerintah::before{ background: var(--blue); }
 #app-root .ps-pasar-swasta::before{ background: #d97706; }
 #app-root .ps-pasar-cell .ps-pasar-n{ display: block; white-space: nowrap; font-size: var(--ps-fs); }
+
+#app-root h1.content-title { margin: 0; }
+
+/* HP: nama halaman sudah tampil di header, jadi judul besar disembunyikan. */
+@media (max-width: 640px) { #app-root .content-head { display: none; } }

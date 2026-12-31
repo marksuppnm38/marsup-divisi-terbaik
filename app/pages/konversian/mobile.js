@@ -218,7 +218,7 @@ export function installMobileNav(S) {
   tempel.innerHTML = `
     <button type="button" class="kt-paste" data-act="tempel"><i class="ti ti-clipboard-text"></i><b>Tempel dari clipboard</b><small>Salin kode dari WA, lalu ketuk di sini</small></button>
     <button type="button" class="kd-btn kd-wide" data-act="manual"><i class="ti ti-keyboard"></i> Ketik manual</button>
-    <button type="button" class="kd-btn kd-wide" data-act="sesi-baru"><i class="ti ti-plus"></i> Sesi baru</button>
+    <button type="button" class="kd-btn kd-wide" data-act="sesi-baru"><i class="ti ti-plus"></i> Mulai sesi baru</button>
     <div class="kt-sec" data-f="last-h" hidden>Lanjutkan yang tadi</div>
     <div class="kt-list" data-f="last"></div>
     <div class="kt-sec" data-f="other-h" hidden>Sesi lain</div>

@@ -13,6 +13,7 @@
 // buat alasan lengkap kenapa halaman ini tetap pakai nama class dia
 // sendiri, di-scope di bawah `.kp-page`.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { KOMPRES_PDF_MARKUP } from './markup.js';
 
@@ -55,7 +56,7 @@ function sanitizeFilename(name, fallback = 'file') {
 
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -159,7 +160,7 @@ export async function mount(container) {
   const tabEls = [...container.querySelectorAll('.tab')];
   shell = installMobileShell({
     root: container,
-    label: 'Perkakas PDF',
+    label: 'Kompres PDF',
     dests: [
       { id: 'compress', label: 'Kompres', icon: 'ti-file-zip' },
       { id: 'split', label: 'Pisah', icon: 'ti-cut' },
@@ -1008,7 +1009,7 @@ export async function mount(container) {
         ? Array.from({ length: splitState.pageCount }, (_, i) => [i, i])
         : parseSplitRanges(splitRangeInput.value, splitState.pageCount);
     } catch (e){
-      showSplitError(e.message);
+      showSplitError(pesanError(e));
       return;
     }
   

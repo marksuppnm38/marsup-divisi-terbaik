@@ -6,6 +6,7 @@
 // struktur-pdf.js. Dependensi umum (toast, loadScript, token, dst) disuntik dari
 // index.js lewat `deps` supaya gak ada kode helper yang digandakan.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildStrukturPdf, loadStrukturFonts } from './struktur-pdf.js';
 import { DEFAULT_ISIAN, buatItem, hitungStruktur, periksaItem, fmtAngka } from './struktur-harga.js';
 import { fileSafeName } from './pdf.js';
@@ -235,7 +236,7 @@ export function mountStruktur(panel, deps) {
       card.style.display = '';
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      toast(err.message || 'Gagal membuat preview', 'error');
+      toast(pesanError(err), 'error');
     }
   }
   const nameFor = (it) => fileSafeName(it.kode + '_struktur-harga');
@@ -266,7 +267,7 @@ export function mountStruktur(panel, deps) {
       if (bermasalah) toast('Terunduh, tapi ada dokumen yang belum lengkap', 'warning', { detail: `${bermasalah} dokumen masih punya data kosong atau peringatan.` });
       else toast('PDF terunduh');
     } catch (err) {
-      toast(err.message || 'Gagal membuat PDF', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -303,7 +304,7 @@ export function mountStruktur(panel, deps) {
       hidePreview();
       renderList();
     } catch (err) {
-      toast(err.message || 'Gagal mengambil data', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       btn.disabled = false;
     }

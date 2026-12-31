@@ -12,7 +12,7 @@
 // icon-box juga inline SVG.
 export const KOMPRES_PDF_MARKUP = `
 <div class="pw-topbar">
-  <div class="pw-topbar-crumb"><strong>Perkakas PDF</strong></div>
+  <div class="pw-topbar-crumb"><strong>Kompres PDF</strong></div>
 </div>
 
 <div class="kp-main">
@@ -20,7 +20,7 @@ export const KOMPRES_PDF_MARKUP = `
 
   <div class="content-head">
     <div>
-      <h1 class="content-title">Perkakas PDF</h1>
+      <h1 class="content-title">Kompres PDF</h1>
       <div class="content-sub">Kompres, pisah, atau gabungkan file PDF langsung di browser Anda.</div>
     </div>
   </div>

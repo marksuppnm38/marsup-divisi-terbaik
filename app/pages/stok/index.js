@@ -22,6 +22,7 @@
 // belum ada saat modul ini di-import() router, dan alasan yang sama berlaku untuk
 // `const sb = window.pnmSupabase`.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { STOK_MARKUP } from './markup.js';
 import { mountKelengkapan, refreshKelengkapan, unmountKelengkapan } from './kelengkapan.js';
 import { mountSiapTayang, refreshSiapTayang, unmountSiapTayang } from './siap-tayang.js';
@@ -98,7 +99,7 @@ function ensureVendorScripts() {
 // sudah dimuat global oleh index.html / nav, dan halaman stok tidak lagi memakai ikon
 // sama sekali, jadi tidak perlu dimuat ulang dari modul ini.
 const SHARED_LINKS = [
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -616,7 +617,7 @@ export async function mount(container) {
       await runPrecheck(rows);
     } catch (err) {
       checkingRow.hidden = true;
-      stokStatusMsg.innerHTML = `<div class="result-banner fail">Gagal membaca file: ${escapeHtml(err.message)}</div>`;
+      stokStatusMsg.innerHTML = `<div class="result-banner fail">Gagal membaca file: ${escapeHtml(pesanError(err))}</div>`;
     }
   }
   async function fetchValidKodeSet(kodeList) {
@@ -658,7 +659,7 @@ export async function mount(container) {
       actionsRow.hidden = false;
       stokUploadBtn.disabled = false;
     } catch (err) {
-      stokStatusMsg.innerHTML = `<div class="result-banner fail">Gagal memeriksa database: ${escapeHtml(err.message)}. Kamu tetap bisa upload, tapi daftar kode yang dilewati baru muncul setelah upload selesai.</div>`;
+      stokStatusMsg.innerHTML = `<div class="result-banner fail">Gagal memeriksa database: ${escapeHtml(pesanError(err))}. Kamu tetap bisa upload, tapi daftar kode yang dilewati baru muncul setelah upload selesai.</div>`;
       actionsRow.hidden = false;
       stokUploadBtn.disabled = false;
     } finally {
@@ -759,7 +760,7 @@ export async function mount(container) {
       resetUploadUI();
       stokStatusMsg.innerHTML = resultHtml; // sec-ok: resultHtml dibangun dari angka + escapeHtml(kode) di atas
     } catch (err) {
-      stokStatusMsg.innerHTML = `<div class="result-banner fail">Upload gagal: ${escapeHtml(err.message)}</div>`;
+      stokStatusMsg.innerHTML = `<div class="result-banner fail">Upload gagal: ${escapeHtml(pesanError(err))}</div>`;
       stokUploadBtn.disabled = false;
       actionsRow.hidden = false;
       stokCancelBtn.hidden = false;

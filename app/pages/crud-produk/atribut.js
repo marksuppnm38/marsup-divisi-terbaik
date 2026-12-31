@@ -12,6 +12,8 @@
 // dianggap kosong; hanya kontrol edit yang memberi tahu migrasinya belum ada).
 // Modul lain (keluarga.js) hanya MEMBACA cache lewat manualOf()/manualMap(); pemuatannya urusan index.js. Kategori & spes: trigger DB menyalin koreksi ke kolom produk (supabase/2026-11-22_klasifikasi_kolom_produk.sql).
 
+import { pesanError } from '../../../shared/pesan-error.js';
+
 export const TABEL = 'produk_atribut_manual';
 export const RPC_SET = 'set_produk_atribut_manual';
 /** Nilai spes yang berarti "sengaja tanpa spesialisasi" (beda dengan null = ikut otomatis). */
@@ -40,7 +42,7 @@ export function belumTerpasang(err) {
 export function pesanAtribut(err) {
   if (belumTerpasang(err)) return 'Koreksi atribut belum aktif di database. Jalankan supabase/2026-11-21_atribut_produk_manual.sql di Supabase SQL Editor, lalu muat ulang.';
   if (err && (err.code === '28000' || /perlu login/i.test(err.message || ''))) return 'Sesi login habis. Login ulang lalu coba lagi.';
-  return 'Gagal menyimpan / memuat koreksi atribut: ' + ((err && err.message) || err);
+  return 'Gagal menyimpan / memuat koreksi atribut: ' + pesanError(err);
 }
 
 const bersih = (r) => ({

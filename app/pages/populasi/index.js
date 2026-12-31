@@ -27,6 +27,7 @@
 // Semua nilai dari DB yang masuk ke innerHTML WAJIB lewat esc() -- data orderan datang dari
 // sheet yang bisa diedit banyak orang, bukan input tepercaya.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { POPULASI_MARKUP } from './markup.js';
 import { buildWorkbook, xlCatalog, xlDefaultSel, xlInfo, XL_PRESETS, XL_GRUP, XL_GRUP_INTERNAL } from './export.js';
 import { createProgress } from './progress.js';
@@ -74,7 +75,7 @@ function ensureVendorScripts() {
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -488,7 +489,7 @@ async function load() {
         : 'RPC get_populasi_v2 belum terpasang. Jalankan populasi_v2.sql di Supabase SQL Editor.')
       : (isStmtTimeout(e)
         ? 'Database terlalu lama menjawab (sudah dicoba ulang sekali). Coba lagi sebentar, atau persempit filter (provinsi / kategori).'
-        : 'Gagal memuat data: ' + e.message);
+        : 'Gagal memuat data: ' + pesanError(e));
     if (data) msg = 'Gagal menyegarkan, yang tampil adalah hasil tersimpan sebelumnya. ' + msg;
     showError(msg);
     if (!data) {
@@ -1143,7 +1144,7 @@ async function renderRmp() {
   } catch (e) {
     if (my !== reviewReq || String(e.message).startsWith('unauthorized')) return;
     bar.innerHTML = `<span class="ps-review-msg">Gagal memuat daftar pesanan.</span>${lepas}`;
-    body.innerHTML = `<tr><td colspan="10" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(e.message)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="10" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}</td></tr>`;
     return;
   }
   if (my !== reviewReq || !rmpAktif()) return;     // ketikan berubah / tampilan berganti selagi memuat
@@ -1207,7 +1208,7 @@ async function renderReview() {
   } catch (e) {
     if (my !== reviewReq || String(e.message).startsWith('unauthorized')) return;
     bar.innerHTML = `<span class="ps-review-msg">Gagal memuat daftar pesanan.</span>${reset}`;
-    body.innerHTML = `<tr><td colspan="6" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(e.message)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6" class="ps-empty ps-empty-err">Gagal memuat daftar: ${esc(pesanError(e))}</td></tr>`;
     return;
   }
   if (my !== reviewReq || state.tinjau !== k) return;
@@ -1442,7 +1443,7 @@ async function toggleDetail(idx) {
     slot.innerHTML = detailHtml(list);
   } catch (e) {
     if (String(e.message).startsWith('unauthorized') || !dtr.isConnected) return;
-    slot.innerHTML = `<div class="ps-detail-empty ps-empty-err">Gagal memuat rincian: ${esc(e.message)}</div>`;
+    slot.innerHTML = `<div class="ps-detail-empty ps-empty-err">Gagal memuat rincian: ${esc(pesanError(e))}</div>`;
   }
 }
 
@@ -1486,7 +1487,7 @@ function editWilayah(customer, provinsi, kab) {
       await segarkanSnapshot();
     } catch (e) {
       if (String(e.message).startsWith('unauthorized')) return;
-      err.textContent = e.message;
+      err.textContent = pesanError(e);
       err.style.display = 'block';
     } finally {
       ok.disabled = false;
@@ -1893,7 +1894,7 @@ async function kelLoad() {
     const hilang = e.code === 'PGRST202' || e.status === 404;
     kel.list = [];
     $('ps-kel-meta').textContent = '';
-    let pesan = 'Gagal memuat: ' + e.message;
+    let pesan = 'Gagal memuat: ' + pesanError(e);
     if (hilang) {
       pesan = kelIsKat() ? 'RPC kategori produk belum terpasang. Jalankan 01_tabel_dan_rpc.sql.'
         : (kelIsAtr() ? 'RPC atribut produk belum terpasang. Jalankan patch 3b (get_produk_atribut).'
@@ -1998,7 +1999,7 @@ async function kelSimpan(reset) {
     snapKotor = true;                     // hasil Populasi diperbarui sekali, saat dialog ditutup (lihat kelClose)
   } catch (e) {
     if (String(e.message).startsWith('unauthorized')) return;
-    kelError(e.message);
+    kelError(pesanError(e));
     tombol.forEach((b) => { b.disabled = false; });
     if (ok) kelEditSync();
   }
@@ -2078,7 +2079,7 @@ async function kelUnduh(btn) {
     showToast(`${name} diunduh`);
   } catch (e) {
     if (String(e.message).startsWith('unauthorized')) return;
-    showToast('Gagal membuat Excel: ' + e.message, 'error');
+    showToast('Gagal membuat Excel: ' + pesanError(e), 'error');
   } finally {
     btn.disabled = false;
   }
@@ -2345,7 +2346,7 @@ async function downloadXlsx() {
     xlClose();
   } catch (e) {
     if (String(e.message).startsWith('unauthorized')) return;
-    showToast('Gagal membuat Excel: ' + e.message, 'error');
+    showToast('Gagal membuat Excel: ' + pesanError(e), 'error');
   } finally {
     if (xlDlg.busy) xlSetBusy(false);
   }

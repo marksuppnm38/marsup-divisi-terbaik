@@ -16,6 +16,7 @@
 // Tidak ada inline onclick/onchange. Listener dipasang di elemen overlay/konfirmasi milik halaman, jadi ikut
 // hilang saat router mengosongkan container. Semua teks dari database di-escape sebelum masuk innerHTML.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { MODULES } from '../home/markup.js';
 import { SUBNAV } from '../nav/perm-view.js';
 import { escapeHtml as esc } from './table.js';
@@ -381,8 +382,8 @@ export function createDrawer(deps) {
     if (!aside || !aside.isConnected) return false;
     if (error) {
       busy = false; syncUi();
-      showBanner('error', 'Gagal memeriksa keadaan terbaru akun: ' + (error.message || error));
-      toast('error', 'Gagal menyimpan izin', error.message || String(error));
+      showBanner('error', 'Gagal memeriksa keadaan terbaru akun: ' + pesanError(error));
+      toast('error', 'Gagal menyimpan izin', pesanError(error));
       return false;
     }
     if (!fresh) {
@@ -408,8 +409,8 @@ export function createDrawer(deps) {
 
     if (error) {
       syncUi();
-      showBanner('error', 'Gagal menyimpan: ' + (error.message || error) + '. Perubahanmu masih ada di form.');
-      toast('error', 'Gagal menyimpan izin', error.message || String(error));
+      showBanner('error', 'Gagal menyimpan: ' + pesanError(error).replace(/\.$/, '') + '. Perubahanmu masih ada di form.');
+      toast('error', 'Gagal menyimpan izin', pesanError(error));
       return false;
     }
     // RLS yang menolak UPDATE membalas sukses dengan 0 baris. Jangan pura-pura tersimpan.
@@ -537,7 +538,7 @@ export function createDrawer(deps) {
     } catch (e) { error = e; }
     if (!aside) return;
     busy = false;
-    if (error || !fresh) { syncUi(); showBanner('error', 'Gagal memuat ulang akun: ' + ((error && error.message) || 'akun tidak ditemukan')); return; }
+    if (error || !fresh) { syncUi(); showBanner('error', 'Gagal memuat ulang akun: ' + (error ? pesanError(error) : 'akun tidak ditemukan')); return; }
     reloadFrom(normalizeRow(fresh));
     if (tab === 'riwayat') loadAudit();
   }

@@ -13,11 +13,13 @@ const PANEL = (id, judul) => `
 export const ANALYTICS_MARKUP = `
 <div id="app-root">
 <div class="pw-topbar">
-  <div class="pw-topbar-crumb"><strong>Analytics &amp; Trends</strong></div>
+  <div class="pw-topbar-crumb"><strong>Analitik</strong></div>
   <div class="pw-topbar-actions"><span class="an-fresh" id="an-fresh" aria-live="polite"></span> <button type="button" class="an-btn" data-action="tab" data-tab="kesiapan">Kualitas data</button> <button type="button" class="an-btn" data-action="hitung-ulang">Hitung ulang</button></div>
 </div>
 
 <main class="an-main">
+  <div class="content-head"><h1 class="content-title">Analitik</h1></div>
+
   <div class="an-bar">
     <nav class="an-tabs" id="an-tabs" role="tablist" aria-label="Bagian analitik"></nav>
     <div class="an-filter" id="an-filter" role="group" aria-label="Filter periode dan konteks"></div>

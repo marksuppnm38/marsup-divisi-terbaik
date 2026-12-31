@@ -22,6 +22,8 @@
 // abis upload sukses, unmountKelengkapan() di unmount(). Style ada di style.css
 // (class bersama .tabs/.toolbar/.data-table/.status, dipakai juga siap-tayang.js).
 
+import { pesanError } from '../../../shared/pesan-error.js';
+
 const PAGE_STEP = 200;
 
 let S = null; // state modul; null = gak termount
@@ -270,7 +272,7 @@ function renderBanner() {
     const missing = S.error.code === 'PGRST205' || S.error.code === '42P01' || S.error.code === '404';
     html = missing
       ? 'View belum dibuat di database. Jalankan <code>stok_kelengkapan_views.sql</code> di Supabase SQL Editor, lalu klik Muat ulang.'
-      : 'Gagal memuat data: ' + esc(S.error.message || S.error) + '. Klik Muat ulang untuk mencoba lagi.';
+      : 'Gagal memuat data: ' + esc(pesanError(S.error)) + '. Klik Muat ulang untuk mencoba lagi.';
   } else if (S.warn) {
     html = S.warn;
   }

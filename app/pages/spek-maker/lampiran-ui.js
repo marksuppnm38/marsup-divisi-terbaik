@@ -17,6 +17,7 @@
 // Dependensi umum (toast, loadScript, token, logo, loader gambar, dst) disuntik dari
 // index.js lewat `deps` supaya gak ada helper yang digandakan.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildLampiranPdf, loadLampiranFonts, totalQty } from './lampiran-pdf.js';
 import { parseKode, chunk, pool, fetchAllPages, ImageCache, perluFlush, uniqueName, buildLaporan, namaFileLampiran } from './lampiran-batch.js';
 
@@ -625,7 +626,7 @@ export function mountLampiran(panel, deps) {
       card.style.display = '';
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      toast(err.message || 'Gagal membuat preview', 'error');
+      toast(pesanError(err), 'error');
     }
   }
 
@@ -689,7 +690,7 @@ export function mountLampiran(panel, deps) {
           const w = setWarnings(set);
           report.push({ kode: set.kode, status: w.length ? 'peringatan' : 'ok', catatan: w.join(' · ') });
         } catch (err) {
-          report.push({ kode: set.kode, status: 'gagal', catatan: err.message || 'gagal membuat PDF' });
+          report.push({ kode: set.kode, status: 'gagal', catatan: pesanError(err) });
         }
         finished = i + 1;
         updateMeta(set);
@@ -711,7 +712,7 @@ export function mountLampiran(panel, deps) {
       else if (perhatian) toast(`${lengkap + n('peringatan')} set terunduh, ${perhatian} perlu dicek`, 'warning', { detail: multi ? 'Lihat _LAPORAN.txt di dalam ZIP.' : 'Set belum lengkap.' });
       else toast(multi ? `${lengkap} set terunduh` : 'PDF terunduh');
     } catch (err) {
-      toast(err.message || 'Gagal membuat PDF', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
       setProgress(0, 0, '');
@@ -749,7 +750,7 @@ export function mountLampiran(panel, deps) {
       const miss = sets.filter((s) => !s.found).length;
       if (miss) toast(`${miss} kode tidak ditemukan`, 'warning', { detail: 'Lihat set bertanda merah di daftar.' });
     } catch (err) {
-      toast(err.message || 'Gagal mengambil data', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       setBusy(false);
       setProgress(0, 0, '');
@@ -768,7 +769,7 @@ export function mountLampiran(panel, deps) {
       updateMeta(set);
       updateSummary();
     } catch (err) {
-      toast(err.message || 'Gagal membaca gambar', 'error');
+      toast(pesanError(err), 'error');
     }
   }
 

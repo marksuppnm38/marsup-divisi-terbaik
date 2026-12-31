@@ -6,6 +6,7 @@
 //
 // Dibuat malas: tidak ada query sebelum tampilan ini dibuka. Listener ada di dalam container (ikut hilang saat
 // router mengosongkan container) kecuali popover data-table, yang dilepas lewat destroy().
+import { pesanError } from '../../../shared/pesan-error.js';
 import { createDataTable, NIL_HTML } from '../../../shared/data-table.js';
 import { escapeHtml } from './table.js';
 import { describeAudit, KOLOM_LABEL } from './state.js';
@@ -84,7 +85,7 @@ export function createRiwayat({ root }) {
       const hilang = res.error.code === '42P01' || /izin_audit/.test(res.error.message || '');
       setStatus(hilang
         ? 'Riwayat belum tersedia. Jalankan migrasi izin akun (supabase/2026-11-26_izin_akun_modul.sql) di Supabase SQL Editor, lalu muat ulang halaman ini.'
-        : 'Gagal memuat riwayat: ' + (res.error.message || res.error), true);
+        : 'Gagal memuat riwayat: ' + pesanError(res.error), true);
       tbody.innerHTML = '';
       total = 0;
       renderPager();

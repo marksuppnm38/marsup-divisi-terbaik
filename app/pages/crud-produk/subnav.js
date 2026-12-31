@@ -21,8 +21,8 @@
 // If index.js's switchView() ever gets another view, add it here too,
 // and vice versa.
 export const CRUD_PRODUK_SUBNAV = [
-  { id: 'produk', title: 'Products', icon: 'ti-package' },
-  { id: 'set', title: 'Sets', icon: 'ti-stack-2' },
+  { id: 'produk', title: 'Produk', icon: 'ti-package' },
+  { id: 'set', title: 'Set', icon: 'ti-stack-2' },
   { id: 'akd', title: 'AKD', icon: 'ti-shield-check' },
   { id: 'kfa', title: 'KFA', icon: 'ti-barcode' },
   { id: 'bulk', title: 'Bulk Edit', icon: 'ti-table' },

@@ -6,6 +6,7 @@
 // menghapus produk yang sudah kembali ada di sheet. Browser hanya memilih dan menampilkan pratinjau.
 // Sumber: view v_sync_* + sync_orphan_produk (diisi pushManifest di Apps Script ->
 // edge function sync-sheet type 'manifest' -> RPC reverse_check_commit).
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, renderPgBar, guardHapus } from './ui-utils.js';
 
 export function installOrphan(S) {
@@ -32,7 +33,8 @@ export function installOrphan(S) {
   };
   const esc = (v) => S.escapeHtml(v == null ? '' : String(v));
   const $ = (id) => document.getElementById(id);
-  const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+  const tglValid = (d) => !!d && !Number.isNaN(new Date(d).getTime());
+  const fmtDate = (d) => tglValid(d) ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
   async function fetchAll(view) {
     const all = [];
@@ -61,7 +63,7 @@ export function installOrphan(S) {
       .in('status', ['committed', 'suspect']).order('finished_at', { ascending: false }).limit(1);
     if (runRes.error) {
       st.missingBackend = true;
-      body.innerHTML = `<div class="orph-alert"><i class="ti ti-alert-triangle"></i><div>Backend reverse-check belum terpasang (${esc(runRes.error.message)}). Jalankan <code>reverse_check.sql</code>, deploy edge function, lalu jalankan <code>pushManifest()</code> sekali di Apps Script.</div></div>`;
+      body.innerHTML = `<div class="orph-alert"><i class="ti ti-alert-triangle"></i><div>Backend reverse-check belum terpasang (${esc(pesanError(runRes.error))}). Jalankan <code>reverse_check.sql</code>, deploy edge function, lalu jalankan <code>pushManifest()</code> sekali di Apps Script.</div></div>`;
       $('orphanCount').textContent = 'Belum aktif';
       return;
     }
@@ -72,7 +74,7 @@ export function installOrphan(S) {
     const results = await Promise.all(keys.map((k) => fetchAll(SOURCES[k])));
     keys.forEach((k, i) => { st.data[k] = results[i].error ? [] : results[i].data; });
     const firstErr = results.find((r) => r.error);
-    if (firstErr) showToast('Sebagian data gagal dimuat: ' + firstErr.error.message, true);
+    if (firstErr) showToast('Sebagian data gagal dimuat: ' + pesanError(firstErr.error), true);
     st.loadedRunId = (!firstErr && st.run) ? st.run.run_id : null; // jangan di-cache kalau ada yang gagal
     render();
   }
@@ -90,13 +92,13 @@ export function installOrphan(S) {
   function runHealth() {
     if (!st.run) return { level: 'bad', label: 'Belum ada', when: '-', ago: '', warns: [] };
     const ageH = (Date.now() - new Date(st.run.finished_at).getTime()) / 3600000;
-    const when = new Date(st.run.finished_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = tglValid(st.run.finished_at) ? new Date(st.run.finished_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
     const warns = [];
     if (st.run.status === 'suspect') warns.push(`Snapshot terakhir bermasalah (${esc(st.run.note || 'sebagian sheet tidak sehat')}). Tipe produk dari sheet itu <b>tidak dinilai</b>.`);
     if (ageH > 3) warns.push(`Snapshot sudah ${Math.floor(ageH)} jam — cek trigger <code>pushManifest</code>.`);
     const level = st.run.status === 'suspect' ? 'warn' : ageH > 3 ? 'warn' : 'ok';
     const label = st.run.status === 'suspect' ? 'Bermasalah' : ageH > 3 ? 'Terlambat' : 'Sehat';
-    const ago = ageH < 1 ? `${Math.max(1, Math.round(ageH * 60))} menit lalu` : ageH < 48 ? `${Math.floor(ageH)} jam lalu` : `${Math.floor(ageH / 24)} hari lalu`;
+    const ago = !tglValid(st.run.finished_at) ? '' : ageH < 1 ? `${Math.max(1, Math.round(ageH * 60))} menit lalu` : ageH < 48 ? `${Math.floor(ageH)} jam lalu` : `${Math.floor(ageH / 24)} hari lalu`;
     return { level, label, when, ago, warns };
   }
   function runBanner() {
@@ -218,6 +220,7 @@ export function installOrphan(S) {
 
   const tipeBadge = (t) => `<span class="badge badge-${esc(String(t || '').toLowerCase())}">${esc(t || '-')}</span>`;
   function relDay(d) {
+    if (!tglValid(d)) return '—';
     const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
     return days <= 0 ? 'hari ini' : days === 1 ? 'kemarin' : `${days} hari lalu`;
   }
@@ -262,7 +265,7 @@ export function installOrphan(S) {
       const { data, error } = await S.sb.rpc('orphan_footprint', { p_kode: kode });
       const m = error ? String(error.message || error) : '';
       st.fp.set(kode, error
-        ? { error: /Could not find the function|PGRST202/i.test(m) ? 'Fungsi belum terpasang. Jalankan sql/03_orphan_footprint.sql di Supabase SQL Editor.' : m }
+        ? { error: /Could not find the function|PGRST202/i.test(m) ? 'Fungsi belum terpasang. Jalankan sql/03_orphan_footprint.sql di Supabase SQL Editor.' : pesanError(error) }
         : data);
     }
     render();
@@ -391,7 +394,7 @@ export function installOrphan(S) {
     const code = (m.match(/RUN_(NONE|SUSPECT|STALE|CHANGED)/) || [])[0];
     if (code === 'RUN_CHANGED') return 'Snapshot sheet sudah berganti sejak halaman dimuat. Tidak ada yang dihapus: muat ulang, lalu pilih lagi.';
     if (code) return m.replace(/^.*?RUN_\w+:\s*/, '').split('\n')[0];
-    return m;
+    return pesanError(err);
   }
 
   async function callBulk(kodes, dry, size) {

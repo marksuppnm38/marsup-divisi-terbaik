@@ -23,6 +23,7 @@
 // Listener dipasang di elemen di dalam container (ikut hilang saat router mengosongkan container), kecuali
 // keydown pintasan (shared/shortcuts.js) dan popover data-table: dua-duanya dilepas di unmount().
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { PENGATURAN_MARKUP } from './markup.js';
 import { createDataTable, filterRows, sortRows } from '../../../shared/data-table.js';
@@ -35,7 +36,7 @@ import { fetchTerakhir } from './audit.js';
 
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -140,7 +141,7 @@ async function loadRows() {
     const kolomHilang = error.code === '42703' || /modul_tersembunyi|boleh_hapus_sesi/.test(error.message || '');
     setStatus(kolomHilang
       ? 'Kolom izin belum ada di database. Jalankan migrasi izin akun (supabase/2026-11-26_izin_akun_modul.sql) di Supabase SQL Editor, lalu muat ulang halaman ini.'
-      : 'Gagal memuat akun: ' + (error.message || error), true);
+      : 'Gagal memuat akun: ' + pesanError(error), true);
     const tbody = $('#pgBody');
     if (tbody) tbody.innerHTML = '';
     return;

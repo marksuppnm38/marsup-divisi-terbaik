@@ -16,7 +16,7 @@ test('isChunkLoadError mengenali pesan import() gagal dari tiap browser', () => 
 test('isHashedAssetUrl hanya untuk /assets/ dan /chunks/ same-origin', () => {
   assert.equal(isHashedAssetUrl(`${ORIGIN}/assets/abc123.css`, ORIGIN), true);
   assert.equal(isHashedAssetUrl('/chunks/index-XYZ.js', ORIGIN), true);
-  assert.equal(isHashedAssetUrl(`${ORIGIN}/pnm-universal.css?v=1`, ORIGIN), false);
+  assert.equal(isHashedAssetUrl(`${ORIGIN}/pnm-universal.css?v=20261231b`, ORIGIN), false);
   assert.equal(isHashedAssetUrl('https://cdn.jsdelivr.net/assets/x.css', ORIGIN), false);
   assert.equal(isHashedAssetUrl('https://fonts.googleapis.com/css2?family=Inter', ORIGIN), false);
   assert.equal(isHashedAssetUrl('', ORIGIN), false);

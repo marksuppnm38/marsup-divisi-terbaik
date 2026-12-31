@@ -7,6 +7,7 @@
 // Event: satu set listener delegasi di container (data-action / data-nav), tanpa handler inline dan tanpa fungsi di window.*.
 // Logika murni (format, filter, TSV, kuadran, what-if) ada di logic.js dan dites; normalisasi teks/keluarga/sebab hidup di SQL.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { ANALYTICS_MARKUP } from './markup.js';
 import { apiRpc } from '../../../shared/api.js';
@@ -21,7 +22,7 @@ const VENDOR_CHAIN = [
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 // Sama dengan crud-produk/index.js (versi + SRI dipin): dimuat malas, hanya saat klik Export Excel.
 const XLSX_SRC = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
@@ -118,16 +119,16 @@ async function rpc(key, fn, params, timeout) {
   }
   return r.body;
 }
-function pesanError(e) {
+function pesanTampil(e) {
   if (e && (e.status === 403 || e.code === '42501' || /forbidden/i.test(e.message || ''))) return 'Akun ini belum diizinkan membuka data ini.';
   if (e && (e.code === 'PGRST202' || e.status === 404)) return 'Fungsi belum ada di database. Jalankan supabase/20261130_analytics.sql dulu.';
   if (e && e.code === 'TIMEOUT') return 'Terlalu lama menunggu server. Coba lagi.';
-  return (e && e.message) || 'Gagal memuat.';
+  return pesanError(e);
 }
 const abortError = (e) => e && e.name === 'AbortError';
 function showErr(panel, e) {
   const b = $(`an-${panel}-body`);
-  if (b) b.innerHTML = `<div class="an-err"><span>${esc(pesanError(e))}</span><button type="button" class="an-btn" data-action="retry" data-panel="${esc(panel)}">Coba lagi</button></div>`;
+  if (b) b.innerHTML = `<div class="an-err"><span>${esc(pesanTampil(e))}</span><button type="button" class="an-btn" data-action="retry" data-panel="${esc(panel)}">Coba lagi</button></div>`;
 }
 const params = () => L.filterToParams(S.filter);
 
@@ -381,7 +382,7 @@ async function cariDampak() {
     S.dampak = d;
   } catch (e) {
     if (abortError(e) || my !== mountSeq) return;
-    S.dampak = { err: pesanError(e) };
+    S.dampak = { err: pesanTampil(e) };
   }
   S.ui.dampakBusy = false; renderDampakHasil();
 }
@@ -457,7 +458,7 @@ async function drill(slot, fn, p, label, panel, extra = {}) {
     S.ui.drill[slot] = { label, rows, ...extra };
   } catch (e) {
     if (abortError(e) || my !== mountSeq) return;
-    S.ui.drill[slot] = { label, err: pesanError(e), ...extra };
+    S.ui.drill[slot] = { label, err: pesanTampil(e), ...extra };
   }
   RENDER[panel]();
   if (extra.diam) return;
@@ -499,7 +500,7 @@ async function hitungUlang(el) {
     ensureTab(S.ui.tab);
   } catch (e) {
     if (abortError(e) || my !== mountSeq) return;
-    toast('Hitung ulang gagal: ' + pesanError(e), 'error');
+    toast('Hitung ulang gagal: ' + pesanTampil(e), 'error');
   }
   el.disabled = false; el.textContent = 'Hitung ulang';
 }
@@ -518,11 +519,11 @@ async function exportExcel(id) {
     const kolom = t.cols.filter((c) => c.label);
     writeTableXlsx(window.XLSX, {
       sheetName: t.meta.sheet, title: t.meta.title,
-      subtitle: `Analytics & Trends · filter ${S.filter.periode === 'semua' ? 'semua periode' : S.filter.periode + ' hari'}${S.filter.konteks ? ' · ' + S.filter.konteks : ''} · diunduh ${L.fmtTanggal(L.isoDate(new Date()))}`,
+      subtitle: `Analitik · filter ${S.filter.periode === 'semua' ? 'semua periode' : S.filter.periode + ' hari'}${S.filter.konteks ? ' · ' + S.filter.konteks : ''} · diunduh ${L.fmtTanggal(L.isoDate(new Date()))}`,
       columns: L.toExcelColumns(kolom), rows: L.toExcelRows(kolom, t.rows),
       fileName: `${t.meta.file}-${L.isoDate(new Date())}.xlsx`,
     });
-  } catch (e) { toast('Export Excel gagal: ' + (e.message || e), 'error'); }
+  } catch (e) { toast('Export Excel gagal: ' + pesanTampil(e), 'error'); }
 }
 
 // ── Aksi ───────────────────────────────────────────────────────────────────────────────

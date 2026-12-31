@@ -5,6 +5,7 @@
 // yang belum dipecah) dioper lewat S juga. parsePasteLines diekspor ke S karena
 // dipakai balik dari luar (fitur Paste Rincian Set di tab Set Detail, index.js
 // baris compPastePreviewBtn). Logic TIDAK diubah.
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, crudConfirm, crudAlert, renderPgBar } from './ui-utils.js';
 import { installBulkEdit } from './bulk-edit.js';
 
@@ -175,7 +176,7 @@ document.getElementById('bulkInaprocPreviewBtn').addEventListener('click', async
       btn.innerHTML = `<span class="spinner"></span> Memeriksa produk (${Math.floor(i / CHUNK_SIZE) + 1}/${totalChunks})...`;
     }
     const { data, error } = await S.sb.from('produk').select('id, kode_produk').in('kode_produk', chunk);
-    if (error) { showToast('Gagal cek produk: ' + error.message, true); return; }
+    if (error) { showToast('Gagal cek produk: ' + pesanError(error), true); return; }
     produkRows = produkRows.concat(data || []);
   }
   const byKode = Object.fromEntries(produkRows.map(p => [p.kode_produk, p]));
@@ -330,7 +331,7 @@ async function loadVerifiedCandidates(ambiguous){
   bulkVerifiedCand = {};
   if (!kodes.length) return;
   const { data, error } = await S.sb.from('produk').select('id, kode_produk, nama_produk').in('kode_produk', kodes);
-  if (error) { showToast('Gagal memuat kandidat ambigu: ' + error.message, true); return; }
+  if (error) { showToast('Gagal memuat kandidat ambigu: ' + pesanError(error), true); return; }
   (data || []).forEach(r => { bulkVerifiedCand[r.kode_produk] = { id: r.id, nama_produk: r.nama_produk }; });
 }
 document.getElementById('bulkVerifiedFile').addEventListener('change', async (e) => {
@@ -443,7 +444,7 @@ document.getElementById('bulkVerifiedPreviewBtn').addEventListener('click', asyn
   btn.innerHTML = `<span class="spinner"></span> Mencocokkan ${items.length} baris...`;
   try {
     const { data, error } = await S.sb.rpc('bulk_sync_verified', { p_items: items, p_dry_run: true });
-    if (error) { showToast('Gagal preview: ' + error.message, true); return; }
+    if (error) { showToast('Gagal preview: ' + pesanError(error), true); return; }
     bulkVerifiedItems = items; bulkVerifiedReport = data; bulkVerifiedChoices = {};
     await loadVerifiedCandidates(data.ambiguous);
     renderBulkVerifiedReport(data);
@@ -469,7 +470,7 @@ document.getElementById('bulkVerifiedProsesBtn').addEventListener('click', async
   btn.innerHTML = '<span class="spinner"></span> Menyimpan...';
   try {
     const { data, error } = await S.sb.rpc('bulk_sync_verified', { p_items: bulkVerifiedItems, p_dry_run: false });
-    if (error) { showToast('Gagal sinkron: ' + error.message, true); return; }
+    if (error) { showToast('Gagal sinkron: ' + pesanError(error), true); return; }
     // Keputusan manual user buat baris ambigu: tulis sebagai matched_by='manual' (jalur yang sama
     // dgn checkbox manual di modal produk, dilindungi dari sync snapshot berikutnya).
     // Simpan JUGA UUID INAPROC-nya (inaproc_product_id): sync berikutnya cocok di tier 1 (UUID),
@@ -487,7 +488,7 @@ document.getElementById('bulkVerifiedProsesBtn').addEventListener('click', async
     let manualOk = 0;
     if (picks.length) {
       const { data: mRes, error: mErr } = await S.sb.rpc('resolve_verified_ambiguous', { p_items: picks });
-      if (mErr) showToast('Sinkron OK, tapi simpan pilihan ambigu gagal: ' + mErr.message, true);
+      if (mErr) showToast('Sinkron OK, tapi simpan pilihan ambigu gagal: ' + pesanError(mErr), true);
       else manualOk = mRes && mRes.written != null ? mRes.written : picks.length;
     }
     showToast(`Selesai: ${data.matched} produk verified (+${data.gain}, -${data.lose})`, 'success', manualOk ? { detail: `${manualOk} kasus ambigu diputuskan manual.` } : undefined);

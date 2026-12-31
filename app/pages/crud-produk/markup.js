@@ -13,9 +13,9 @@ export const CRUD_PRODUK_MARKUP = `
 <div class="shell" id="appWrap">
   <main class="main">
     <div class="pw-topbar">
-      <div class="pw-topbar-crumb">Product Manager <span class="pw-topbar-crumb-sep">/</span> <strong id="pw-topbar-crumb-text">Products</strong></div>
+      <div class="pw-topbar-crumb">Manajemen Produk <span class="pw-topbar-crumb-sep">/</span> <strong id="pw-topbar-crumb-text">Produk</strong></div>
       <div class="pw-topbar-actions">
-        <button class="btn" id="btnKembaliKonversi" style="display:none;border:1px solid var(--accent-text);color:var(--accent-text);background:var(--accent-bg)" title="Balik ke Conversion Workspace"><i class="ti ti-arrow-back"></i> Kembali ke Konversi</button>
+        <button class="btn" id="btnKembaliKonversi" style="display:none;border:1px solid var(--accent-text);color:var(--accent-text);background:var(--accent-bg)" title="Balik ke Konversi"><i class="ti ti-arrow-back"></i> Kembali ke Konversi</button>
         <button class="btn" id="logToggle" title="Log Aktivitas"><i class="ti ti-history"></i> Log Aktivitas</button>
       </div>
     </div>
@@ -25,7 +25,7 @@ export const CRUD_PRODUK_MARKUP = `
       <div class="vwrap">
         <div class="content-head">
           <div>
-            <div class="content-title">Product Manager</div>
+            <div class="content-title">Manajemen Produk</div>
             <div class="content-sub" id="produkCount">Memuat...</div>
           </div>
           <div class="produk-head-actions">
@@ -137,7 +137,7 @@ export const CRUD_PRODUK_MARKUP = `
           <div class="vcol">
             <div class="content-head">
               <div>
-                <div class="content-title">Sets</div>
+                <div class="content-title">Set</div>
                 <div class="content-sub" id="setListCount">Memuat...</div>
                 <div class="content-hint">Satu set adalah satu paket instrumen untuk satu jenis tindakan. Buka set untuk mengatur isi, harga, dan AKD-nya.</div>
               </div>

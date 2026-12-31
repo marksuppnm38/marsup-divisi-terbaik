@@ -12,6 +12,7 @@
 // Pola mount/auth/vendor-load disalin dari app/pages/stok/index.js: router.js baru mount() setelah
 // shared/auth-gate.js memastikan sesi valid + whitelisted, jadi di sini PNMAuth sudah pasti ada.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { RK_MARKUP } from './markup.js';
 import * as C from './core.js';
@@ -25,7 +26,7 @@ const INDEPENDENT_SCRIPTS = ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 const SRI_BY_SRC = {
@@ -132,13 +133,13 @@ async function handleFile(file) {
     recompute();
   } catch (err) {
     console.error('[rekon-meeting]', err);
-    setStatus('error', 'Gagal: ' + (err && err.message ? err.message : err));
+    setStatus('error', 'Gagal: ' + pesanError(err));
   }
 }
 async function reloadSystem() {
   if (!S.parsed) return;
   try { setStatus('busy', 'Memuat ulang data sistem…'); await loadSystem(); recompute(); }
-  catch (err) { setStatus('error', 'Gagal memuat data sistem: ' + err.message); }
+  catch (err) { setStatus('error', 'Gagal memuat data sistem: ' + pesanError(err)); }
 }
 function recompute() {
   S.analysis = C.analyze(S.parsed.prospects, S.sessions, S.ov, {

@@ -3,6 +3,7 @@
 // dipakai Converter dan Cari SET Mendekati), dan proses Converter. Mesin pencarian produk ada di
 // search.js (installSearch). Fungsi di sini: installConverter(S).
 // Bagian dari modul konversian; state lintas-file lewat objek S (lihat komentar di awal index.js).
+import { pesanError } from '../../../shared/pesan-error.js';
 export function installConverter(S) {
 // ══════════════════════════════════════════
 // DUA PINTU: Cari Cepat (murni lookup, nol tulisan ke database) vs Konversi
@@ -65,7 +66,7 @@ async function findProdukByKodeExact(kode, opts) {
       if (error) {
         const msg = error.message || JSON.stringify(error);
         if ((msg.includes('timeout') || msg.includes('canceling')) && attempt === 0) continue; // retry sekali
-        result.errMsg = msg;
+        result.errMsg = pesanError(error);
         return result; // error: gak dicache, sengaja
       }
       if (data && data.length) {
@@ -75,7 +76,7 @@ async function findProdukByKodeExact(kode, opts) {
       return result;
     } catch (e) {
       if (attempt === 0) continue;
-      result.errMsg = e.message;
+      result.errMsg = pesanError(e);
       return result; // error: gak dicache
     }
   }
@@ -143,7 +144,7 @@ async function processConverter() {
       S.convStatus.textContent = `Mencocokkan ${done} dari ${total} baris…`;
     });
   } catch (e) {
-    S.convStatus.textContent = 'Gagal memproses daftar kode: ' + (e.message || e);
+    S.convStatus.textContent = 'Gagal memproses daftar kode: ' + pesanError(e);
     S.btnConvProses.disabled = false;
     return;
   }
@@ -161,7 +162,7 @@ S.btnConvRetryErr.addEventListener('click', async () => {
     const retried = await S.resolveConvRows(errIdxs.map(i => ({ kode: S.convRows[i].kode, nama_input: S.convRows[i].nama_input })));
     errIdxs.forEach((i, n) => { S.convRows[i] = retried[n]; });
   } catch (e) {
-    S.convStatus.textContent = 'Gagal mengulangi baris yang error: ' + (e.message || e);
+    S.convStatus.textContent = 'Gagal mengulangi baris yang error: ' + pesanError(e);
     S.btnConvRetryErr.disabled = false;
     return;
   }
@@ -299,7 +300,7 @@ if (S.btnConvCopyGambar) {
     try {
       urlMap = await S.resolveThumbUrls(nonSetProduk);
     } catch (e) {
-      S.showToast('Gagal menyiapkan gambar: ' + (e.message || e), 'error');
+      S.showToast('Gagal menyiapkan gambar: ' + pesanError(e), 'error');
       return;
     }
 

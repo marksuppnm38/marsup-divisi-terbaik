@@ -60,6 +60,7 @@ export function latestUnsynced(unsynced, allRev) {
   });
 }
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { namaPicSaya } from './pic-login.js';
 import { analisisBrand, teksPopupCampur } from './brand-sesi.js';
 
@@ -294,7 +295,7 @@ export function installAutoRecord(S) {
     if (!rec) throw new Error('Sesi ini belum punya produk, jadi belum bisa di-Record.');
     let sheetError = null;
     if (o.sheet && !rec.synced_to_sheet) {
-      try { await sendRecordToSheet(rec); } catch (err) { sheetError = err.message; }
+      try { await sendRecordToSheet(rec); } catch (err) { sheetError = pesanError(err); }
     }
     return { rec, sheetError };
   }
@@ -356,11 +357,11 @@ export function installAutoRecord(S) {
         if (/sumber/i.test(rU.e.message)) {
           warn.push('Kolom konversi_record.sumber belum ada — jalankan migration-auto-record.sql di Supabase (Record otomatis belum bisa dibuat sebelum itu).');
           const r2 = await run(api(U1.replace('sumber,', '')));
-          if (r2.ok) unsynced = r2.v; else warn.push('Daftar Record belum ke Sheet gagal dimuat: ' + r2.e.message);
-        } else warn.push('Daftar Record belum ke Sheet gagal dimuat: ' + rU.e.message);
+          if (r2.ok) unsynced = r2.v; else warn.push('Daftar Record belum ke Sheet gagal dimuat: ' + pesanError(r2.e));
+        } else warn.push('Daftar Record belum ke Sheet gagal dimuat: ' + pesanError(rU.e));
       }
-      if (!rB.ok) warn.push('Daftar sesi berjalan gagal dimuat: ' + rB.e.message);
-      if (!rK.ok) warn.push('Daftar klik e-Kat gagal dimuat: ' + rK.e.message);
+      if (!rB.ok) warn.push('Daftar sesi berjalan gagal dimuat: ' + pesanError(rB.e));
+      if (!rK.ok) warn.push('Daftar klik e-Kat gagal dimuat: ' + pesanError(rK.e));
       const berjalan = rB.ok ? rB.v : [], klik = rK.ok ? rK.v : [];
       const sesiIds = [...new Set((unsynced || []).map(r => r.sesi_id).filter(x => x != null && idOk(x)))].slice(0, 150);
       const allRev = sesiIds.length ? await api(`konversi_record?sesi_id=in.(${sesiIds.join(',')})&select=sesi_id,revisi,synced_to_sheet`).catch(() => []) : [];
@@ -486,7 +487,7 @@ export function installAutoRecord(S) {
       await loadTodoInbox(true);
       if (typeof S.loadRiwayatList === 'function' && S.subtabRiwayat && S.subtabRiwayat.classList.contains('active')) S.loadRiwayatList(true);
     } catch (err) {
-      S.showToast('Gagal: ' + err.message, 'error');
+      S.showToast('Gagal: ' + pesanError(err), 'error');
       if (b._restore) b._restore(); else b.disabled = false;
     }
   });

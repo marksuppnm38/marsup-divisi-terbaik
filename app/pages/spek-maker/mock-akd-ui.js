@@ -8,6 +8,7 @@
 // yang ditulis ke database.
 // Dependensi umum disuntik dari index.js lewat `deps` (sama seperti lampiran-ui.js).
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { buildLampiranPdf, loadLampiranFonts } from './lampiran-pdf.js';
 import { parseKodeSet, gabungkanSet, mockFileName } from './mock-akd.js';
 
@@ -332,7 +333,7 @@ export function mountMockAkd(panel, deps) {
       card.style.display = '';
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      toast(err.message || 'Gagal membuat preview', 'error');
+      toast(pesanError(err), 'error');
     }
   }
 
@@ -346,7 +347,7 @@ export function mountMockAkd(panel, deps) {
       if (bermasalah) toast('Terunduh, tapi masih ada yang belum lengkap', 'warning', { detail: warnings().join(' · ') });
       else toast('PDF terunduh');
     } catch (err) {
-      toast(err.message || 'Gagal membuat PDF', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -389,7 +390,7 @@ export function mountMockAkd(panel, deps) {
       renderAll();
       await loadImages(items.slice(), myRun);
     } catch (err) {
-      toast(err.message || 'Gagal mengambil data', 'error');
+      toast(pesanError(err), 'error');
     } finally {
       btn.disabled = false;
     }
@@ -407,7 +408,7 @@ export function mountMockAkd(panel, deps) {
       renderRow(it);
       updateStatus();
     } catch (err) {
-      toast(err.message || 'Gagal membaca gambar', 'error');
+      toast(pesanError(err), 'error');
     }
   }
 

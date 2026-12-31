@@ -13,8 +13,10 @@
 export const EXPORT_GAMBAR_MARKUP = `
 <div class="eg-page">
   <div class="pw-topbar">
-    <div class="pw-topbar-crumb">Merge &amp; Export <span class="pw-topbar-crumb-sep">/</span> <strong id="egCrumb">Satuan</strong></div>
+    <div class="pw-topbar-crumb">Gabung Gambar <span class="pw-topbar-crumb-sep">/</span> <strong id="egCrumb">Satuan</strong></div>
   </div>
+
+  <div class="content-head eg-head"><h1 class="content-title">Gabung Gambar</h1></div>
 
   <div class="eg-toolbar">
     <div class="eg-seg" role="tablist" aria-label="Mode">

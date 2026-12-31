@@ -18,6 +18,7 @@
 // Event: satu set listener delegasi di container (data-action / data-nav / data-open-kode),
 // tanpa handler inline dan tanpa fungsi di window.*.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { DASHBOARD_MARKUP } from './markup.js';
 import { installDashboardMobile } from './mobile.js';
 import { loadMobileShellCss } from '../../mobile-shell.js';
@@ -65,7 +66,7 @@ function ensureVendorScripts() {
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
   { id: 'shared-tabler-icons', href: 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -260,7 +261,7 @@ async function openDetail(kode){
   } catch(e){
     if (myReq !== detailReqId) return;
     if (String(e.message).startsWith('unauthorized')) return;
-    document.getElementById('dm-body').innerHTML = `<div class="detail-loading" style="color:var(--danger)">Gagal memuat: ${esc(e.message)}</div>`;
+    document.getElementById('dm-body').innerHTML = `<div class="detail-loading" style="color:var(--danger)">Gagal memuat: ${esc(pesanError(e))}</div>`;
   }
 }
 // Toast = pembungkus tipis ke shared/toast.js (PNMToast), satu sistem dengan modul lain.
@@ -1005,7 +1006,7 @@ async function unduhPricelist(btn){
     const skip = skippedNoLink + skippedNoHarga;
     showToast(`Pricelist terunduh: ${fmt(priced.length)} produk` + (skip ? ` · ${fmt(skip)} dilewati (belum siap jual)` : ''));
   } catch (e) {
-    showToast('Gagal membuat pricelist: ' + e.message, 'error');
+    showToast('Gagal membuat pricelist: ' + pesanError(e), 'error');
   } finally {
     btn.disabled = false;
     btn.innerHTML = html0;

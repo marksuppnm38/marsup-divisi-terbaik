@@ -4,6 +4,7 @@
 // S.openAdd -- dipakai loadSyncUnmatched() buat tombol "Tambah Produk".
 // showToast/crudConfirm/crudAlert/renderPgBar tetap import langsung dari
 // ui-utils.js, konsisten sama akd-master.js. Logic TIDAK diubah.
+import { pesanError } from '../../../shared/pesan-error.js';
 import { showToast, crudConfirm, crudAlert, renderPgBar, parseLinkV6, guardHapus, barisTerhapus } from './ui-utils.js';
 import { orIlike } from '../../../shared/api.js';
 import { cariProdukBelumKfa } from './kfa-search.js';
@@ -107,11 +108,11 @@ async function loadKfa(page){
     // Urut menurut kolom relasi (Kode / Nama Produk) bergantung pada versi PostgREST. Kalau ditolak, jangan biarkan tabel mati:
     // balik ke urutan bawaan (ini memuat ulang sendiri lewat onChange).
     if (kfaDt.sortUsesJoin()) {
-      showToast('Urutan menurut kolom produk belum didukung server, kembali ke urutan bawaan', true, { detail: error.message });
+      showToast('Urutan menurut kolom produk belum didukung server, kembali ke urutan bawaan', true, { detail: pesanError(error) });
       kfaDt.setSort({ key: 'updated_at', dir: 'desc' });
       return;
     }
-    kfaDt.showState(tbody, 'Gagal memuat: ' + error.message);
+    kfaDt.showState(tbody, 'Gagal memuat: ' + pesanError(error));
     return;
   }
   const rows = data || [], total = count || 0;
@@ -174,7 +175,7 @@ async function saveKfa() {
   const { error } = await S.sb.from('produk_kfa').update(payload).eq('id', currentKfaId);
   if (error) {
     if (error.code === '23505') { showToast('Kode KFA ini sudah dipakai produk lain', true); return; }
-    showToast('Gagal menyimpan: ' + error.message, true); return;
+    showToast('Gagal menyimpan: ' + pesanError(error), true); return;
   }
   showToast('Record KFA tersimpan');
   closeKfaModal();
@@ -187,7 +188,7 @@ document.getElementById('deleteKfaBtn').addEventListener('click', async () => {
   if (!guardHapus()) return;
   if (!await crudConfirm('Hapus record KFA ini? Kode KFA di produk (kalau ada) ikut kekosongin.', { danger: true, okLabel: 'Ya, Hapus' })) return;
   const delRes = await S.sb.from('produk_kfa').delete().eq('id', currentKfaId).select('id');
-  if (delRes.error) { showToast('Gagal hapus: ' + delRes.error.message, true); return; }
+  if (delRes.error) { showToast('Gagal hapus: ' + pesanError(delRes.error), true); return; }
   if (!barisTerhapus(delRes)) { showToast('Record KFA tidak terhapus', true, { detail: 'Akun ini tidak punya izin, atau datanya sudah hilang.' }); return; }
   showToast('Record KFA dihapus');
   closeKfaModal();
@@ -223,7 +224,7 @@ document.getElementById('kfaAddSearchInput').addEventListener('input', (e) => {
     resultsEl.innerHTML = `<div class="akd-hint">Mencari...</div>`;
     const { rows, error, aborted } = await cariProdukBelumKfa(S.sb, q, { limit: 15, signal: kfaAddSearchCtl.signal });
     if (aborted || mySeq !== kfaAddSearchSeq) return;
-    if (error) { resultsEl.innerHTML = `<div class="akd-hint">Gagal mencari: ${S.escapeHtml(error.message || String(error))}</div>`; return; }
+    if (error) { resultsEl.innerHTML = `<div class="akd-hint">Gagal mencari: ${S.escapeHtml(pesanError(error))}</div>`; return; }
     if (!rows.length) { resultsEl.innerHTML = `<div class="akd-hint">Tidak ada produk cocok yang belum punya record KFA.</div>`; return; }
     resultsEl.innerHTML = '';
     rows.forEach(p => {
@@ -232,7 +233,7 @@ document.getElementById('kfaAddSearchInput').addEventListener('input', (e) => {
       div.innerHTML = `<span class="ar-no">${S.escapeHtml(p.kode_produk)}</span><span class="ar-nama">${S.escapeHtml(p.nama_produk || '')}</span>`;
       div.addEventListener('click', async () => {
         const { data: inserted, error } = await S.sb.from('produk_kfa').insert({ produk_id: p.id }).select('*, produk:produk_id(kode_produk, nama_produk, tipe)').single();
-        if (error) { showToast('Gagal tambah record: ' + error.message, true); return; }
+        if (error) { showToast('Gagal tambah record: ' + pesanError(error), true); return; }
         showToast('Record KFA dibuat, isi detailnya');
         document.getElementById('kfaAddSearchInput').value = '';
         resultsEl.innerHTML = '';
@@ -633,7 +634,7 @@ async function runSyncBulkCreate(){
     const kodes = evs.map(x => x.r.kode_produk);
     for (let i = 0; i < kodes.length; i += 100) {
       const { data, error } = await S.sb.rpc('bulk_create_produk_from_sync', { p_kodes: kodes.slice(i, i + 100) });
-      if (error) { showToast('Gagal: ' + error.message, true); break; }
+      if (error) { showToast('Gagal: ' + pesanError(error), true); break; }
       created.push(...(data?.created || []));
       skipped.push(...(data?.skipped || []));
     }
@@ -973,7 +974,7 @@ async function loadSyncUnmatched(){
   if (!tbody) return;
   const { data: rawData, error } = await fetchAllSyncRows();
   if (error) {
-    tbody.innerHTML = `<tr class="state-row"><td colspan="8"><div class="sync-empty-state"><b>Gagal memuat daftar sync</b><span>${S.escapeHtml(error.message)}</span><button type="button" class="btn btn-sm" data-saf="__reload__"><i class="ti ti-refresh"></i> Coba lagi</button></div></td></tr>`;
+    tbody.innerHTML = `<tr class="state-row"><td colspan="8"><div class="sync-empty-state"><b>Gagal memuat daftar sync</b><span>${S.escapeHtml(pesanError(error))}</span><button type="button" class="btn btn-sm" data-saf="__reload__"><i class="ti ti-refresh"></i> Coba lagi</button></div></td></tr>`;
     document.getElementById('syncCount').textContent = 'Gagal memuat';
     renderPgBar(document.getElementById('syncPagination'), { page: 1, pageSize: SYNC_PAGE_SIZE, total: 0, onPageChange: () => {} });
     return;

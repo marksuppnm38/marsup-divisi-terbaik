@@ -33,14 +33,14 @@
   #app-root .pw-topbar-crumb, #app-root .pw-topbar-actions, #app-root .konv-toolbar, #app-root #settings-toggle { display: none; }
   #app-root .konv-menu-btn, #app-root .konv-ctx-btn {
     display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; position: relative;
-    width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font-size: 22px; cursor: pointer;
+    width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font-size: 20px; cursor: pointer;
   }
   #app-root .konv-menu-btn:active, #app-root .konv-ctx-btn:active { background: var(--glass-line); }
   #app-root .konv-menu-btn:focus-visible, #app-root .konv-ctx-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #app-root .konv-ctx-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
   #app-root .konv-ctx-dot[hidden] { display: none; }
   #app-root .konv-title { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; line-height: 1.2; }
-  #app-root .kt-main { font-size: 17px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #app-root .kt-main { font-size: 16px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #app-root .kt-sub { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; color: var(--text-secondary); }
   #app-root .kt-sub:empty, #app-root .konv-title:not(.has-sub) .kt-sub { display: none; }
   #app-root .kt-sub-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -85,7 +85,7 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-secondary); padding: 6px 0;
   }
   .kb-pill { position: relative; height: 26px; display: flex; align-items: center; justify-content: center; }
-  .kb-pill .ti { font-size: 22px; }
+  .kb-pill .ti { font-size: 20px; }
   .kb-label { font-size: 11px; font-weight: 500; line-height: 1; }
   .kb-dest.is-active { color: var(--accent-text); }
   .kb-dest.is-active .kb-label { font-weight: 700; }
@@ -113,12 +113,12 @@
   .kd-bar[data-bar="kb"] .kd-info > .kd-main { font-size: 13px; }
   .kd-bar[data-bar="kb"] > .kd-btn { padding: 0 10px; }
   .kd-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .kd-main { font-size: 18px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .kd-main { font-size: 20px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .kd-sub { font-size: 12px; color: var(--text-secondary); }
   .kd-bar.kd-host { padding: 2px 6px; }
   .kd-btn, .kd-host > button:not(.clear-btn), .kd-host .sph-generate {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 18px; border: 0; border-radius: var(--r-pill);
-    font: inherit; font-size: 15px; font-weight: 600; color: var(--text); background: var(--surface-2); cursor: pointer; white-space: nowrap;
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface-2); cursor: pointer; white-space: nowrap;
   }
   .kd-btn b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--glass-line); font-size: 12px; }
   .kd-btn.is-primary, .kd-host > button:not(.clear-btn) { background: var(--kp); color: #fff; }
@@ -131,13 +131,13 @@
   .kd-btn:active:not(:disabled) { filter: brightness(.92); }
   .kd-btn:focus-visible, .konv-sheet-item:focus-visible, .kt-paste:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* Tombol asli yang dipindah ke dock: buang gaya lama (ukuran kecil, ikon-only, dst.) */
-  .kd-host > .sesi-new-pill, .kd-host > #setcari-search-btn, .kd-host > #sph-generate-btn { display: inline-flex !important; width: 100%; height: auto; margin: 0; font-size: 15px; }
+  .kd-host > .sesi-new-pill, .kd-host > #setcari-search-btn, .kd-host > #sph-generate-btn { display: inline-flex !important; width: 100%; height: auto; margin: 0; font-size: 14px; }
   .kd-host > #sph-generate-btn[disabled] { opacity: .5; }
   /* Kolom cari di dock: input polos di dalam kaca */
   .kd-host > .search-wrap { position: relative; flex: 1 1 auto; margin: 0; padding: 0; background: none; border: 0; display: block; }
   .kd-host > .search-wrap input, #app-root .kd-host > .search-wrap input { width: 100%; height: 48px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 44px 0 42px; font-size: 16px; color: var(--text); }
   .kd-host > .search-wrap input:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-pill); }
-  .kd-host > .search-wrap > .ti-search { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--text-secondary); }
+  .kd-host > .search-wrap > .ti-search { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 20px; color: var(--text-secondary); }
   .kd-host > .search-wrap .clear-btn { right: 2px; width: 44px; height: 44px; }
   .kd-host > .search-wrap #autocomplete { top: auto; bottom: calc(100% + 12px); max-height: 46dvh; overflow-y: auto; border-radius: var(--r-card); }
 
@@ -147,7 +147,7 @@
   #app-root.konv-kb-open:not(.konv-kb-slot) .konv-dock { display: none; }
 
   /* ══ Sheet solid, menempel ke tepi bawah (bentuk sama dengan .msh-box). TANPA bayangan: scrim sudah meredupkan latar. ══ */
-  .konv-sheet { display: block; position: fixed; inset: 0; z-index: 50; } /* di bawah .modal-overlay (60): konfirmasi brand tampil DI ATAS sheet Kirim */
+  .konv-sheet { display: block; position: fixed; inset: 0; z-index: var(--z-50); } /* di bawah .modal-overlay (60): konfirmasi brand tampil DI ATAS sheet Kirim */
   .konv-sheet[hidden] { display: none; }
   .konv-sheet-scrim { position: absolute; inset: 0; background: var(--overlay); }
   .konv-sheet-box {
@@ -158,20 +158,20 @@
   }
   .konv-sheet-head { flex: 0 0 auto; padding: 8px 16px 0; }
   .konv-sheet-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 4px; }
-  .konv-sheet-title { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; color: var(--text); min-height: var(--tap); }
+  .konv-sheet-title { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; color: var(--text); min-height: var(--tap); }
   .konv-sheet-x { width: var(--tap); height: var(--tap); margin-right: -12px; border: 0; background: none; border-radius: 50%; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
   .konv-sheet-body { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px calc(14px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
   .konv-sheet-body [hidden] { display: none !important; }
   .konv-sheet-item {
     width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 6px 14px; border: 0; background: var(--surface-2);
-    border-radius: var(--r-card); font-family: inherit; font-size: 15px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; flex: 0 0 auto;
+    border-radius: var(--r-card); font-family: inherit; font-size: 14px; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; flex: 0 0 auto;
   }
   .konv-sheet-item:disabled { opacity: .5; }
-  .konv-sheet-item > .ti:first-child { font-size: 22px; color: var(--text-secondary); }
+  .konv-sheet-item > .ti:first-child { font-size: 20px; color: var(--text-secondary); }
   .konv-sheet-item.is-danger, .konv-sheet-item.is-danger > .ti:first-child { color: var(--danger); }
   .konv-sheet-item .ksi-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
   .konv-sheet-item small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
-  .konv-sheet-item .ksi-go { color: var(--text-muted); font-size: 18px; }
+  .konv-sheet-item .ksi-go { color: var(--text-muted); font-size: 20px; }
   .konv-sheet-item:active { filter: brightness(.95); }
   .konv-sheet-item.is-current { color: var(--accent-text); background: var(--accent-bg); }
   .konv-sheet-count { min-width: 22px; padding: 0 7px; height: 22px; line-height: 22px; border-radius: var(--r-pill); background: var(--accent-bg); color: var(--accent-text); font-size: 12px; font-weight: 700; text-align: center; }
@@ -186,7 +186,7 @@
   .kc-grid > * { min-height: var(--tap); justify-content: center; }
   .kc-row { display: flex; flex-direction: column; gap: 8px; }
   /* Elemen asli yang dipindah ke sheet ⋯ */
-  .kc-row #btn-permintaan { width: 100%; min-height: 56px; justify-content: flex-start; gap: 14px; padding: 6px 14px; border: 0; border-radius: var(--r-card); background: var(--surface-2); font-size: 15px; font-weight: 500; position: relative; }
+  .kc-row #btn-permintaan { width: 100%; min-height: 56px; justify-content: flex-start; gap: 14px; padding: 6px 14px; border: 0; border-radius: var(--r-card); background: var(--surface-2); font-size: 14px; font-weight: 500; position: relative; }
   .kc-row #btn-permintaan .toggle-btn-label { display: inline; }
   .kc-row #btn-permintaan .toggle-btn-count { position: static; margin-left: auto; }
   .kc-row .ui-select, .kc-row .ui-select-btn { width: 100%; }
@@ -232,7 +232,7 @@
     background: var(--kp); color: #fff; font: inherit; cursor: pointer;
   }
   .kt-paste .ti { font-size: 28px; }
-  .kt-paste b { font-size: 19px; }
+  .kt-paste b { font-size: 20px; }
   .kt-paste small { font-size: 13px; opacity: .95; }
   .kt-paste:active { background: var(--kp-d); }
   .kt-sec { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
@@ -285,12 +285,12 @@
   #app-root .clip-item.is-dragging { transition: none; }
   #app-root .clip-item::after {
     content: "Hapus"; position: absolute; top: 0; bottom: 0; left: calc(100% + 8px); width: 96px; display: flex; align-items: center; justify-content: center;
-    border-radius: var(--r-card); background: var(--kdanger); color: #fff; font-weight: 700; font-size: 15px;
+    border-radius: var(--r-card); background: var(--kdanger); color: #fff; font-weight: 700; font-size: 14px;
   }
   #app-root .clip-item-info { grid-area: info; min-width: 0; }
   #app-root .clip-item-right { display: contents; }
   #app-root .clip-item-harga { grid-area: harga; font-size: 14px; font-weight: 700; color: var(--success); font-variant-numeric: tabular-nums; }
-  #app-root .clip-item-name { font-size: 15px; font-weight: 600; line-height: 1.3; white-space: normal; overflow: visible; }
+  #app-root .clip-item-name { font-size: 14px; font-weight: 600; line-height: 1.3; white-space: normal; overflow: visible; }
   #app-root .clip-item-name-t { white-space: normal; }
   #app-root .clip-item-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #app-root .clip-remove { display: none; } /* ganti: geser kiri + Undo, atau qty turun dari 1 (konfirmasi) */
@@ -305,7 +305,7 @@
   #app-root .kb-refresh-status { display: none; }
   #app-root .kb-head-btns { margin-left: auto; gap: 4px; }
   #app-root .kb-add-section-btn { font-size: 0; width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
-  #app-root .kb-add-section-btn i { font-size: 18px; }
+  #app-root .kb-add-section-btn i { font-size: 20px; }
   #app-root .kb-head-btns .kb-collapse-btn { width: var(--tap); height: var(--tap); }
   #app-root .konv-kbchips { display: flex; padding: 6px 12px; }
   #app-root .konv-kbchips button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -313,7 +313,7 @@
   #app-root .kb-list { padding: 0 12px var(--dock-space); display: flex; flex-direction: column; gap: 10px; }
   #app-root .kb-item { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--border); }
   #app-root .kb-item-header, #app-root .kb-item-actions button, #app-root .kb-item-copy { min-height: 44px; }
-  #app-root #kb-empty-cta { min-height: 52px; padding: 0 22px; font-size: 15px; border-radius: var(--r-pill); background: var(--kp); color: #fff; border: 0; }
+  #app-root #kb-empty-cta { min-height: 52px; padding: 0 22px; font-size: 14px; border-radius: var(--r-pill); background: var(--kp); color: #fff; border: 0; }
   #app-root #kb-empty-state { padding: 28px 20px; }
 
   /* ══ Buat SPH: satu kolom, isi form tidak tertutup bar ══ */
@@ -336,18 +336,18 @@
     column-gap: 12px; row-gap: 6px; padding: 14px; border-radius: var(--r-card); border: 1px solid var(--border); background: var(--surface); box-shadow: none;
   }
   #app-root :is(#results,.rhasil) .rcard.rc3.selected { background: var(--surface); border-color: var(--accent); }
-  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-harga, #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub-wrap { text-align: left; }
-  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-price { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-sub { font-size: 13px; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta { gap: 4px 12px; }
-  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi > span, #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi > span, #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi-kode > span { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi { min-height: 28px; align-items: center; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-cta { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
   /* ＋ bulat (ikon saja) bila belum di Clipboard; stepper bila sudah */
   #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle:not(.in-clip), #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle.in-clip { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; border-radius: 50%; background: var(--kp); border: 0; color: #fff; font-size: 0; }
-  #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle .ti { font-size: 22px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle .ti { font-size: 20px; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .btn-clip-toggle span { display: none; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-cta.has-step .btn-clip-toggle { display: none; }
   .konv-step { display: flex; align-items: center; padding: 2px; border-radius: var(--r-card); background: var(--surface-2); }
@@ -355,7 +355,7 @@
   .konv-step button:active { background: var(--glass-line); }
   .konv-step b { min-width: 28px; text-align: center; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool { height: 40px; min-width: 40px; padding: 0 8px; }
-  #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool .ti { font-size: 18px; }
+  #app-root :is(#results,.rhasil) .rcard.rc3 .rc-tool .ti { font-size: 20px; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-tools { justify-self: end; margin-right: -8px; display: flex; flex-wrap: wrap; justify-content: flex-end; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta { display: flex; flex-wrap: wrap; min-width: 0; }
   #app-root :is(#results,.rhasil) .rcard.rc3 .rcard-meta .mi { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
@@ -418,7 +418,7 @@
   #app-root .dict-table thead { display: none; }
   #app-root .dict-table tr { margin-bottom: 10px; padding: 12px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--border); min-height: 56px; }
   #app-root .dict-table td { padding: 0; border: 0; font-size: 13px; color: var(--text-secondary); }
-  #app-root .dict-table td.dict-term { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  #app-root .dict-table td.dict-term { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
   #app-root .dict-table td.dict-col-freq, #app-root .dict-table td.dict-col-time { display: inline-block; width: auto; margin-right: 12px; }
   #app-root .prj-list { display: flex; flex-direction: column; gap: 10px; }
   #app-root .prj-toolbar .pr-add-clip-btn { display: none; } /* "Project Baru" ada di bar bawah */
@@ -426,12 +426,12 @@
   #app-root .prj-harga { width: 100%; height: 44px; font-size: 16px; }
   #app-root .rc-head { flex-direction: column; align-items: stretch; gap: 8px; }
   #app-root .rc-title { flex: none; width: 100%; }
-  #app-root .rc-name { font-size: 15px; overflow-wrap: break-word; }
+  #app-root .rc-name { font-size: 14px; overflow-wrap: break-word; }
   #app-root .rc-head .ro-pill { align-self: flex-start; height: 32px; font-size: 12px; }
-  #app-root .rc-sub { gap: 4px 14px; font-size: 12.5px; }
+  #app-root .rc-sub { gap: 4px 14px; font-size: 13px; }
   #app-root .rc-act { height: 44px; padding: 0 14px; font-size: 13px; border-radius: var(--r-pill); flex: 1 1 auto; justify-content: center; }
   #app-root .rcard-top { flex-wrap: wrap; }
-  #app-root .rcard-name { flex: 1 1 100%; font-size: 14.5px; overflow-wrap: break-word; }
+  #app-root .rcard-name { flex: 1 1 100%; font-size: 14px; overflow-wrap: break-word; }
   #app-root .riwayat-card, #app-root .rcard { padding: 14px; }
 
   /* ── Modal bawaan -> bottom sheet ── */
@@ -459,7 +459,7 @@
 
   /* Permintaan RS: hapus satu item (ikon sampah + konfirmasi) dengan target sentuh 44px */
   #app-root .pr-modal-box .pr-active-row { grid-template-columns: minmax(0, 1fr) 40px auto 44px; gap: 8px; padding: 6px 6px 6px 12px; }
-  #app-root .pr-modal-box .pr-active-del { width: 44px; height: 44px; font-size: 18px; }
+  #app-root .pr-modal-box .pr-active-del { width: 44px; height: 44px; font-size: 20px; }
   #app-root .pr-modal-box .pr-active-row.is-confirming { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
   #app-root .pr-modal-box .pr-row-del-btns button { min-height: 44px; padding: 0 18px; }
 }
@@ -492,7 +492,7 @@
   #app-root .kb-picker-name { flex: 1 1 100%; white-space: normal; }
   #app-root .kb-picker-qty { width: 84px; height: 40px; min-height: 40px; margin-left: auto; font-size: 16px; }
   #app-root .kb-picker-actions { flex: 0 0 auto; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-  #app-root .kb-picker-actions button { min-height: 48px; font-size: 15px; border-radius: 999px; }
+  #app-root .kb-picker-actions button { min-height: 48px; font-size: 14px; border-radius: var(--r-pill); }
 }
 
 /* Section Kebutuhan RS di HP: baris chip menempel & geser samping; pindah / kelola lewat sheet. */
@@ -502,7 +502,7 @@
   #app-root #kb-section-tabs .kb-tab.active { background: var(--kp); color: #fff; }
   #app-root #kb-section-tabs .kb-tab.active .kb-tab-count { background: transparent; color: #fff; }
   #app-root #kb-section-tabs .kb-tab-delete { display: none; }
-  #app-root #kb-section-tabs .kb-tab-more { display: inline-flex; font-size: 18px; }
+  #app-root #kb-section-tabs .kb-tab-more { display: inline-flex; font-size: 20px; }
   #app-root .kb-sec-btn { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; max-width: calc(100% - 24px); min-height: 40px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 600; }
   #app-root .kb-sec-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

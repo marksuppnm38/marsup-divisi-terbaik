@@ -114,7 +114,7 @@ const RETIRED_REDIRECTS = { 'home': 'dashboard' };
 
 // Sub-route yang dipensiunkan (modulnya sendiri tetap ada). /crud-produk/kategori (tab Kategori & Spesialisasi) dilebur ke list
 // Produk sebagai kolom + filter (app/pages/crud-produk/klasifikasi.js). Bookmark / link lama dialihkan ke Produk, bukan jatuh ke
-// 404 -- yang juga menaikkan penghitung NOT_FOUND_HITS_KEY (lihat escalateMessage) untuk sesuatu yang bukan salah ketik user.
+// 404 untuk sesuatu yang bukan salah ketik user.
 const RETIRED_SUB_REDIRECTS = { 'crud-produk/kategori': 'crud-produk/produk' };
 
 const DEFAULT_ROUTE = 'dashboard';
@@ -145,7 +145,7 @@ function landingModule() {
 //     modul yang sama, gak pernah beneran nyampe root.
 //   - Re-login setelah logout (stopRouting -> startRouting) -- pathname saat
 //     itu sudah apa adanya milik sesi user, bukan sesuatu yang perlu ditimpa.
-// Sama seperti NOT_FOUND_HITS_KEY di bawah, dibungkus try/catch: localStorage
+// Dibungkus try/catch: localStorage
 // bisa gak kebaca (private mode/quota) -- kalau gitu ya cuma gak keinget,
 // bukan error yang gagalin routing.
 const LAST_ROUTE_KEY = 'pnm_last_route';
@@ -422,9 +422,7 @@ function currentRoute() {
       // Validasi dulu sebelum dipakai -- kalau route yang keinget udah gak
       // valid lagi (misal modulnya sempat dibongkar dari ROUTES di rilis
       // berikutnya), mending diam-diam jatuh ke DEFAULT_ROUTE kayak biasa
-      // daripada nyeret user ke halaman 404 gara-gara riwayat lama, apalagi
-      // itu juga bakal naikin escalateMessage()'s NOT_FOUND_HITS_KEY counter
-      // buat sesuatu yang bukan salah ketik user.
+      // daripada nyeret user ke halaman 404 gara-gara riwayat lama.
       const [lastModule, lastSub] = last.split('/');
       if (ROUTES[lastModule] && isValidSub(lastModule, lastSub || null) && isModuleAllowed(lastModule, lastSub || null)) {
         path = last;
@@ -485,7 +483,7 @@ function rejectRoute() {
 }
 
 // Modul ada tapi tidak tersedia untuk akun ini (lihat isModuleAllowed). Nav tetap dipasang supaya user bisa
-// pindah modul; tidak menyentuh hitungan 404 dan tidak me-logout.
+// pindah modul; bukan 404.
 async function renderForbidden(module, sub, seq) {
   unmountPage(currentPage, currentModule);
   currentPage = null;
@@ -527,7 +525,7 @@ async function renderForbidden(module, sub, seq) {
 // tidak punya akses data). Hasil: 'ada' | 'tidak-ada' | 'gagal'.
 //  - hook tidak ada / mengembalikan false -> 'tidak-ada' (dianggap tampered).
 //  - hook melempar error (jaringan putus, dll.) -> 'gagal': itu BUKAN utak-atik URL, jadi tidak boleh
-//    memicu 404 + auto-logout (lihat renderNotFound); cukup pesan error biasa.
+//    memicu 404 (lihat renderNotFound); cukup pesan error biasa.
 async function cekParam(page, sub, param) {
   if (param == null) return 'ada';
   if (typeof page?.resolveRoute !== 'function') return 'tidak-ada';
@@ -557,7 +555,7 @@ async function applyRouteInPlace(sub, param, mySeq) {
     if (mySeq !== renderSeq) return; // sudah ada navigasi yang lebih baru
     if (hasil === 'tidak-ada') { rejectRoute(); return; }
     if (hasil === 'gagal') {
-      // Pemeriksaan gagal (bukan "tidak ada"): halaman dibongkar, pesan error biasa, TANPA hitungan 404 / logout.
+      // Pemeriksaan gagal (bukan "tidak ada"): halaman dibongkar, pesan error biasa, bukan 404.
       unmountPage(currentPage, currentModule);
       currentPage = null;
       currentModule = null;
@@ -572,7 +570,6 @@ async function applyRouteInPlace(sub, param, mySeq) {
 
 async function render() {
   if (!routingEnabled) return; // popstate fired while logged out -- ignore, gate owns the screen
-  clearPendingKick(); // any earlier "you're about to be logged out" from a previous bad URL no longer applies
   const mySeq = ++renderSeq;
   let { module, sub, param, extra } = currentRoute();
   if (RETIRED_REDIRECTS[module]) {
@@ -608,9 +605,8 @@ async function render() {
   }
 
   // Izin per-akun: modul yang disembunyikan untuk akun ini (atau /pengaturan bagi non-admin) tidak dibuka lewat
-  // URL. Beda dengan `tampered` di atas: ini bukan URL ngawur, jadi TIDAK menaikkan hitungan 404 dan TIDAK
-  // me-logout -- bookmark lama ke modul yang belakangan disembunyikan harus berujung pesan yang jelas, bukan
-  // keluar paksa. Dicek SEBELUM saveLastRoute() supaya modul terlarang tidak pernah jadi "modul terakhir".
+  // URL. Beda dengan `tampered` di atas: ini bukan URL ngawur, jadi bukan 404 --
+  // bookmark lama ke modul yang belakangan disembunyikan harus berujung pesan yang jelas. Dicek SEBELUM saveLastRoute() supaya modul terlarang tidak pernah jadi "modul terakhir".
   if (!isModuleAllowed(module, sub)) {
     document.documentElement.classList.remove('own-mobile-nav'); // halaman "tidak boleh" tak punya menu ≡
     await renderForbidden(module, sub, mySeq);
@@ -748,66 +744,27 @@ async function render() {
       container.innerHTML = `<div style="max-width:520px;margin:60px auto;font-family:sans-serif;">
       <p>Halaman "${module}" gagal dimuat karena error internal.</p>
       <p>Coba muat ulang halaman. Kalau masih gagal, hubungi admin.</p>
+      <button type="button" class="btn" data-muat-ulang>Coba lagi</button>
     </div>`;
+      container.querySelector('[data-muat-ulang]')?.addEventListener('click', () => location.reload());
     }
   }
 }
 
-// Route tak dikenal (bookmark basi atau URL diketik manual): sesi diakhiri, pesannya makin keras tiap kali
-// (counter per-browser di localStorage). Path berasal dari location.pathname, WAJIB di-escapeHtml sebelum innerHTML.
+// Route tak dikenal (bookmark basi atau URL diketik manual). Path berasal dari location.pathname, WAJIB di-escapeHtml sebelum innerHTML.
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
   return div.innerHTML;
 }
 
-const NOT_FOUND_HITS_KEY = 'pnm_404_hits';
-const KICK_SECONDS = 3; // how long the countdown/message shows before logout() actually fires
-
-function escalateMessage(hits) {
-  const lines = [
-    'Halaman ini tidak ada. Belum pernah ada. Tidak akan pernah ada.',
-    'Masih di sini? Sudah dicoba, sudah tidak ada, tetap tidak ada.',
-    'Ini percobaan ketiga. URL bar bukan menu rahasia.',
-    'Oke, ini mulai personal. Halaman ini benar-benar, sungguh-sungguh tidak ada.',
-    'Kita sudah sejauh ini bersama. Halamannya tetap tidak ada.',
-  ];
-  const idx = Math.min(hits - 1, lines.length - 1);
-  return lines[idx];
-}
-
-// Single timer pair for the pending auto-logout, so a second bad URL (or a
-// real navigation away, via clearPendingKick() at the top of render())
-// cancels whatever a PREVIOUS bad URL had scheduled instead of stacking
-// multiple logout() calls / countdowns fighting over the same DOM node.
-let kickTimeout = null;
-let kickInterval = null;
-
-function clearPendingKick() {
-  if (kickTimeout) { clearTimeout(kickTimeout); kickTimeout = null; }
-  if (kickInterval) { clearInterval(kickInterval); kickInterval = null; }
-}
-
 function renderNotFound(container) {
-  let hits = 1;
-  try {
-    hits = (parseInt(localStorage.getItem(NOT_FOUND_HITS_KEY) || '0', 10) || 0) + 1;
-    localStorage.setItem(NOT_FOUND_HITS_KEY, String(hits));
-  } catch (err) { /* localStorage unavailable (private mode/quota) -- just don't escalate */ }
-
   const attemptedPath = escapeHtml(location.pathname);
-  const attemptNote = hits > 1
-    ? `<p class="pnm-404-count">Percobaan ke-${hits} di URL yang gak ada. Sistem mencatat.</p>`
-    : '';
-
   container.innerHTML = `
     <div class="pnm-404">
-      <div class="pnm-404-code">404</div>
-      <h1 class="pnm-404-title">Tidak ada apa-apa di "${attemptedPath}"</h1>
-      <p class="pnm-404-msg">${escalateMessage(hits)}</p>
-      ${attemptNote}
-      <p class="pnm-404-kick">Karena mengutak-atik URL, kamu bakal di-logout otomatis dalam <span id="pnm-404-countdown">${KICK_SECONDS}</span> detik.</p>
-      <button type="button" class="pnm-404-btn" id="pnm-404-back">Kembali ke Dashboard sekarang</button>
+      <h1 class="pnm-404-title">Halaman tidak ditemukan</h1>
+      <p class="pnm-404-msg">${attemptedPath}</p>
+      <button type="button" class="pnm-404-btn" id="pnm-404-back">Kembali ke Dashboard</button>
     </div>
     <style>
       .pnm-404 {
@@ -820,14 +777,6 @@ function renderNotFound(container) {
         border: 1px solid var(--border, #e2e4e9);
         border-radius: 16px;
       }
-      .pnm-404-code {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 64px;
-        font-weight: 700;
-        line-height: 1;
-        color: var(--danger, #b91c1c);
-        letter-spacing: -2px;
-      }
       .pnm-404-title {
         margin: 16px 0 8px;
         font-size: 18px;
@@ -836,21 +785,10 @@ function renderNotFound(container) {
         word-break: break-word;
       }
       .pnm-404-msg {
-        margin: 0 0 8px;
+        margin: 0 0 20px;
+        word-break: break-word;
         font-size: 14px;
         color: var(--text-secondary, #334155);
-      }
-      .pnm-404-count {
-        margin: 0 0 20px;
-        font-size: 12px;
-        color: var(--text-muted, #64748b);
-        font-style: italic;
-      }
-      .pnm-404-kick {
-        margin: 0 0 20px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--danger, #b91c1c);
       }
       .pnm-404-btn {
         margin-top: 4px;
@@ -866,30 +804,9 @@ function renderNotFound(container) {
       .pnm-404-btn:hover { background: var(--accent-hover, #0060df); }
     </style>
   `;
-
-  // Clicking through to Dashboard is a normal navigate() -- render() clears
-  // this same pending kick at its top, so choosing to leave cancels the
-  // logout. Anyone who just sits on the page (or keeps trying more URLs)
-  // still gets thrown out once the countdown below hits zero.
   container.querySelector('#pnm-404-back')?.addEventListener('click', () => {
     navigate('/' + DEFAULT_ROUTE);
   });
-
-  clearPendingKick();
-  let remaining = KICK_SECONDS;
-  const countdownEl = container.querySelector('#pnm-404-countdown');
-  kickInterval = setInterval(() => {
-    remaining -= 1;
-    if (countdownEl) countdownEl.textContent = String(Math.max(remaining, 0));
-  }, 1000);
-  kickTimeout = setTimeout(async () => {
-    clearPendingKick();
-    try {
-      await window.PNMAuth?.logout(); // triggers auth-gate's onAuthStateChange -> onLoggedOut -> stopRouting()
-    } catch (err) {
-      console.error('auto-logout (URL tampering) gagal:', err);
-    }
-  }, KICK_SECONDS * 1000);
 }
 
 let routingStarted = false; // whether the popstate/pnm:navigate listeners have EVER been attached

@@ -39,7 +39,7 @@ export const KONVERSIAN_MARKUP = `
      info that the dynamic tab name alone doesn't give you -- so it's
      back, now as the first breadcrumb segment rather than the whole
      string, same pattern CRUD Produk's crumb uses. -->
-  <div class="pw-topbar-crumb">Conversion Workspace <span class="pw-topbar-crumb-sep">/</span> <strong id="pw-topbar-crumb-text">Cari Produk</strong></div>
+  <div class="pw-topbar-crumb">Konversi <span class="pw-topbar-crumb-sep">/</span> <strong id="pw-topbar-crumb-text">Cari Produk</strong></div>
   <div class="pw-topbar-actions">
     <button class="session-indicator empty" id="session-indicator" type="button" title="Mulai sesi konversi baru">
       <span class="session-indicator-dot" id="session-indicator-dot"></span>

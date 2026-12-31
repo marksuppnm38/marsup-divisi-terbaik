@@ -183,7 +183,7 @@ test('diffForm: satuan = satu modul (berapa pun submodulnya) + tiap izin hapus; 
 
   const matiModul = st.setMod(st.rowToForm(row), 'konversian', false); // 7 submodul tertutup = 1 perubahan
   assert.equal(st.diffForm(row, matiModul).count, 1);
-  assert.deepEqual(st.diffForm(row, matiModul).items, ['Conversion Workspace']);
+  assert.deepEqual(st.diffForm(row, matiModul).items, ['Konversi']);
 
   const dua = st.setSub(st.setSub(st.rowToForm(row), 'konversian', 'riwayat', false), 'crud-produk', 'akd', false);
   assert.equal(st.diffForm(row, dua).count, 2);
@@ -250,11 +250,11 @@ test('ringkasan tabel: izin hapus efektif, ringkasan modul, filter role dari dat
 });
 
 test('riwayat: label modul ramah, selisih disembunyikan/ditampilkan, boolean dan nilai kosong', () => {
-  assert.equal(st.idLabel('konversian/riwayat'), 'Conversion Workspace › Riwayat');
+  assert.equal(st.idLabel('konversian/riwayat'), 'Konversi › Riwayat');
   assert.equal(st.idLabel('rekon-meeting'), 'Rekon Meeting');
   assert.equal(st.idLabel('modul-hantu'), 'modul-hantu');
   const d = st.diffHiddenAudit('konversian/riwayat, rekon-meeting', 'rekon-meeting, stok');
-  assert.deepEqual(d, { disembunyikan: ['Stok'], ditampilkan: ['Conversion Workspace › Riwayat'] });
+  assert.deepEqual(d, { disembunyikan: ['Stok'], ditampilkan: ['Konversi › Riwayat'] });
   assert.equal(st.describeAudit({ kolom: 'boleh_hapus', nilai_lama: 'false', nilai_baru: 'true' }), 'Hapus data: tidak → ya');
   assert.equal(st.describeAudit({ kolom: 'modul_tersembunyi', nilai_lama: '', nilai_baru: 'stok' }), 'Modul disembunyikan: Stok');
   assert.equal(st.describeAudit({ kolom: 'akun', nilai_lama: null, nilai_baru: 'ditambahkan' }), 'Akun: — → ditambahkan');

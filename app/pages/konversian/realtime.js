@@ -910,7 +910,7 @@ function updateSessionIndicatorAndTitle(rsRaw, salesRaw) {
     // Cuma nama RS (Sales & PIC ada di strip header clipboard — gak diulang di dua tempat)
     const label = rsRaw || 'Sesi baru (RS belum diisi)';
     S.sessionIndicatorText.textContent = label;
-    document.title = rsRaw ? `${rsRaw} — Conversion Workspace` : S.APP_TITLE_BASE;
+    document.title = rsRaw ? `${rsRaw} — Konversi` : S.APP_TITLE_BASE;
   } else {
     S.sessionIndicatorText.textContent = 'Mulai sesi baru';
     document.title = S.APP_TITLE_BASE;

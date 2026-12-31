@@ -13,6 +13,7 @@
 //   - Total komponen set (SUM harga EKATALOG item x qty), dihitung saat diminta, lalu dibandingkan dengan
 //     harga tayang nego. Dua-duanya after tax, jadi perbandingannya sebanding.
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { FAKTOR_PPN } from '../spek-maker/struktur-harga.js';
 import { parseRupiah, parsePersen, modeAfterTax, hitungKalkulatorHarga, hitungDiskonPagu, hitungSelisih } from '../../../shared/nego-hitung.js';
 import { showToast } from './ui-utils.js';
@@ -207,7 +208,7 @@ export function installKalkulatorHarga(root, { onPakai, getAcuan, getKomponen } 
     try {
       const r = await getKomponen();
       if (r && r.kosong) { showToast('Belum ada item di komposisi set ini', true); return; }
-      if (!r || r.error) { showToast('Gagal ambil harga item: ' + ((r && r.error && r.error.message) || 'tidak diketahui'), true); return; }
+      if (!r || r.error) { showToast('Gagal ambil harga item: ' + pesanError(r && r.error), true); return; }
       komponen = { total: r.total, tanpaHarga: (r.itemTanpaHarga || []).length };
       paint();
     } finally {

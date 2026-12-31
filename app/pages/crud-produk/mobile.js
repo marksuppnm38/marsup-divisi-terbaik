@@ -19,7 +19,7 @@ export function installCrudMobile(root) {
 
   const shell = installMobileShell({
     root,
-    label: 'Tampilan Product Manager',
+    label: 'Tampilan Manajemen Produk',
     dests: subs.slice(0, 4),
     more: subs.slice(4),
     actions: [{ label: 'Log Aktivitas', icon: 'ti-history', run: () => { const b = root.querySelector('#logToggle'); if (b) b.click(); } }],

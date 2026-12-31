@@ -6,6 +6,7 @@
 //               datanya baru diambil saat diklik.
 // Tidak ada yang disimpan ke database. Hasil hanya disalin (Excel/Sheets, atau Tempel Komposisi di Product Manager).
 // Data komposisi: RPC bandingkan_input_set (sama dengan tab Cari SET). Logika murni: compare-core.js + set-banding-logic.js.
+import { pesanError } from '../../../shared/pesan-error.js';
 import { bangunBaris, hitungDraft, ringkasDraft, toTsv, toHtml, draftToTsv } from './set-banding-logic.js';
 import {
   modeTersedia, isSetRow, profilProduk, bandingAtribut, teksSelisih, fmtRp, singkat,
@@ -88,7 +89,7 @@ export function installSetBanding(S) {
         })]);
       } else await navigator.clipboard.writeText(plain);
       S.showToast(pesan);
-    } catch (e) { S.showToast('Gagal menyalin: ' + e.message, 'error'); }
+    } catch (e) { S.showToast('Gagal menyalin: ' + pesanError(e), 'error'); }
   }
   function salinTabel() {
     if (tab === 'atribut' && atr) {
@@ -105,7 +106,7 @@ export function installSetBanding(S) {
     if (!kom) return;
     const items = hitungDraft(kom.rows);
     const html = `<table>${items.map(i => `<tr><td>${esc(i.kode)}</td><td>${i.qty}</td></tr>`).join('')}</table>`;
-    salin(draftToTsv(items), html, `Komposisi SET baru (${items.length} item) disalin. Tempel melalui Product Manager › Tempel Komposisi.`);
+    salin(draftToTsv(items), html, `Komposisi SET baru (${items.length} item) disalin. Tempel melalui Manajemen Produk › Tempel Komposisi.`);
   }
 
   // ── muat + hitung ─────────────────────────────────────────────────────────────────────────
@@ -159,7 +160,7 @@ export function installSetBanding(S) {
       render();
     } catch (err) {
       if (id !== muatId) return;
-      overlay.querySelector('#cmp-body').innerHTML = `<div class="sb-empty">Perbandingan gagal: ${esc(err.message)}. Ganti sisi atau tutup jendela ini lalu coba kembali.</div>`;
+      overlay.querySelector('#cmp-body').innerHTML = `<div class="sb-empty">Perbandingan gagal: ${esc(pesanError(err).replace(/\.$/, ''))}. Ganti sisi atau tutup jendela ini lalu coba kembali.</div>`;
       ['#cmp-tabs', '#cmp-cover', '#cmp-bar', '#cmp-draft'].forEach(q => { overlay.querySelector(q).innerHTML = ''; });
     }
   }
@@ -195,7 +196,7 @@ export function installSetBanding(S) {
     };
     const bisaFull = gambarBuka && gbr.a && gbr.b;
     const ikonFull = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>';
-    el.innerHTML = `<div class="cmp-gbr-bar"><button type="button" class="sb-link cmp-gbr-toggle" data-act="gbr-toggle" aria-expanded="${gambarBuka}"><span aria-hidden="true">${gambarBuka ? '▾' : '▸'}</span> Gambar produk</button></div>`
+    el.innerHTML = `<div class="cmp-gbr-bar"><button type="button" class="sb-link cmp-gbr-toggle" data-act="gbr-toggle" aria-expanded="${gambarBuka}"><i class="ti ti-chevron-${gambarBuka ? 'down' : 'right'}" aria-hidden="true"></i> Gambar produk</button></div>`
       + (gambarBuka ? `<div class="cmp-figs">${kotak('a', A)}${kotak('b', B)}${bisaFull ? `<button type="button" class="cmp-fs" data-act="gbr-full" title="Layar penuh (L)" aria-label="Layar penuh">${ikonFull}</button>` : ''}</div>` : '');
     el.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
       const box = im.closest('.cmp-fig-box'); if (box) box.innerHTML = '<span class="sb-none">Gambar tidak bisa dimuat</span>';
@@ -268,7 +269,7 @@ export function installSetBanding(S) {
         <div class="sb-draft" id="cmp-draft" aria-live="polite"></div>
         <div class="sb-btns">
           <button type="button" class="sb-btn" id="cmp-copy-tabel" title="Tabel lengkap, siap ditempel ke Excel atau Google Sheets"><i class="ti ti-table-export"></i> Salin tabel perbandingan</button>
-          <button type="button" class="sb-btn primary" id="cmp-copy-draft" hidden title="Kode dan qty komposisi SET baru. Tempel melalui Product Manager › Tempel Komposisi"><i class="ti ti-copy"></i> Salin komposisi SET baru</button>
+          <button type="button" class="sb-btn primary" id="cmp-copy-draft" hidden title="Kode dan qty komposisi SET baru. Tempel melalui Manajemen Produk › Tempel Komposisi"><i class="ti ti-copy"></i> Salin komposisi SET baru</button>
         </div>
       </footer>
     </div>`;
@@ -388,7 +389,7 @@ export function installSetBanding(S) {
       st.rows = rows;
       st.atr = bandingAtribut(profilProduk(rows[0], ex[0], firm), profilProduk(rows[1], ex[1], firm));
       st.status = 'ok';
-    } catch (err) { if (st.urutan !== urutan) return; st.status = 'gagal'; st.pesan = err.message; }
+    } catch (err) { if (st.urutan !== urutan) return; st.status = 'gagal'; st.pesan = pesanError(err); }
     if (kom === k) isiPanel(i); // sisi sudah diganti / dihitung ulang: hasilnya dibuang
   }
 
@@ -506,7 +507,7 @@ export function installSetBanding(S) {
       list.innerHTML = pilihanClipboardHtml() + (pickerRows.length
         ? pickerRows.map((r, i) => `<button type="button" class="cmp-pick" data-pilih="${i}"><span class="cmp-pick-nama">${esc(r.nama_produk || r.kode_produk)}</span><span class="cmp-pick-kode">${esc(r.kode_produk)}${isSetRow(r) ? ' · SET' : ''}</span></button>`).join('')
         : '<div class="sb-empty">Tidak ada produk yang cocok.</div>');
-    } catch (err) { list.innerHTML = `<div class="sb-empty">Pencarian gagal: ${esc(err.message)}</div>`; }
+    } catch (err) { list.innerHTML = `<div class="sb-empty">Pencarian gagal: ${esc(pesanError(err))}</div>`; }
   }
   function onPickerClick(e) {
     const b = e.target.closest('[data-pilih]'); if (!b || !pickerUntuk) return;

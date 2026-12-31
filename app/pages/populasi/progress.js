@@ -21,6 +21,7 @@ const SORTS = {
   pic: 'PIC order A–Z',
 };
 
+import { pesanError } from '../../../shared/pesan-error.js';
 export function createProgress(ctx) {
   const { $, rpc, esc, fmt, fmtDate, num, showToast, showError, clearError, localISODate, periodeBulan } = ctx;
 
@@ -145,7 +146,7 @@ export function createProgress(ctx) {
         ? 'RPC get_progress_order belum terpasang. Jalankan populasi_progress_order.sql di Supabase SQL Editor.'
         : (e.code === '57014' || /statement timeout/i.test(String(e.message || ''))
           ? 'Database terlalu lama menjawab. Coba lagi sebentar, atau persempit periode / provinsi.'
-          : 'Gagal memuat progress order: ' + e.message);
+          : 'Gagal memuat progress order: ' + pesanError(e));
       if (data) msg = 'Gagal menyegarkan, yang tampil adalah hasil sebelumnya. ' + msg;
       showError(msg);
       if (!data) {
@@ -507,7 +508,7 @@ export function createProgress(ctx) {
       showToast(`${nama} diunduh`);
     } catch (e) {
       if (String(e.message).startsWith('unauthorized')) return;
-      showToast('Gagal membuat Excel: ' + e.message, 'error');
+      showToast('Gagal membuat Excel: ' + pesanError(e), 'error');
     } finally {
       if (btn) btn.disabled = !rows.length;
     }

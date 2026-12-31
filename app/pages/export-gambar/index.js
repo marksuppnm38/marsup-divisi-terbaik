@@ -13,6 +13,7 @@
 // toast() lokal di file ini sekarang pembungkus tipis ke shared/toast.js (PNMToast),
 // satu sistem dengan modul lain (dulu implementasi sendiri + #toastRoot).
 
+import { pesanError } from '../../../shared/pesan-error.js';
 import { installMobileShell, loadMobileShellCss } from '../../mobile-shell.js';
 import { EXPORT_GAMBAR_MARKUP } from './markup.js';
 import { mountBulkThumb } from './bulk-thumb.js';
@@ -84,7 +85,7 @@ function ensureVendorScripts() {
 // satu-satunya (beda dari sebelum sesi ini, waktu itu satu-satunya).
 const SHARED_LINKS = [
   { id: 'shared-google-fonts', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap' },
-  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20260813b' },
+  { id: 'shared-pnm-universal-css', href: '/pnm-universal.css?v=20261231b' },
 ];
 
 function loadLink(id, href) {
@@ -235,7 +236,7 @@ export async function mount(container) {
           if (!isMounted || run !== applyRun) return;
           const { byLine, labels, notFound, dbError } = result;
           labels.forEach((kode, id) => { produkLabel[id] = kode; }); // label = kode produk yang diketik
-          if (dbError) toast(dbError.message || "Gagal mencocokkan kode produk.", "error");
+          if (dbError) toast(pesanError(dbError), "error");
 
           const matched = [...new Set(lines.map(l => byLine.get(l)).filter(Boolean))];
           const room = Math.max(0, MAX_IMAGES - keep.length);
